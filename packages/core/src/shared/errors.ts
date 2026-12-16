@@ -9,6 +9,7 @@ export type ErrorCode =
   | 'PLATFORM_API'
   | 'TIMEOUT'
   | 'ABORTED'
+  | 'INVALID_STATE'
 
 export interface AppErrorOptions {
   readonly userMessage?: string
