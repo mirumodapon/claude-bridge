@@ -15,6 +15,10 @@ export interface Secrets {
   readonly discordBotToken?: string
   readonly discordAppId?: string
   readonly discordDevGuildId?: string
+  readonly telegramBotToken?: string
+  readonly slackBotToken?: string
+  /** Socket Mode app-level token (xapp-…). */
+  readonly slackAppToken?: string
   readonly anthropicApiKey?: string
 }
 
@@ -56,7 +60,11 @@ export interface Config {
   readonly access: {
     readonly dm: { readonly policy: DmPolicy; readonly allowFrom: readonly string[] }
   }
-  readonly adapters: { readonly discord: { readonly enabled: boolean } }
+  readonly adapters: {
+    readonly discord: { readonly enabled: boolean }
+    readonly telegram: { readonly enabled: boolean }
+    readonly slack: { readonly enabled: boolean }
+  }
 }
 
 export interface ConfigInput {
@@ -162,14 +170,22 @@ function formatPath(path: readonly PropertyKey[]): string {
   }, '')
 }
 
+const REQUIRED_SECRETS = {
+  discord: ['DISCORD_BOT_TOKEN', 'DISCORD_APP_ID'],
+  telegram: ['TELEGRAM_BOT_TOKEN'],
+  slack: ['SLACK_BOT_TOKEN', 'SLACK_APP_TOKEN'],
+} as const satisfies Record<keyof FileConfig['adapters'], readonly (keyof Env)[]>
+
 function checkAdapterSecrets(env: Env, file: FileConfig): readonly string[] {
-  if (!file.adapters.discord.enabled) {
-    return []
-  }
-  const required = ['DISCORD_BOT_TOKEN', 'DISCORD_APP_ID'] as const
-  return required
-    .filter((name) => env[name] === undefined)
-    .map((name) => `${ENV_LABEL}: ${name} is required when adapters.discord.enabled is true`)
+  return (['discord', 'telegram', 'slack'] as const).flatMap((adapter) =>
+    file.adapters[adapter].enabled
+      ? REQUIRED_SECRETS[adapter]
+          .filter((name) => env[name] === undefined)
+          .map(
+            (name) => `${ENV_LABEL}: ${name} is required when adapters.${adapter}.enabled is true`,
+          )
+      : [],
+  )
 }
 
 function buildConfig(env: Env, file: FileConfig, configPath: string): Config {
@@ -195,12 +211,18 @@ function buildSecrets(env: Env): Secrets {
     DISCORD_BOT_TOKEN: discordBotToken,
     DISCORD_APP_ID: discordAppId,
     DISCORD_DEV_GUILD_ID: discordDevGuildId,
+    TELEGRAM_BOT_TOKEN: telegramBotToken,
+    SLACK_BOT_TOKEN: slackBotToken,
+    SLACK_APP_TOKEN: slackAppToken,
     ANTHROPIC_API_KEY: anthropicApiKey,
   } = env
   return {
     ...(discordBotToken === undefined ? {} : { discordBotToken }),
     ...(discordAppId === undefined ? {} : { discordAppId }),
     ...(discordDevGuildId === undefined ? {} : { discordDevGuildId }),
+    ...(telegramBotToken === undefined ? {} : { telegramBotToken }),
+    ...(slackBotToken === undefined ? {} : { slackBotToken }),
+    ...(slackAppToken === undefined ? {} : { slackAppToken }),
     ...(anthropicApiKey === undefined ? {} : { anthropicApiKey }),
   }
 }

@@ -5,6 +5,8 @@
     { "path": "packages/db" },
     { "path": "packages/core" },
     { "path": "packages/adapter-discord" },
+    { "path": "packages/adapter-telegram" },
+    { "path": "packages/adapter-slack" },
     { "path": "apps/bot" }
   ]
 }

@@ -15,15 +15,19 @@
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "catalog:",
+    "@slack/bolt": "catalog:",
     "better-sqlite3": "catalog:",
     "discord.js": "catalog:",
     "drizzle-orm": "catalog:",
+    "grammy": "catalog:",
     "pino": "catalog:",
     "yaml": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@repo/adapter-discord": "workspace:*",
+    "@repo/adapter-slack": "workspace:*",
+    "@repo/adapter-telegram": "workspace:*",
     "@repo/config": "workspace:*",
     "@repo/core": "workspace:*",
     "@repo/db": "workspace:*",

@@ -32,6 +32,9 @@ export interface Env {
   readonly DISCORD_BOT_TOKEN?: string | undefined
   readonly DISCORD_APP_ID?: string | undefined
   readonly DISCORD_DEV_GUILD_ID?: string | undefined
+  readonly TELEGRAM_BOT_TOKEN?: string | undefined
+  readonly SLACK_BOT_TOKEN?: string | undefined
+  readonly SLACK_APP_TOKEN?: string | undefined
   readonly ANTHROPIC_API_KEY?: string | undefined
   readonly BRIDGE_CONFIG: string
   readonly BRIDGE_DATA_DIR: string
@@ -78,6 +81,12 @@ export interface FileConfig {
     readonly discord: {
       readonly enabled: boolean
     }
+    readonly telegram: {
+      readonly enabled: boolean
+    }
+    readonly slack: {
+      readonly enabled: boolean
+    }
   }
 }
 
@@ -89,6 +98,9 @@ export const EnvSchema: z.ZodType<Env> = z.object({
   DISCORD_BOT_TOKEN: optionalEnvString,
   DISCORD_APP_ID: optionalEnvString,
   DISCORD_DEV_GUILD_ID: optionalEnvString,
+  TELEGRAM_BOT_TOKEN: optionalEnvString,
+  SLACK_BOT_TOKEN: optionalEnvString,
+  SLACK_APP_TOKEN: optionalEnvString,
   ANTHROPIC_API_KEY: optionalEnvString,
   BRIDGE_CONFIG: z.preprocess(emptyToUndefined, z.string().default(DEFAULT_CONFIG_PATH)),
   BRIDGE_DATA_DIR: z.preprocess(emptyToUndefined, z.string().default(DEFAULT_DATA_DIR)),
@@ -152,6 +164,8 @@ export const FileConfigSchema: z.ZodType<FileConfig> = z.strictObject({
   adapters: z
     .strictObject({
       discord: z.strictObject({ enabled: z.boolean().default(true) }).prefault({}),
+      telegram: z.strictObject({ enabled: z.boolean().default(false) }).prefault({}),
+      slack: z.strictObject({ enabled: z.boolean().default(false) }).prefault({}),
     })
     .prefault({}),
 })

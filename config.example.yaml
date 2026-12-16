@@ -49,3 +49,7 @@ access:
 adapters:
   discord:
     enabled: true
+  telegram:
+    enabled: false
+  slack:
+    enabled: false
