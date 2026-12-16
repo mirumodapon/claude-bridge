@@ -55,5 +55,16 @@ describe('usageHint', () => {
         spec('cwd', z.object({ path: z.string().optional(), clear: z.boolean().optional() })),
       ),
     ).toBe('[clear] [<path>]')
+    expect(
+      usageHint(
+        spec(
+          'access',
+          z.object({
+            action: z.enum(Array.from({ length: 12 }, (_, i) => `action_${i}`)),
+            code: z.string().optional(),
+          }),
+        ),
+      ),
+    ).toBe('<action> [code:<code>]')
   })
 })

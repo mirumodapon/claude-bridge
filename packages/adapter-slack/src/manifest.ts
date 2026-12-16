@@ -11,6 +11,8 @@ export interface SlackManifestCommand {
 
 const MAX_DESCRIPTION_LENGTH = 100
 const MAX_USAGE_HINT_LENGTH = 100
+/** Longer enum lists show the field name instead, so the other options still fit the hint. */
+const MAX_INLINE_CHOICES_LENGTH = 60
 
 /**
  * The slash command entries to paste into the Slack app manifest. Slack only delivers commands
@@ -49,7 +51,8 @@ export function usageHint(spec: CommandSpec): string {
 }
 
 function placeholder(field: CommandField): string {
-  if (field.choices) return `<${field.choices.join('|')}>`
+  const choices = field.choices?.join('|')
+  if (choices !== undefined && choices.length <= MAX_INLINE_CHOICES_LENGTH) return `<${choices}>`
   return `<${field.type === 'string' ? field.name : field.type}>`
 }
 
