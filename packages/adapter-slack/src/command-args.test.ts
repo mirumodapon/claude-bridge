@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { decodeSlackText, parseCommandText, tokenize } from './command-args.js'
+import { parseCommandText, tokenize } from './command-args.js'
 import { describeCommandArgs } from './command-schema.js'
 
 const parse = (schema: z.ZodObject, text: string) =>
@@ -139,13 +139,5 @@ describe('parseCommandText', () => {
     expect(
       parse(CHAT, 'is a &lt; b &amp;&amp; <@U1|ann> in <#C1|general>? <https://x.dev>').args,
     ).toEqual({ content: 'is a < b && @ann in #general? https://x.dev' })
-  })
-})
-
-describe('decodeSlackText', () => {
-  it('turns entities into readable text', () => {
-    expect(decodeSlackText('<@U1> <!here> <!subteam^S1|@devs> <https://a.dev|site> &amp;lt;')).toBe(
-      '@U1 @here @devs https://a.dev &lt;',
-    )
   })
 })

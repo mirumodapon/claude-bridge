@@ -3,6 +3,7 @@ const ZERO_WIDTH_SPACE = '​'
 const FENCE_LINE = /^ {0,3}```/u
 const INLINE_TOKEN =
   /(`[^`\n]+`)|\[([^\]\n]+)\]\((https?:\/\/[^\s()<>|]+)\)|\*\*(?=\S)(.+?)(?<=\S)\*\*|~~(?=\S)(.+?)(?<=\S)~~|(https?:\/\/[^\s<>|`]*[^\s<>|`.,;:!?)\]'"])/gu
+const SPECIAL = /<([^<>]+)>/gu
 const HEADING = /^ {0,3}#{1,6}\s+(.+?)\s*#*\s*$/u
 
 /**
@@ -65,4 +66,24 @@ function convertToken(match: RegExpExecArray): string {
   if (strike !== undefined) return `~${convertInline(strike)}~`
   if (bare !== undefined) return `<${bare.replaceAll('&', '&amp;')}>`
   return escapeSlackText(whole)
+}
+
+/** Makes Slack's escaped text readable: `<@U1|ann>` → `@ann`, `<url|label>` → url, entities. */
+export function decodeSlackText(text: string): string {
+  return text
+    .replaceAll(SPECIAL, (_whole, inner: string) => decodeSpecial(inner))
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&amp;', '&')
+}
+
+function decodeSpecial(inner: string): string {
+  const [target = '', label] = inner.split('|', 2)
+  if (target.startsWith('@')) return label === undefined ? target : `@${label}`
+  if (target.startsWith('#')) return label === undefined ? target : `#${label}`
+  if (target.startsWith('!')) {
+    if (label !== undefined) return label
+    return `@${target.slice(1).split('^')[0] ?? ''}`
+  }
+  return target
 }

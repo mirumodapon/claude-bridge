@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { escapeSlackText, toSlackMrkdwn } from './mrkdwn.js'
+import { decodeSlackText, escapeSlackText, toSlackMrkdwn } from './mrkdwn.js'
 
 describe('escapeSlackText', () => {
   it('escapes control characters so no mention or broadcast can form', () => {
@@ -49,6 +49,14 @@ describe('toSlackMrkdwn', () => {
   it('does not treat non-http links or lone stars as markup', () => {
     expect(toSlackMrkdwn('[a](javascript:alert) 2 * 3 ** 4')).toBe(
       '[a](javascript:alert) 2 * 3 ** 4',
+    )
+  })
+})
+
+describe('decodeSlackText', () => {
+  it('turns entities into readable text', () => {
+    expect(decodeSlackText('<@U1> <!here> <!subteam^S1|@devs> <https://a.dev|site> &amp;lt;')).toBe(
+      '@U1 @here @devs https://a.dev &lt;',
     )
   })
 })

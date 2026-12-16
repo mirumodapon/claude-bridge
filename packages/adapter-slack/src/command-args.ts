@@ -1,4 +1,5 @@
 import type { CommandField, CommandShape } from './command-schema.js'
+import { decodeSlackText } from './mrkdwn.js'
 
 export interface ParsedCommandText {
   readonly args: Readonly<Record<string, unknown>>
@@ -22,7 +23,6 @@ const TRUE_WORDS = new Set(['true', 'yes', 'y', '1', 'on'])
 const FALSE_WORDS = new Set(['false', 'no', 'n', '0', 'off'])
 const NUMBER = /^-?\d+(?:\.\d+)?$/u
 const WHOLE_USER_MENTION = /^<@([UW][A-Z0-9]+)(?:\|[^>]*)?>$/u
-const SPECIAL = /<([^<>]+)>/gu
 
 /**
  * Parses a slash command's `text` into raw arguments for core's zod validation.
@@ -145,26 +145,6 @@ function unquoteWhole(text: string): string {
 function decodeValue(value: string): string {
   const mention = WHOLE_USER_MENTION.exec(value.trim())
   return mention?.[1] ?? decodeSlackText(value)
-}
-
-/** Makes Slack's escaped text readable: `<@U1|ann>` → `@ann`, `<url|label>` → url, entities. */
-export function decodeSlackText(text: string): string {
-  return text
-    .replaceAll(SPECIAL, (_whole, inner: string) => decodeSpecial(inner))
-    .replaceAll('&lt;', '<')
-    .replaceAll('&gt;', '>')
-    .replaceAll('&amp;', '&')
-}
-
-function decodeSpecial(inner: string): string {
-  const [target = '', label] = inner.split('|', 2)
-  if (target.startsWith('@')) return label === undefined ? target : `@${label}`
-  if (target.startsWith('#')) return label === undefined ? target : `#${label}`
-  if (target.startsWith('!')) {
-    if (label !== undefined) return label
-    return `@${target.slice(1).split('^')[0] ?? ''}`
-  }
-  return target
 }
 
 function coerce(field: CommandField | undefined, value: string): unknown {
