@@ -6,7 +6,7 @@ Telegram adapter（grammY，long polling）：把 Telegram 的訊息、指令、
 
 - Long polling 連線（`allowed_updates`：`message`、`callback_query`）
 - 訊息 → `IncomingMessage`：計算 `ConversationRef` 與 `addressedToBot`（私訊、@bot、回覆 bot 的訊息），移除訊息中 bot 自己的 mention
-- 指令：`setMyCommands` 註冊；收到 `/name[@bot] 參數` 時依 zod schema 解析參數
+- 指令：`setMyCommands` 只註冊根指令（`/<commands.name>`）；收到 `/claude[@bot] 子指令 參數` 時拆出子指令路徑，再依 zod schema 解析參數
 - 串流回覆的 renderer（節流編輯、切段、typing、完成通知、中斷 / 重試按鈕）
 - 權限確認按鈕（`ask`）
 - 附件（照片、檔案、音訊、影片、語音）的延遲下載
@@ -31,7 +31,7 @@ createTelegramAdapter(options: TelegramAdapterOptions): PlatformAdapter
 
 另外匯出可重複使用的純函式：
 
-- `parseCommandText` / `parseCommandArgs` / `describeArgs` / `formatUsage` / `toBotCommands`：指令文字解析與 `setMyCommands` 資料
+- `parseCommandText` / `parseCommandArgs` / `describeArgs` / `toBotCommands`：指令文字解析與 `setMyCommands` 資料
 - `parseCallbackData` / `formatTurnData` / `formatChoiceData` / `formatDetailData` / `CallbackIds`：按鈕的 `callback_data`
 - `markdownToTelegramHtml`：Markdown → Telegram HTML
 - `chunkMarkdown`、`toConversationRef`、`createLiveRenderer`、`TELEGRAM_CAPABILITIES`
@@ -44,7 +44,7 @@ createTelegramAdapter(options: TelegramAdapterOptions): PlatformAdapter
    - 另一個做法是把 bot 設成群組管理員：管理員 bot 不受 privacy mode 限制
    - 修改 privacy mode 後，要把 bot **移出群組再加回來**才會生效
 3. （選用）`/setjoingroups` 決定能不能把 bot 加進群組
-4. 不需要另外用 `/setcommands`：`registerCommands` 會用 `setMyCommands` 覆寫指令清單
+4. 不需要另外用 `/setcommands`：`registerCommands` 會用 `setMyCommands` 把指令清單覆寫成只有根指令
 
 ## 對應規則
 
@@ -78,18 +78,18 @@ Telegram 的指令沒有型別化的選項，參數從指令後面的文字解�
 
 | 寫法 | 說明 | 例子 |
 |---|---|---|
-| 整段文字 | 指令有「主要欄位」（唯一的必填字串欄位；沒有必填字串欄位時，唯一的字串欄位）且沒有 `key:` 時，整段文字（含換行）就是它的值 | `/chat 幫我看這個錯誤`、`/model claude-opus-5-5`、`/mode plan` |
-| `key:value` | 設定欄位 | `/cwd path:/srv/app` |
-| `key:"含空白的值"` | 引號內可用 `\"`、`\\` | `/access action:allow user:"小 明"` |
-| 布林值 | `true/false/yes/no/1/0/on/off` | `/stop all:yes` |
-| 布林旗標 | 單獨寫布林欄位的名字等於 `true` | `/stop all`、`/system clear` |
-| 混用 | 有 `key:` 時，其餘的字填進主要欄位 | `/access allow user:42` |
+| 整段文字 | 指令有「主要欄位」（唯一的必填字串欄位；沒有必填字串欄位時，唯一的字串欄位）且沒有 `key:` 時，整段文字（含換行）就是它的值 | `/claude chat 幫我看這個錯誤`、`/claude model claude-opus-5-5`、`/claude mode plan` |
+| `key:value` | 設定欄位 | `/claude cwd set path:/srv/app` |
+| `key:"含空白的值"` | 引號內可用 `\"`、`\\` | `/claude new title:"週報 bot"` |
+| 布林值 | `true/false/yes/no/1/0/on/off` | `/claude stop all:yes` |
+| 布林旗標 | 單獨寫布林欄位的名字等於 `true` | `/claude stop all`、`/claude session list all` |
+| 混用 | 有 `key:` 時，其餘的字填進主要欄位 | `/claude session list all:yes` |
 
-- 列舉值不分大小寫（`/mode PLAN` → `plan`）；數字欄位會轉成數字
+- 列舉值不分大小寫（`/claude mode PLAN` → `plan`）；數字欄位會轉成數字
 - 無法轉換的值原樣傳給 core，由 zod 驗證並回報錯誤
-- 指令有主要欄位時，不認得的 `key:` 會當成一般文字（`/chat 看 http://x.dev` 不會被拆開）；沒有主要欄位時，不認得的 key 原樣傳給 core
-- 群組裡的 `/指令@別的bot` 會被忽略；沒有 `@` 的指令只有在是已註冊的指令時才處理（避免搶答其他 bot 的指令）。私訊中一律處理
-- `setMyCommands` 的說明會附上用法，例如 `切換模型（/model <name>）`；名稱不符合 `[a-z0-9_]{1,32}` 的指令會被略過並記錄警告
+- 指令有主要欄位時，不認得的 `key:` 會當成一般文字（`/claude chat 看 http://x.dev` 不會被拆開）；沒有主要欄位時，不認得的 key 原樣傳給 core
+- 群組裡的 `/指令@別的bot` 會被忽略；沒有 `@` 的指令只有在是根指令時才處理（避免搶答其他 bot 的指令）。私訊中一律處理，不認得的指令回覆指令清單
+- 子指令名稱在 core 統一，不分大小寫（`/claude Session List` 也可以）
 
 ## 與 Discord 的行為差異
 

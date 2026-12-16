@@ -36,10 +36,22 @@ export const MODE_LABELS: Readonly<Record<PermissionMode, string>> = {
 export function modeCommand(deps: BuiltinCommandDeps): CommandSpec {
   return defineCommand({
     name: 'mode',
-    description: '切換這個頻道 session 的權限模式',
+    description: 'Claude 動手前要不要先問你（不帶參數時顯示目前的模式）',
     level: 'user',
-    args: z.object({ mode: z.enum(MODES).describe('權限模式') }),
+    args: z.object({
+      mode: z
+        .enum(MODES)
+        .optional()
+        .describe(
+          'default 逐一確認、plan 只規劃、acceptEdits 自動允許編輯、bypassPermissions 全部允許',
+        ),
+    }),
     async handler(ctx, args) {
+      if (args.mode === undefined) {
+        const current = deps.sessions.get(ctx.ref).snapshot().permissionMode
+        await ctx.reply(MESSAGES.modeShown(MODE_LABELS[current]), { ephemeral: true })
+        return
+      }
       if (!hasLevel(ctx.level, MODE_LEVELS[args.mode])) {
         await ctx.reply(MESSAGES.modeForbidden(MODE_LABELS[args.mode]), { ephemeral: true })
         return

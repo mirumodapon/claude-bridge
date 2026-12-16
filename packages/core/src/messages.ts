@@ -10,6 +10,19 @@ export const MESSAGES = {
   contextLost: '無法恢復先前的對話內容，下一則訊息會開始新的對話。',
   restarted: '⚠️ Bot 重新啟動了，先前進行中的回合已中斷，請重新送出訊息。',
   unknownCommand: '找不到這個指令。',
+  unknownCommandNamed: (path: string): string => `找不到 \`${path}\` 這個指令。`,
+  rootDescription: '和 Claude 對話，以及管理這個 bot',
+  helpHeader: (root: string): string => `**/${root} 指令**（只列出你在這裡可以用的）`,
+  helpBasics: '基本',
+  modelShown: (model: string): string => `目前的模型：\`${model}\``,
+  modeShown: (label: string): string =>
+    `目前的權限模式：「${label}」\n可選：default（逐一確認）、plan（只規劃）、acceptEdits（自動允許編輯，Admin）、bypassPermissions（全部允許，Owner）`,
+  channelOn: '✅ 已開放這個頻道。',
+  channelOff: '⛔ 已關閉這個頻道，bot 不會再回應這裡的訊息。',
+  mentionOn: '之後要 @bot 才會回應。',
+  mentionOff: '之後這個頻道的每則訊息都會交給 Claude，不用 @bot。',
+  projectSettingsOn: '之後會讀取專案裡的 CLAUDE.md 與 .claude/ 設定，並從新的 session 開始。',
+  projectSettingsOff: '之後不讀取專案設定，並從新的 session 開始。',
   forbidden: '你沒有使用這個指令的權限。',
   invalidArgs: '參數不正確：',
   commandFailed: '指令執行失敗，請稍後再試。',
@@ -26,8 +39,7 @@ export const MESSAGES = {
     prompt ? `目前的自訂指示：\n${prompt}` : '這個頻道沒有自訂指示。',
   systemSaved: '已更新這個頻道的自訂指示，下一次啟動 session 時生效。',
   systemCleared: '已清除這個頻道的自訂指示，下一次啟動 session 時生效。',
-  accessUserRequired: '這個動作需要指定 user（@提及、使用者 ID，或 platform:id）。',
-  accessPolicyRequired: '這個動作需要指定 policy。',
+  accessUserRequired: '看不懂這個使用者，請用 @提及、使用者 ID，或 platform:id。',
   accessUpdated: '存取設定已更新。',
   chatOnly: '純聊天模式',
   modeChanged: (label: string): string => `🔐 權限模式已切換為「${label}」`,
@@ -54,7 +66,6 @@ export const MESSAGES = {
   actionUnavailable: '這個按鈕已經失效了。',
   turnTimeout: '⏱️ 這個回合超過時間上限，已自動中斷。',
   retrying: '🔁 重新送出了。',
-  pairCodeRequired: '請提供配對驗證碼（code）。',
   pairCodeInvalid: '驗證碼不存在或已經過期。',
   pairApproved: (userId: string): string => `已核准 ${userId} 使用私訊。`,
   paired: '✅ 配對完成，現在可以直接私訊我了。',
@@ -70,28 +81,27 @@ export const MESSAGES = {
     total > shown
       ? `**Session**（最近 ${shown} 個，共 ${total} 個）`
       : `**Session**（${total} 個）`,
-  sessionListHint:
-    '接回到這個頻道：`/session action:assign id:<ID>`　刪除：`/session action:delete id:<ID>`',
-  sessionIdRequired: '請提供 session ID（id），可以用 `/session` 查看。',
+  sessionListHint: (root: string): string =>
+    `接回到這個頻道：\`/${root} session assign <ID>\`　刪除：\`/${root} session delete <ID>\``,
   sessionIdTooShort: (min: number): string => `session ID 至少要 ${min} 碼。`,
   sessionNotFound: (id: string): string => `找不到 ID 為 \`${id}\` 的 session。`,
   sessionAmbiguous: (ids: readonly string[]): string =>
     `有多個 session 符合，請輸入更長的 ID：${ids.map((id) => `\`${id}\``).join('、')}`,
   sessionForbidden:
     '你沒有權限操作這個 session：其他頻道的 session，或工作目錄不同的 session，只有 Owner 能操作。',
-  sessionChatOnly:
-    '這是純聊天模式的 session，這個頻道設定了工作目錄，無法接回。請先 `/cwd clear:true`。',
+  sessionChatOnly: (root: string): string =>
+    `這是純聊天模式的 session，這個頻道設定了工作目錄，無法接回。請先 \`/${root} cwd clear\`。`,
   sessionCwdUnavailable: (cwd: string): string =>
     `這個 session 的工作目錄 \`${cwd}\` 已經不存在，或不在 workspaceRoots 底下，無法接回。`,
   sessionAlreadyHere: '這個 session 已經在這個頻道了。',
-  sessionBusy: (isHere: boolean): string =>
+  sessionBusy: (isHere: boolean, root: string): string =>
     isHere
-      ? '這個頻道還有回合在進行或排隊，請等它結束，或先 `/stop all:true`。'
+      ? `這個頻道還有回合在進行或排隊，請等它結束，或先 \`/${root} stop all\`。`
       : '這個 session 正在另一個頻道進行回合，請等它結束再試。',
-  sessionAssigned: (id: string, title: string | null, cwd: string | null): string =>
+  sessionAssigned: (id: string, title: string | null, cwd: string | null, root: string): string =>
     [
       `▶ 已接回 session \`${id}\`${title ? `「${title}」` : ''}，下一則訊息會延續之前的對話。`,
-      ...(cwd ? [`工作目錄：\`${cwd}\`（\`/new\` 後回到這個頻道原本的設定）`] : []),
+      ...(cwd ? [`工作目錄：\`${cwd}\`（\`/${root} new\` 後回到這個頻道原本的設定）`] : []),
     ].join('\n'),
   sessionMovedAway: (to: string): string =>
     `這個頻道的 session 已經移到 ${to}，下一則訊息會開始新的對話。`,

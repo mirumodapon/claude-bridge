@@ -65,7 +65,7 @@ docker compose up -d --build
 docker compose logs -f
 ```
 
-看到 `bridge started` 就成功了，按 `Ctrl+C` 離開 log（bot 會繼續執行）。接著到聊天室執行 `/access action:enable` 開放頻道，見[快速開始第 6 步](./getting-started#_6-開放頻道-開始對話)。
+看到 `bridge started` 就成功了，按 `Ctrl+C` 離開 log（bot 會繼續執行）。接著到聊天室執行 `/claude channel on` 開放頻道，見[快速開始第 6 步](./getting-started#_6-開放頻道-開始對話)。
 
 ## 檔案權限
 

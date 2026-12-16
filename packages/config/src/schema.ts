@@ -24,6 +24,8 @@ export const DEFAULT_ALLOWED_TOOLS: readonly string[] = [
 ]
 export const DEFAULT_CHAT_ALLOWED_TOOLS: readonly string[] = ['WebSearch', 'WebFetch']
 
+/** Valid as a Discord, Telegram and Slack command name alike. */
+const COMMAND_NAME = /^[a-z0-9_]{1,32}$/
 const USER_ID_PATTERN = /^(discord|slack|telegram):\S+$/
 const USER_ID_MESSAGE = 'expected "<platform>:<userId>" with platform discord, slack or telegram'
 const MEBIBYTE = 1024 * 1024
@@ -70,6 +72,9 @@ export interface FileConfig {
     readonly enabled: boolean
     readonly prefix: string
     readonly allow: readonly string[]
+  }
+  readonly commands: {
+    readonly name: string
   }
   readonly access: {
     readonly dm: {
@@ -149,6 +154,14 @@ export const FileConfigSchema: z.ZodType<FileConfig> = z.strictObject({
       enabled: z.boolean().default(true),
       prefix: nonEmptyString.default('!'),
       allow: stringList([]),
+    })
+    .prefault({}),
+  commands: z
+    .strictObject({
+      name: z
+        .string()
+        .regex(COMMAND_NAME, 'expected 1-32 lowercase letters, digits or _')
+        .default('claude'),
     })
     .prefault({}),
   access: z

@@ -14,7 +14,7 @@ cp config.example.yaml config.yaml          # 填入 owners、workspaceRoots、c
 pnpm start
 ```
 
-接著在聊天室執行 `/access action:enable` 開放頻道，然後 @bot。
+接著在聊天室執行 `/claude channel on` 開放頻道，然後 @bot。所有指令都在 `/claude` 底下（名字可以用 `commands.name` 改），`/claude help` 會列出你能用的指令。
 
 完整的步驟（建立 Discord bot、填設定、開放頻道）見文件的[快速開始](docs/guide/getting-started.md)。
 
@@ -31,7 +31,8 @@ pnpm docs:dev
 | 運作方式 | [docs/guide/concepts.md](docs/guide/concepts.md) |
 | 快速開始（Discord） | [docs/guide/getting-started.md](docs/guide/getting-started.md) |
 | Telegram／Slack | [telegram.md](docs/guide/telegram.md)、[slack.md](docs/guide/slack.md) |
-| 使用方式與指令 | [docs/guide/usage.md](docs/guide/usage.md) |
+| 使用方式 | [docs/guide/usage.md](docs/guide/usage.md) |
+| 指令一覽 | [docs/guide/commands.md](docs/guide/commands.md) |
 | 存取控制 | [docs/guide/access.md](docs/guide/access.md) |
 | 設定說明 | [docs/guide/configuration.md](docs/guide/configuration.md) |
 | Docker 部署 | [docs/guide/docker.md](docs/guide/docker.md) |

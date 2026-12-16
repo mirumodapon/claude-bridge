@@ -5,7 +5,9 @@ import {
   type AskPrompt,
   type Clock,
   type CommandInvocation,
+  type CommandSet,
   type CommandSpec,
+  commandPath,
   type ConnectionStatus,
   type ConversationRef,
   type IdGenerator,
@@ -33,7 +35,7 @@ import {
 } from 'discord.js'
 import { AskRegistry, type ButtonPress } from './ask.js'
 import { chunkMarkdown } from './chunk.js'
-import { toCommandData } from './command-options.js'
+import { toCommandData, toReceivedPath } from './command-options.js'
 import { createCommandReplier } from './command-reply.js'
 import { targetChannelId, toConversationRef, toCoreUserId } from './conversation.js'
 import { type DiscordChannel, createDiscordChannel } from './discord-io.js'
@@ -192,8 +194,8 @@ class DiscordAdapter implements PlatformAdapter {
     }
   }
 
-  async registerCommands(commands: readonly CommandSpec[]): Promise<void> {
-    const body = commands.map(toCommandData)
+  async registerCommands(set: CommandSet): Promise<void> {
+    const body = [toCommandData(set)]
     const { appId, devGuildId, token } = this.#options
     const route =
       devGuildId === undefined
@@ -208,8 +210,11 @@ class DiscordAdapter implements PlatformAdapter {
       throw new AppError('PLATFORM_API', 'failed to register slash commands', { cause: error })
     }
     this.#commandLevels.clear()
-    for (const command of commands) this.#commandLevels.set(command.name, command.level)
-    this.#logger.info({ count: commands.length, guildId: devGuildId }, 'slash commands registered')
+    for (const command of set.commands) this.#commandLevels.set(commandPath(command), command.level)
+    this.#logger.info(
+      { root: set.root.name, count: set.commands.length, guildId: devGuildId },
+      'slash commands registered',
+    )
   }
 
   #channel(ref: ConversationRef): DiscordChannel {
@@ -271,7 +276,9 @@ class DiscordAdapter implements PlatformAdapter {
   #onCommand(interaction: ChatInputCommandInteraction): void {
     const handlers = this.#handlers
     if (!handlers) return
-    const level = this.#commandLevels.get(interaction.commandName)
+    const path = toReceivedPath(interaction.options.data)
+    const pathName = path.group === undefined ? path.name : `${path.group} ${path.name}`
+    const level = this.#commandLevels.get(pathName)
     const reply = createCommandReplier({
       target: {
         reply: async (text, isEphemeral) => {
@@ -288,7 +295,7 @@ class DiscordAdapter implements PlatformAdapter {
         },
       },
       clock: this.#options.clock,
-      logger: this.#logger.child({ command: interaction.commandName }),
+      logger: this.#logger.child({ command: pathName }),
       isDeferEphemeral: level !== 'user',
       maxLength: CHUNK_LENGTH,
     })
@@ -296,8 +303,9 @@ class DiscordAdapter implements PlatformAdapter {
       ref: toConversationRef(
         toChannelLocation(interaction.guildId, interaction.channelId, interaction.channel),
       ),
-      name: interaction.commandName,
-      rawArgs: Object.fromEntries(interaction.options.data.map((o) => [o.name, o.value])),
+      ...(path.group === undefined ? {} : { group: path.group }),
+      name: path.name,
+      rawArgs: path.rawArgs,
       user: {
         id: toCoreUserId(interaction.user.id),
         name: interaction.inCachedGuild()

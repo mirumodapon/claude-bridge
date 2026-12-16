@@ -6,14 +6,26 @@ import type { ConversationRef } from '../platform.js'
 import type { Clock } from '../shared/clock.js'
 import { AppError } from '../shared/errors.js'
 import type { Logger } from '../shared/logger.js'
-import type { CommandContext, CommandInvocation, CommandSpec } from './spec.js'
+import { formatHelp } from './help.js'
+import {
+  type CommandContext,
+  type CommandInvocation,
+  type CommandRoot,
+  type CommandSet,
+  type CommandSpec,
+  commandPath,
+} from './spec.js'
 
 export interface CommandRegistryDeps {
   readonly db: Database
   readonly clock: Clock
   readonly logger: Logger
   readonly accessContextFor: (ref: ConversationRef) => AccessContext
+  readonly root: CommandRoot
 }
+
+const invocationPath = (inv: CommandInvocation): string =>
+  inv.group === undefined ? inv.name : `${inv.group} ${inv.name}`.trim()
 
 export class CommandRegistry {
   readonly #deps: CommandRegistryDeps
@@ -24,19 +36,24 @@ export class CommandRegistry {
   }
 
   register(spec: CommandSpec): void {
-    if (this.#specs.has(spec.name)) {
-      throw new AppError('INVALID_STATE', `command registered twice: ${spec.name}`)
+    const path = commandPath(spec)
+    if (this.#specs.has(path)) {
+      throw new AppError('INVALID_STATE', `command registered twice: ${path}`)
     }
-    this.#specs.set(spec.name, spec)
+    this.#specs.set(path, spec)
   }
 
   specs(): readonly CommandSpec[] {
     return [...this.#specs.values()]
   }
 
+  set(): CommandSet {
+    return { root: this.#deps.root, commands: this.specs() }
+  }
+
   /** Always resolves; failures are logged and reported to the invoking user. */
   async handle(inv: CommandInvocation): Promise<void> {
-    const log = this.#deps.logger.child({ command: inv.name, userId: inv.user.id })
+    const log = this.#deps.logger.child({ command: invocationPath(inv), userId: inv.user.id })
     try {
       await this.#dispatch(inv, log)
     } catch (error) {
@@ -51,12 +68,22 @@ export class CommandRegistry {
   }
 
   async #dispatch(inv: CommandInvocation, log: Logger): Promise<void> {
-    const spec = this.#specs.get(inv.name)
+    const level = resolveLevel(inv.user.id, inv.ref, this.#deps.accessContextFor(inv.ref))
+    const path = invocationPath(inv)
+    const spec = this.#specs.get(path)
     if (!spec) {
-      await inv.reply(MESSAGES.unknownCommand, { ephemeral: true })
+      if (!level) {
+        await inv.reply(MESSAGES.forbidden, { ephemeral: true })
+        return
+      }
+      const isKnownGroup = this.specs().some((s) => s.group?.name === inv.group)
+      const help = formatHelp(this.set(), level, isKnownGroup ? inv.group : undefined)
+      const isBare = inv.name === '' && (inv.group === undefined || isKnownGroup)
+      await inv.reply(isBare ? help : `${MESSAGES.unknownCommandNamed(path)}\n\n${help}`, {
+        ephemeral: true,
+      })
       return
     }
-    const level = resolveLevel(inv.user.id, inv.ref, this.#deps.accessContextFor(inv.ref))
     if (!level || !hasLevel(level, spec.level)) {
       log.info({ level, required: spec.level }, 'command forbidden')
       await inv.reply(MESSAGES.forbidden, { ephemeral: true })
@@ -75,7 +102,7 @@ export class CommandRegistry {
       this.#deps.db.audit.insert({
         at: this.#deps.clock.now(),
         actorId: inv.user.id,
-        action: `command:${spec.name}`,
+        action: `command:${commandPath(spec)}`,
         detail: { ref: inv.ref, args: parsed.data },
       })
     }

@@ -19,47 +19,9 @@ features:
     messages_tab_enabled: true
     messages_tab_read_only_enabled: false
   slash_commands:
-    - command: /chat
-      description: 把內容送進這個頻道的 session（不需要 @bot）
-      usage_hint: "<content>"
-      should_escape: true
-    - command: /new
-      description: 清除上下文，在這個頻道開始新的 session
-      usage_hint: "[<title>]"
-      should_escape: true
-    - command: /stop
-      description: 中斷目前的回合
-      usage_hint: "[all]"
-      should_escape: true
-    - command: /status
-      description: 顯示這個頻道 session 的狀態
-      should_escape: true
-    - command: /model
-      description: 切換這個頻道 session 使用的模型
-      usage_hint: "<name>"
-      should_escape: true
-    - command: /session
-      description: 列出、接回或刪除 Claude Code 的 session
-      usage_hint: "[action:<list|assign|delete>] [all] [<id>]"
-      should_escape: true
-    - command: /mode
-      description: 切換這個頻道 session 的權限模式
-      usage_hint: "<default|acceptEdits|plan|bypassPermissions>"
-      should_escape: true
-    - command: /system
-      description: 設定或查看這個頻道的自訂指示
-      usage_hint: "[clear] [<content>]"
-      should_escape: true
-    - command: /cwd
-      description: 設定這個頻道的工作目錄
-      usage_hint: "[clear] [project_settings] [<path>]"
-      should_escape: true
-    - command: /access
-      description: 管理這個頻道的開放設定、使用者與私訊政策
-      usage_hint: "<action> [user:<user>] [policy:<pairing|allowlist|disabled>] [code:<code>]"
-      should_escape: true
-    - command: /usage
-      description: 查看今天、本週、本月的費用
+    - command: /claude
+      description: 和 Claude 對話，以及管理這個 bot
+      usage_hint: "help | chat | new | stop | status | model | mode | session | system | cwd | channel | member | dm | usage"
       should_escape: true
 oauth_config:
   scopes:
@@ -88,8 +50,8 @@ settings:
   token_rotation_enabled: false
 ```
 
-::: warning 不要改指令名稱
-bot 只認得上面這些指令名稱。如果 workspace 裡其他 app 也有同名的指令（例如 `/status`），Slack 會在執行時讓使用者選要交給哪個 app。
+::: warning 指令名稱要和 config.yaml 一致
+manifest 裡的 `/claude` 必須和 `config.yaml` 的 `commands.name` 相同（預設 `claude`）。例如改成 `coffee` 時，manifest 也要寫 `command: /coffee`。
 :::
 
 ## 2. 取得兩組 token
@@ -131,23 +93,23 @@ adapters:
 ## 5. 開始使用
 
 1. 在要用的頻道輸入 `/invite @Claude`（你的 bot 名稱），把 bot 加進頻道
-2. Owner 執行 `/access enable`
+2. Owner 執行 `/claude channel on`
 3. `@Claude 你好`
 
 也可以在側邊欄的 **Apps** 找到 bot，直接傳私訊。
 
 ## 指令的寫法
 
-參數直接寫在指令後面，規則和 Telegram 相同：
+Slack 只有 `/claude` 一個指令，子指令和參數直接寫在後面，規則和 Telegram 相同：
 
 | 寫法 | 例子 |
 |---|---|
-| 整段文字當主要參數 | `/chat 幫我看這個錯誤`、`/mode plan`、`/cwd /home/you/projects/app` |
-| `名稱:值`，有空白時加引號 | `/new title:"週報 bot"` |
-| 開關：寫名稱就是開 | `/stop all`、`/cwd clear` |
-| 指定使用者可以直接 @ | `/access allow user:@小明` |
+| 整段文字當主要參數 | `/claude chat 幫我看這個錯誤`、`/claude mode plan`、`/claude cwd set /home/you/projects/app` |
+| `名稱:值`，有空白時加引號 | `/claude new title:"週報 bot"` |
+| 開關：寫名稱就是開 | `/claude stop all`、`/claude session list all` |
+| 指定使用者可以直接 @ | `/claude member add @小明` |
 
-寫錯時 bot 會回覆用法說明，不會執行。
+寫錯時 bot 會回覆用法說明，不會執行。`/claude help` 列出所有能用的指令，見[指令一覽](./commands)。
 
 ## 和 Discord 不同的地方
 

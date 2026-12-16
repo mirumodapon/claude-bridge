@@ -1,7 +1,7 @@
 import { type Database, openDatabase, type ScopeRecord } from '@repo/db'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import type { CommandInvocation } from './commands/spec.js'
+import { type CommandInvocation, commandPath } from './commands/spec.js'
 import { createCore } from './core.js'
 import type { ConversationRef, IncomingMessage } from './platform.js'
 import { FakeAdapter } from './testing/fake-adapter.js'
@@ -87,11 +87,15 @@ const invoke = (
   ref: ConversationRef = channel,
 ): Invocation => {
   const replies: { text: string; ephemeral: boolean }[] = []
+  // 'session assign' names a grouped command; a trailing space names only the group.
+  const [first = '', ...rest] = name.split(' ')
+  const isGrouped = rest.length > 0
   return {
     replies,
     inv: {
       ref,
-      name,
+      ...(isGrouped ? { group: first } : {}),
+      name: isGrouped ? rest.join(' ') : first,
       rawArgs,
       user: { id: userId, name: userId },
       reply: (text, opts) => {
@@ -116,19 +120,66 @@ describe('createCore message routing', () => {
   it('registers the built-in commands with every adapter', async () => {
     const { adapter } = await setup()
 
-    expect(adapter.commands.map((c) => c.name)).toEqual([
+    expect(adapter.root).toBe('claude')
+    expect(adapter.commands.map(commandPath)).toEqual([
       'chat',
       'new',
       'stop',
       'status',
       'model',
-      'session',
       'mode',
-      'system',
-      'cwd',
-      'access',
+      'session list',
+      'session assign',
+      'session delete',
+      'system show',
+      'system set',
+      'system clear',
+      'cwd show',
+      'cwd set',
+      'cwd clear',
+      'cwd project',
+      'channel show',
+      'channel on',
+      'channel off',
+      'channel mention',
+      'member list',
+      'member add',
+      'member remove',
+      'member admin',
+      'member unadmin',
+      'dm show',
+      'dm policy',
+      'dm allow',
+      'dm remove',
+      'dm pair',
       'usage',
+      'help',
     ])
+  })
+
+  it('answers the bare root or a group with the commands the caller may use', async () => {
+    const { adapter, db } = await setup()
+    db.scopes.upsert(enabledScope())
+
+    const [root] = await run(adapter, '')
+    expect(root?.text).toContain('**/claude 指令**')
+    expect(root?.text).toContain('`/claude session assign <id>`')
+    expect(root?.text).not.toContain('channel on')
+
+    const [owner] = await run(adapter, 'help', {}, 'discord:owner')
+    expect(owner?.text).toContain('`/claude channel mention <state>`')
+
+    const [group] = await run(adapter, 'session ')
+    expect(group?.text).toContain('session list')
+    expect(group?.text).not.toContain('/claude new')
+  })
+
+  it('shows the current model and mode when given no argument', async () => {
+    const { adapter, db } = await setup()
+    db.scopes.upsert(enabledScope())
+
+    expect((await run(adapter, 'model'))[0]?.text).toContain('`claude-sonnet-5-5`')
+    expect((await run(adapter, 'mode'))[0]?.text).toContain('目前的權限模式：「預設」')
   })
 
   it('ignores messages in channels that are not enabled', async () => {
@@ -184,8 +235,10 @@ describe('built-in commands', () => {
     const { adapter, db } = await setup()
     db.scopes.upsert(enabledScope())
 
-    expect(await run(adapter, 'nope')).toEqual([{ text: '找不到這個指令。', ephemeral: true }])
-    expect(await run(adapter, 'access', { action: 'show' })).toEqual([
+    const [unknown] = await run(adapter, 'nope')
+    expect(unknown?.text).toContain('找不到 `nope` 這個指令。')
+    expect(unknown?.text).toContain('`/claude new [title]`')
+    expect(await run(adapter, 'channel show')).toEqual([
       { text: '你沒有使用這個指令的權限。', ephemeral: true },
     ])
   })
@@ -194,28 +247,28 @@ describe('built-in commands', () => {
     const { adapter, db } = await setup()
     db.scopes.upsert(enabledScope())
 
-    const [reply] = await run(adapter, 'model', {})
+    const [reply] = await run(adapter, 'mode', { mode: 'bogus' })
 
     expect(reply?.text).toContain('參數不正確')
   })
 
-  it('lets the owner enable a channel with /access and audits it', async () => {
+  it('lets the owner enable a channel with channel on and audits it', async () => {
     const { adapter, db } = await setup()
 
-    const [reply] = await run(adapter, 'access', { action: 'enable' }, 'discord:owner')
+    const [reply] = await run(adapter, 'channel on', {}, 'discord:owner')
 
     expect(reply?.text).toContain('已開放')
     expect(db.scopes.get('discord:g1:c1')?.enabled).toBe(true)
     expect(db.audit.list(10)[0]).toMatchObject({
       actorId: 'discord:owner',
-      action: 'command:access',
+      action: 'command:channel on',
     })
   })
 
   it('adds users to the channel allowlist from a mention', async () => {
     const { adapter, db } = await setup()
 
-    await run(adapter, 'access', { action: 'allow', user: '<@42>' }, 'discord:owner')
+    await run(adapter, 'member add', { user: '<@42>' }, 'discord:owner')
 
     expect(db.scopes.get('discord:g1:c1')?.allowFrom).toEqual(['discord:42'])
   })
@@ -269,7 +322,7 @@ describe('built-in commands', () => {
     const { adapter, db } = await setup()
     db.scopes.upsert(enabledScope({ admins: ['discord:admin'] }))
 
-    await run(adapter, 'system', { content: '用英文回答' }, 'discord:admin')
+    await run(adapter, 'system set', { content: '用英文回答' }, 'discord:admin')
 
     expect(db.scopes.get('discord:g1:c1')?.systemPrompt).toBe('用英文回答')
   })
@@ -323,7 +376,12 @@ describe('built-in commands', () => {
     adapter.emitMessage(message())
     await flush()
 
-    const [reply] = await run(adapter, 'cwd', { path: '/home/bot/projects/app' }, 'discord:owner')
+    const [reply] = await run(
+      adapter,
+      'cwd set',
+      { path: '/home/bot/projects/app' },
+      'discord:owner',
+    )
 
     expect(reply?.text).toContain('/home/bot/projects/app')
     expect(db.scopes.get('discord:g1:c1')?.cwd).toBe('/home/bot/projects/app')
@@ -334,7 +392,7 @@ describe('built-in commands', () => {
     const { adapter, db } = await setup()
     db.scopes.upsert(enabledScope())
 
-    const [reply] = await run(adapter, 'cwd', { path: '/etc' }, 'discord:owner')
+    const [reply] = await run(adapter, 'cwd set', { path: '/etc' }, 'discord:owner')
 
     expect(reply?.text).toContain('找不到')
     expect(db.scopes.get('discord:g1:c1')?.cwd).toBeNull()
@@ -443,12 +501,7 @@ describe('built-in commands', () => {
     })
     expect(agent.queries).toHaveLength(0)
 
-    const [reply] = await run(
-      adapter,
-      'access',
-      { action: 'pair', code: 'pair23' },
-      'discord:owner',
-    )
+    const [reply] = await run(adapter, 'dm pair', { code: 'pair23' }, 'discord:owner')
     expect(reply?.text).toContain('discord:9')
     expect(adapter.notifications.at(-1)?.text).toContain('配對完成')
 

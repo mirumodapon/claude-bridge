@@ -29,15 +29,15 @@ DISCORD_APP_ID=你的 Application ID
 owners:
   - discord:123456789012345678   # 你自己的 Discord 使用者 ID
 workspaceRoots:
-  - /home/you/projects           # /cwd 只能指到這些目錄底下
+  - /home/you/projects           # cwd set 只能指到這些目錄底下
 chatSandboxDir: /home/you/.cache/claude-bridge/sandbox
 ```
 
-其他值都有預設。改完後 `pnpm build && pnpm start`，再到要用的頻道執行 `/access action:enable`。
+其他值都有預設。改完後 `pnpm build && pnpm start`，再到要用的頻道執行 `/claude channel on`。
 
 ## 怎麼找使用者 ID
 
-`owners` 和 `/access` 的名單都用 `<平台>:<使用者 ID>` 的格式。
+`owners` 和各種名單都用 `<平台>:<使用者 ID>` 的格式。
 
 | 平台 | 格式 | 怎麼找 |
 |---|---|---|
@@ -45,7 +45,7 @@ chatSandboxDir: /home/you/.cache/claude-bridge/sandbox
 | Telegram | `telegram:12345678` | 私訊 [@userinfobot](https://t.me/userinfobot)；或設 `LOG_LEVEL=debug` 後私訊 bot，log 的 `message ignored` 會帶出你的 `userId` |
 | Slack | `slack:U0123ABCD` | 點自己的頭像 →「個人檔案」→ ⋮ →「複製成員 ID」 |
 
-在頻道裡用 `/access` 時可以直接 @ 對方，不必手動找 ID。
+在頻道裡用 `/claude member add` 這類指令時可以直接 @ 對方，不必手動找 ID。
 
 ## `.env`
 
@@ -71,20 +71,20 @@ chatSandboxDir: /home/you/.cache/claude-bridge/sandbox
 
 | 欄位 | 說明 |
 |---|---|
-| `owners` | 擁有全部權限的使用者，可以在任何頻道用 `/access`、`/usage`、`/mode` 等 |
+| `owners` | 擁有全部權限的使用者，可以在任何頻道用所有指令 |
 | `chatSandboxDir` | 沒有設定工作目錄的頻道（純聊天）使用的目錄，不存在會自動建立 |
 
 ### 工作目錄
 
 | 欄位 | 預設 | 說明 |
 |---|---|---|
-| `workspaceRoots` | `[]` | `/cwd` 只能指到這些目錄底下（會先解析 symlink 再檢查）。空白表示不能用 `/cwd`，所有頻道都只能聊天 |
+| `workspaceRoots` | `[]` | `/claude cwd set` 只能指到這些目錄底下（會先解析 symlink 再檢查）。空白表示不能設定工作目錄，所有頻道都只能聊天 |
 
 ### `defaults`：Claude Code 的預設值
 
 | 欄位 | 預設 | 說明 |
 |---|---|---|
-| `model` | `claude-sonnet-5-5` | 預設模型，頻道裡可以用 `/model` 改 |
+| `model` | `claude-sonnet-5-5` | 預設模型，頻道裡可以用 `/claude model` 改 |
 | `permissionMode` | `default` | `default`（每次詢問）、`acceptEdits`（自動允許改檔）、`plan`（只規劃不執行）、`bypassPermissions`（全部自動允許，危險） |
 | `allowedTools` | Read、Glob、Grep、Edit、Write、Bash、WebSearch、WebFetch | 有工作目錄的頻道能用的工具。讀取類工具自動允許，其他每次詢問 |
 | `chatAllowedTools` | WebSearch、WebFetch | 純聊天頻道能用的工具 |
@@ -115,6 +115,12 @@ chatSandboxDir: /home/you/.cache/claude-bridge/sandbox
 | `prefix` | `!` | 前綴 |
 | `allow` | `[]` | 允許的指令名稱，空白表示全部允許 |
 
+### `commands`：指令名稱
+
+| 欄位 | 預設 | 說明 |
+|---|---|---|
+| `name` | `claude` | 所有指令都在 `/<name>` 底下，例如改成 `coffee` 就是 `/coffee new`。1–32 個小寫英文、數字或底線。改了要重新啟動；Slack 還要改 app manifest 裡的指令名稱 |
+
 ### `access`：私訊的初始設定
 
 | 欄位 | 預設 | 說明 |
@@ -122,7 +128,7 @@ chatSandboxDir: /home/you/.cache/claude-bridge/sandbox
 | `dm.policy` | `allowlist` | `pairing`（陌生人拿驗證碼請 Owner 核准）、`allowlist`（只有名單上的人）、`disabled`（不接受私訊） |
 | `dm.allowFrom` | `[]` | 允許私訊的使用者 |
 
-這裡是初始值：還沒用 `/access` 改過私訊設定前使用這裡的值，改過之後以資料庫為準，再改 `config.yaml` 不會生效。頻道的權限一律用 `/access` 管理。Owner 一定可以私訊。
+這裡是初始值：還沒用 `/claude dm` 改過私訊設定前使用這裡的值，改過之後以資料庫為準，再改 `config.yaml` 不會生效。`disabled` 對應指令的 `dm policy off`。頻道的權限一律用 `/claude channel`、`/claude member` 管理。Owner 一定可以私訊。
 
 ### `adapters`：要連的平台
 

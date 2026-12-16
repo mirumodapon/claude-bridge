@@ -57,6 +57,8 @@ export interface Config {
     readonly prefix: string
     readonly allow: readonly string[]
   }
+  /** Every command is a subcommand of `/<name>`. */
+  readonly commands: { readonly name: string }
   readonly access: {
     readonly dm: { readonly policy: DmPolicy; readonly allowFrom: readonly string[] }
   }
@@ -201,6 +203,7 @@ function buildConfig(env: Env, file: FileConfig, configPath: string): Config {
     defaults: file.defaults,
     limits: file.limits,
     passthrough: file.passthrough,
+    commands: file.commands,
     access: file.access,
     adapters: file.adapters,
   }

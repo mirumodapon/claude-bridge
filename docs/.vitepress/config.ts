@@ -10,6 +10,7 @@ export default defineConfig({
     nav: [
       { text: '快速開始', link: '/guide/getting-started' },
       { text: '使用指南', link: '/guide/usage' },
+      { text: '指令', link: '/guide/commands' },
       { text: '開發', link: '/guide/development' },
     ],
     sidebar: [
@@ -32,6 +33,7 @@ export default defineConfig({
         text: '使用',
         items: [
           { text: '使用方式', link: '/guide/usage' },
+          { text: '指令一覽', link: '/guide/commands' },
           { text: '存取控制', link: '/guide/access' },
         ],
       },

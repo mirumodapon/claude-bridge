@@ -42,19 +42,22 @@ describe('createSlackAdapter', () => {
     const logger = new TestLogger()
     const slack = adapter(logger)
 
-    await slack.registerCommands([
-      {
-        name: 'chat',
-        description: 'chat',
-        level: 'user',
-        args: z.object({ content: z.string() }),
-        handler: () => Promise.resolve(),
-      },
-    ])
+    await slack.registerCommands({
+      root: { name: 'coffee', description: '和 Claude 對話' },
+      commands: [
+        {
+          name: 'chat',
+          description: 'chat',
+          level: 'user',
+          args: z.object({ content: z.string() }),
+          handler: () => Promise.resolve(),
+        },
+      ],
+    })
 
     expect(logger.entries.at(-1)).toMatchObject({
       level: 'info',
-      fields: { commands: ['/chat'] },
+      fields: { command: '/coffee' },
     })
     expect(JSON.stringify(logger.entries)).not.toContain('xoxb-test')
   })

@@ -22,13 +22,18 @@ export {
 export { type AttachmentStore, createFileAttachmentStore } from './attachments/index.js'
 export { MESSAGES } from './messages.js'
 export { SessionManager, type SessionManagerDeps } from './session/manager.js'
-export type {
-  CommandContext,
-  CommandInvocation,
-  CommandSpec,
-  PermissionLevel,
-  ReplyOptions,
+export {
+  type CommandContext,
+  type CommandGroup,
+  type CommandInvocation,
+  type CommandRoot,
+  type CommandSet,
+  type CommandSpec,
+  commandPath,
+  type PermissionLevel,
+  type ReplyOptions,
 } from './commands/spec.js'
+export { argsUsage, commandUsage, splitCommandPath, type TextCommandPath } from './commands/help.js'
 export {
   type AdapterHandlers,
   type AskAnswer,

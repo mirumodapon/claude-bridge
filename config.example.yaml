@@ -39,7 +39,11 @@ passthrough:
   prefix: '!'
   allow: [] # empty = allow every command
 
-# Initial values; after the first start, access is managed with /access
+# Every command is a subcommand of /<name>, e.g. /claude new, /claude session list
+commands:
+  name: claude # 1-32 lowercase letters, digits or _
+
+# Initial values; after the first start, access is managed with /claude channel, member and dm
 access:
   dm:
     # pairing | allowlist | disabled

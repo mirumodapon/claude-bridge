@@ -5,7 +5,10 @@ import {
   type AskPrompt,
   type Clock,
   type CommandInvocation,
+  type CommandSet,
   type CommandSpec,
+  commandPath,
+  splitCommandPath,
   type ConnectionStatus,
   type ConversationRef,
   type IdGenerator,
@@ -134,6 +137,8 @@ class SlackAdapter implements PlatformAdapter {
   readonly #botMessages = new RecentIds(RECENT_BOT_MESSAGES)
   readonly #delivered = new RecentIds(RECENT_DELIVERED)
   readonly #commands = new Map<string, RegisteredCommand>()
+  #root = ''
+  #specs: readonly CommandSpec[] = []
   #handlers: AdapterHandlers | null = null
   #app: App | null = null
   #identity: Identity | null = null
@@ -249,16 +254,18 @@ class SlackAdapter implements PlatformAdapter {
    * Slack only delivers slash commands declared in the app config (see `slackManifestCommands`),
    * so this records the specs that the catch-all command listener parses against.
    */
-  registerCommands(commands: readonly CommandSpec[]): Promise<void> {
-    const registered = commands.map((spec): [string, RegisteredCommand] => [
-      spec.name,
-      { spec, shape: describeCommandArgs(spec.name, spec.args) },
+  registerCommands(set: CommandSet): Promise<void> {
+    const registered = set.commands.map((spec): [string, RegisteredCommand] => [
+      commandPath(spec),
+      { spec, shape: describeCommandArgs(commandPath(spec), spec.args) },
     ])
     this.#commands.clear()
-    for (const [name, command] of registered) this.#commands.set(name, command)
+    for (const [path, command] of registered) this.#commands.set(path, command)
+    this.#root = set.root.name
+    this.#specs = set.commands
     this.#logger.info(
-      { commands: commands.map((spec) => `/${spec.name}`) },
-      'slash commands recorded; they must also be declared in the Slack app manifest',
+      { command: `/${set.root.name}` },
+      'slash command recorded; it must also be declared in the Slack app manifest',
     )
     return Promise.resolve()
   }
@@ -367,7 +374,13 @@ class SlackAdapter implements PlatformAdapter {
       const handlers = this.#handlers
       const command = toSlashCommand(payload, identity.teamId)
       if (!handlers || !command) return
-      const logger = this.#logger.child({ command: command.name })
+      // Another slash command of this app still gets the help listing.
+      const path =
+        command.name === this.#root
+          ? splitCommandPath(command.text, this.#specs)
+          : { name: '', rest: '' }
+      const key = path.group === undefined ? path.name : `${path.group} ${path.name}`
+      const logger = this.#logger.child({ command: key })
       const reply = createCommandReplier({
         respond: async (text, isEphemeral) => {
           await respond({ response_type: isEphemeral ? 'ephemeral' : 'in_channel', text })
@@ -375,16 +388,18 @@ class SlackAdapter implements PlatformAdapter {
         logger,
         maxLength: CHUNK_LENGTH,
       })
-      const registered = this.#commands.get(command.name)
+      const registered = this.#commands.get(key)
       let rawArgs: Readonly<Record<string, unknown>> = {}
       if (registered) {
-        const parsed = parseCommandText(command.text, registered.shape)
+        const parsed = parseCommandText(path.rest, registered.shape)
         if (parsed.leftover !== '') {
           void reply(
-            MESSAGES.commandLeftover(parsed.leftover, command.name, usageHint(registered.spec)),
-            {
-              ephemeral: true,
-            },
+            MESSAGES.commandLeftover(
+              parsed.leftover,
+              `${this.#root} ${key}`,
+              usageHint(registered.spec),
+            ),
+            { ephemeral: true },
           )
           return
         }
@@ -392,7 +407,8 @@ class SlackAdapter implements PlatformAdapter {
       }
       void this.#dispatchCommand(handlers, {
         ref: toConversationRef(command.location),
-        name: command.name,
+        ...(path.group === undefined ? {} : { group: path.group }),
+        name: path.name,
         rawArgs,
         userId: command.userId,
         reply,
