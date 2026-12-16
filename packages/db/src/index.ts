@@ -1,2 +1,18 @@
-// oxlint-disable-next-line unicorn/require-module-specifiers -- empty placeholder until M1 adds the first export
-export {}
+export { openDatabase } from './database.js'
+export type {
+  AccessRecord,
+  AccessRepository,
+  AuditEntry,
+  AuditRepository,
+  Database,
+  ScopeRecord,
+  ScopeRepository,
+  SessionRecord,
+  SessionRepository,
+  StoredDmPolicy,
+  StoredPlatform,
+  StoredRef,
+  StoredSessionState,
+  TurnRecord,
+  TurnRepository,
+} from './types.js'
