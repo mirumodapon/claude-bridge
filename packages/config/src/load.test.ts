@@ -42,6 +42,7 @@ describe('loadConfig', () => {
         configPath: './config.yaml',
         dataDir: './data',
         logLevel: 'info',
+        healthPort: null,
         secrets: { discordBotToken: TOKEN, discordAppId: 'app-1', anthropicApiKey: API_KEY },
         owners: ['discord:123'],
         workspaceRoots: [],
@@ -144,6 +145,18 @@ access:
       ok: true,
       config: { configPath: './config.yaml', dataDir: './data', logLevel: 'info' },
     })
+  })
+
+  it('reads the health check port, unset by default', () => {
+    expect(loadYaml(MINIMAL_YAML, { ...BASE_ENV, BRIDGE_HEALTH_PORT: '8080' })).toMatchObject({
+      ok: true,
+      config: { healthPort: 8080 },
+    })
+    expect(loadYaml(MINIMAL_YAML, BASE_ENV)).toMatchObject({
+      ok: true,
+      config: { healthPort: null },
+    })
+    expect(loadYaml(MINIMAL_YAML, { ...BASE_ENV, BRIDGE_HEALTH_PORT: '99999' }).ok).toBe(false)
   })
 
   it('rejects an unknown log level', () => {

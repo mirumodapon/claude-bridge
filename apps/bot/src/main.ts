@@ -7,9 +7,12 @@ import { createCore, type PlatformAdapter, randomIdGenerator, systemClock } from
 import { openDatabase } from '@repo/db'
 
 import { sdkAgentFactory } from './agent.js'
+import { startHealthServer } from './health.js'
 import { type AppLogger, createLogger } from './logger.js'
 
-const SHUTDOWN_DEADLINE_MS = 15_000
+/** Running turns get this long to finish on shutdown (spec N-4.3). */
+const SHUTDOWN_GRACE_MS = 30_000
+const SHUTDOWN_DEADLINE_MS = SHUTDOWN_GRACE_MS + 15_000
 const DATABASE_FILE = 'bridge.db'
 
 function readConfigFile(path: string): string | undefined {
@@ -78,6 +81,7 @@ export async function main(env: Readonly<Record<string, string | undefined>>): P
     logger,
   })
 
+  let health: AsyncDisposable | null = null
   let isStopping = false
   const shutdown = async (signal: string): Promise<void> => {
     if (isStopping) return
@@ -89,7 +93,8 @@ export async function main(env: Readonly<Record<string, string | undefined>>): P
       process.exit(1)
     }, SHUTDOWN_DEADLINE_MS)
     try {
-      await core.stop()
+      await health?.[Symbol.asyncDispose]()
+      await core.stop({ graceMs: SHUTDOWN_GRACE_MS })
       db.close()
       logger.info({}, 'stopped')
     } finally {
@@ -110,6 +115,13 @@ export async function main(env: Readonly<Record<string, string | undefined>>): P
     db.close()
     logger.flush()
     return 1
+  }
+  if (config.healthPort !== null) {
+    try {
+      health = await startHealthServer(config.healthPort, () => core.health(), logger)
+    } catch (error) {
+      logger.error({ err: error, port: config.healthPort }, 'health check could not listen')
+    }
   }
   logger.info(
     { dataDir: config.dataDir, platforms: adapters.map((a) => a.platform) },
