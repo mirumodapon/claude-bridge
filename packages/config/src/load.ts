@@ -1,0 +1,212 @@
+import { parseDocument } from 'yaml'
+import type { z } from 'zod'
+
+import {
+  type DmPolicy,
+  EnvSchema,
+  type Env,
+  type FileConfig,
+  FileConfigSchema,
+  type LogLevel,
+  type PermissionModeSetting,
+} from './schema.js'
+
+export interface Secrets {
+  readonly discordBotToken?: string
+  readonly discordAppId?: string
+  readonly discordDevGuildId?: string
+  readonly anthropicApiKey?: string
+}
+
+export interface Limits {
+  readonly maxWarmSessions: number
+  readonly maxConcurrentTurns: number
+  readonly idleTimeoutMs: number
+  readonly stallWarningMs: number
+  readonly turnTimeoutMs: number
+  readonly permissionTimeoutMs: number
+  readonly doneMentionThresholdMs: number
+  readonly maxTurns: number
+  readonly maxBudgetUsdPerTurn: number
+  readonly attachmentMaxBytes: number
+}
+
+export interface Config {
+  readonly configPath: string
+  readonly dataDir: string
+  readonly logLevel: LogLevel
+  readonly secrets: Secrets
+  readonly owners: readonly string[]
+  readonly workspaceRoots: readonly string[]
+  readonly chatSandboxDir: string
+  readonly defaults: {
+    readonly model: string
+    readonly permissionMode: PermissionModeSetting
+    readonly allowedTools: readonly string[]
+    readonly chatAllowedTools: readonly string[]
+    readonly loadProjectSettings: boolean
+  }
+  readonly limits: Limits
+  readonly passthrough: {
+    readonly enabled: boolean
+    readonly prefix: string
+    readonly allow: readonly string[]
+  }
+  readonly access: {
+    readonly dm: { readonly policy: DmPolicy; readonly allowFrom: readonly string[] }
+  }
+  readonly adapters: { readonly discord: { readonly enabled: boolean } }
+}
+
+export interface ConfigInput {
+  readonly env: Readonly<Record<string, string | undefined>>
+  readonly readFile: (path: string) => string | undefined
+}
+
+export type LoadConfigResult =
+  | { readonly ok: true; readonly config: Config }
+  | { readonly ok: false; readonly issues: readonly string[] }
+
+type ParseOutcome<T> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly issues: readonly string[] }
+
+const ENV_LABEL = 'env'
+const FILE_LABEL = 'config.yaml'
+
+/** Never throws; every expected failure is reported in `issues`. */
+export function loadConfig(input: ConfigInput): LoadConfigResult {
+  const env = parseWith(EnvSchema, input.env, ENV_LABEL)
+  if (!env.ok) {
+    return { ok: false, issues: env.issues }
+  }
+  const configPath = env.value.BRIDGE_CONFIG
+
+  const file = readConfigFile(input.readFile, configPath)
+  if (!file.ok) {
+    return { ok: false, issues: file.issues }
+  }
+
+  const parsed = parseWith(FileConfigSchema, file.value, FILE_LABEL)
+  if (!parsed.ok) {
+    return { ok: false, issues: parsed.issues }
+  }
+
+  const issues = checkAdapterSecrets(env.value, parsed.value)
+  if (issues.length > 0) {
+    return { ok: false, issues }
+  }
+  return { ok: true, config: buildConfig(env.value, parsed.value, configPath) }
+}
+
+function readConfigFile(readFile: ConfigInput['readFile'], path: string): ParseOutcome<unknown> {
+  let text: string | undefined
+  try {
+    text = readFile(path)
+  } catch (error) {
+    return { ok: false, issues: [`cannot read config file: ${path}: ${describeError(error)}`] }
+  }
+  if (text === undefined) {
+    return { ok: false, issues: [`config file not found: ${path}`] }
+  }
+
+  const document = parseDocument(text)
+  if (document.errors.length > 0) {
+    return {
+      ok: false,
+      issues: document.errors.map(
+        (error) => `${FILE_LABEL}: invalid YAML: ${firstLine(error.message)}`,
+      ),
+    }
+  }
+  return { ok: true, value: document.toJS() ?? {} }
+}
+
+function parseWith<T>(schema: z.ZodType<T>, data: unknown, label: string): ParseOutcome<T> {
+  const result = schema.safeParse(data, { error: describeIssue })
+  if (result.success) {
+    return { ok: true, value: result.data }
+  }
+  return {
+    ok: false,
+    issues: result.error.issues.map((issue) => formatIssue(label, issue.path, issue.message)),
+  }
+}
+
+function describeIssue(issue: z.core.$ZodRawIssue): string | undefined {
+  if (issue.code === 'invalid_type') {
+    return issue.input === undefined ? 'is required' : `expected ${issue.expected}`
+  }
+  if (issue.code === 'invalid_value') {
+    return `expected one of ${issue.values.map(String).join(', ')}`
+  }
+  if (issue.code === 'unrecognized_keys') {
+    return `unknown key${issue.keys.length > 1 ? 's' : ''} ${issue.keys.join(', ')}`
+  }
+  return undefined
+}
+
+function formatIssue(label: string, path: readonly PropertyKey[], message: string): string {
+  const location = formatPath(path)
+  return location === '' ? `${label}: ${message}` : `${label}: ${location}: ${message}`
+}
+
+function formatPath(path: readonly PropertyKey[]): string {
+  return path.reduce<string>((acc, segment) => {
+    if (typeof segment === 'number') {
+      return `${acc}[${segment}]`
+    }
+    const key = String(segment)
+    return acc === '' ? key : `${acc}.${key}`
+  }, '')
+}
+
+function checkAdapterSecrets(env: Env, file: FileConfig): readonly string[] {
+  if (!file.adapters.discord.enabled) {
+    return []
+  }
+  const required = ['DISCORD_BOT_TOKEN', 'DISCORD_APP_ID'] as const
+  return required
+    .filter((name) => env[name] === undefined)
+    .map((name) => `${ENV_LABEL}: ${name} is required when adapters.discord.enabled is true`)
+}
+
+function buildConfig(env: Env, file: FileConfig, configPath: string): Config {
+  return {
+    configPath,
+    dataDir: env.BRIDGE_DATA_DIR,
+    logLevel: env.LOG_LEVEL,
+    secrets: buildSecrets(env),
+    owners: file.owners,
+    workspaceRoots: file.workspaceRoots,
+    chatSandboxDir: file.chatSandboxDir,
+    defaults: file.defaults,
+    limits: file.limits,
+    passthrough: file.passthrough,
+    access: file.access,
+    adapters: file.adapters,
+  }
+}
+
+function buildSecrets(env: Env): Secrets {
+  const {
+    DISCORD_BOT_TOKEN: discordBotToken,
+    DISCORD_APP_ID: discordAppId,
+    DISCORD_DEV_GUILD_ID: discordDevGuildId,
+    ANTHROPIC_API_KEY: anthropicApiKey,
+  } = env
+  return {
+    ...(discordBotToken === undefined ? {} : { discordBotToken }),
+    ...(discordAppId === undefined ? {} : { discordAppId }),
+    ...(discordDevGuildId === undefined ? {} : { discordDevGuildId }),
+    ...(anthropicApiKey === undefined ? {} : { anthropicApiKey }),
+  }
+}
+
+function firstLine(text: string): string {
+  return text.split('\n', 1)[0] ?? text
+}
+
+function describeError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}

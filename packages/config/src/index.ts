@@ -1,2 +1,23 @@
-// oxlint-disable-next-line unicorn/require-module-specifiers -- empty placeholder until M1 adds the first export
-export {}
+export {
+  type Config,
+  type ConfigInput,
+  type Limits,
+  loadConfig,
+  type LoadConfigResult,
+  type Secrets,
+} from './load.js'
+export {
+  DEFAULT_ALLOWED_TOOLS,
+  DEFAULT_CHAT_ALLOWED_TOOLS,
+  DEFAULT_MODEL,
+  type DmPolicy,
+  DM_POLICIES,
+  type Env,
+  EnvSchema,
+  type FileConfig,
+  FileConfigSchema,
+  LOG_LEVELS,
+  type LogLevel,
+  PERMISSION_MODES,
+  type PermissionModeSetting,
+} from './schema.js'
