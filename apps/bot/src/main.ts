@@ -2,6 +2,8 @@ import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { createDiscordAdapter } from '@repo/adapter-discord'
+import { createSlackAdapter } from '@repo/adapter-slack'
+import { createTelegramAdapter } from '@repo/adapter-telegram'
 import { type Config, loadConfig } from '@repo/config'
 import { createCore, type PlatformAdapter, randomIdGenerator, systemClock } from '@repo/core'
 import { openDatabase } from '@repo/db'
@@ -34,6 +36,30 @@ function createAdapters(config: Config, logger: AppLogger): PlatformAdapter[] {
         appId: discordAppId,
         ...(discordDevGuildId ? { devGuildId: discordDevGuildId } : {}),
         logger: logger.child({ platform: 'discord' }),
+        clock: systemClock,
+        ids: randomIdGenerator,
+        doneMentionThresholdMs: config.limits.doneMentionThresholdMs,
+      }),
+    )
+  }
+  const { telegramBotToken, slackBotToken, slackAppToken } = config.secrets
+  if (config.adapters.telegram.enabled && telegramBotToken) {
+    adapters.push(
+      createTelegramAdapter({
+        token: telegramBotToken,
+        logger: logger.child({ platform: 'telegram' }),
+        clock: systemClock,
+        ids: randomIdGenerator,
+        doneMentionThresholdMs: config.limits.doneMentionThresholdMs,
+      }),
+    )
+  }
+  if (config.adapters.slack.enabled && slackBotToken && slackAppToken) {
+    adapters.push(
+      createSlackAdapter({
+        botToken: slackBotToken,
+        appToken: slackAppToken,
+        logger: logger.child({ platform: 'slack' }),
         clock: systemClock,
         ids: randomIdGenerator,
         doneMentionThresholdMs: config.limits.doneMentionThresholdMs,
