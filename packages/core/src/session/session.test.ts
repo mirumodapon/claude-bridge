@@ -71,6 +71,7 @@ function setupWith<A extends AgentFactory>(agent: A, data: Partial<SessionData> 
   const changes: SessionSnapshot[] = []
   const turns: FinishedTurn[] = []
   const options: Options[] = []
+  const transcript: { mark: string | null } = { mark: null }
   const session = new Session(
     { ...baseData, ...data },
     {
@@ -86,6 +87,7 @@ function setupWith<A extends AgentFactory>(agent: A, data: Partial<SessionData> 
       gate: new TurnGate(Number.POSITIVE_INFINITY),
       approversFor: (initiatorId) => [initiatorId, 'discord:admin'],
       showFooter: () => true,
+      transcriptMark: () => transcript.mark,
       checkSendable: (path) =>
         Promise.resolve(path.startsWith('/work/') ? ok(path) : err('forbidden' as const)),
       buildOptions: (current) => {
@@ -97,7 +99,7 @@ function setupWith<A extends AgentFactory>(agent: A, data: Partial<SessionData> 
       onTurnFinished: (turn) => turns.push(turn),
     },
   )
-  return { session, agent, adapter, clock, logger, changes, turns, options }
+  return { session, agent, adapter, clock, logger, changes, turns, options, transcript }
 }
 
 async function running() {
@@ -231,6 +233,37 @@ describe('Session', () => {
     await flush()
 
     expect(options).toEqual([{}, { resume: 'agent-1' }])
+    expect(session.state).toBe('idle')
+  })
+
+  it('keeps the warm process while nobody else adds to the transcript', async () => {
+    const { session, agent } = setup([
+      [[sdkInit('agent-1'), sdkResult('success')], [sdkResult('success')]],
+    ])
+    session.enqueue(message('first'), 'first')
+    await flush()
+    session.enqueue(message('second'), 'second')
+    await flush()
+
+    expect(agent.queries).toHaveLength(1)
+  })
+
+  it('resumes from the transcript when the session was continued elsewhere', async () => {
+    const { session, agent, adapter, options, transcript } = setup([
+      [[sdkInit('agent-1'), sdkResult('success')]],
+      [[sdkInit('agent-1'), sdkResult('success')]],
+    ])
+    session.enqueue(message('first'), 'first')
+    await flush()
+
+    transcript.mark = 'cli-entry'
+    session.enqueue(message('second'), 'second')
+    await flush()
+
+    expect(agent.queries).toHaveLength(2)
+    expect(agent.queries[0]?.isClosed).toBe(true)
+    expect(options).toEqual([{}, { resume: 'agent-1' }])
+    expect(adapter.notifications.at(-1)?.text).toContain('已重新載入')
     expect(session.state).toBe('idle')
   })
 

@@ -8,6 +8,8 @@ export const MESSAGES = {
   processCrash: 'Claude Code 程序意外結束，下一則訊息會自動重新啟動。',
   startFailed: '無法啟動 Claude Code，請稍後再試。',
   contextLost: '無法恢復先前的對話內容，下一則訊息會開始新的對話。',
+  continuedElsewhere:
+    '🔄 這個 session 在別處（例如電腦上的 claude）有新的對話，已重新載入後再回答。',
   restarted: '⚠️ Bot 重新啟動了，先前進行中的回合已中斷，請重新送出訊息。',
   unknownCommand: '找不到這個指令。',
   unknownCommandNamed: (path: string): string => `找不到 \`${path}\` 這個指令。`,
