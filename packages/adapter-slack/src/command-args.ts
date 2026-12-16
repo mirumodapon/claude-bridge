@@ -30,6 +30,8 @@ const WHOLE_USER_MENTION = /^<@([UW][A-Z0-9]+)(?:\|[^>]*)?>$/u
  * - `key:value` and `key:"quoted value"` set a field; values are coerced by the field's type
  *   (booleans accept true/false/yes/no/1/0/on/off, numbers parse, enum values match
  *   case-insensitively). A bare word equal to a boolean field's name sets it to true.
+ * - A leading bare word that is a value of exactly one enum field sets that field
+ *   (`/session assign id:x`); the rest is parsed as if that field were already given.
  * - When the command has a free-text field and no known `key:` appears, the whole text is that
  *   field (`/chat explain key:value pairs` stays one string).
  * - Otherwise a leading bare word fills the only required enum/number/flag field, and the rest of
@@ -43,6 +45,18 @@ export function parseCommandText(text: string, shape: CommandShape): ParsedComma
   const trimmed = text.trim()
   if (trimmed === '') return { args: {}, leftover: '' }
   const tokens = tokenize(trimmed)
+  const [head] = tokens
+  const choice = head?.key === null ? choiceFieldFor(head.value, shape) : null
+  if (head && choice) {
+    const rest = parseCommandText(trimmed.slice(head.raw.length), {
+      ...shape,
+      leading: shape.leading?.name === choice.name ? null : shape.leading,
+    })
+    return {
+      args: { ...rest.args, [choice.name]: coerce(choice, head.value) },
+      leftover: rest.leftover,
+    }
+  }
   const isFlag = (token: Token): boolean =>
     token.key === null && shape.fields.get(token.raw)?.type === 'boolean'
   const hasKnownKey = tokens.some((token) => token.key !== null && shape.fields.has(token.key))
@@ -72,6 +86,16 @@ export function parseCommandText(text: string, shape: CommandShape): ParsedComma
     bare.length = 0
   }
   return { args, leftover: bare.map((token) => token.raw).join(' ') }
+}
+
+/** The one enum field that allows `word`, so `/session assign id:x` reads `assign` as the action. */
+function choiceFieldFor(word: string, shape: CommandShape): CommandField | null {
+  const lower = word.toLowerCase()
+  const matches = [...shape.fields.values()].filter((field) =>
+    field.choices?.some((choice) => choice.toLowerCase() === lower),
+  )
+  const [only] = matches
+  return matches.length === 1 && only ? only : null
 }
 
 /** Splits on whitespace, keeping quoted strings and Slack `<…>` entities whole. */

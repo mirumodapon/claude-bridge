@@ -100,6 +100,16 @@ function toArgType(commandName: string, name: string, type: string | undefined):
   }
 }
 
+/** The one enum field that allows `word`, so `/session assign id:x` reads `assign` as the action. */
+function choiceFieldFor(word: string, fields: readonly ArgField[]): ArgField | null {
+  const lower = word.toLowerCase()
+  const matches = fields.filter((field) =>
+    field.choices.some((choice) => choice.toLowerCase() === lower),
+  )
+  const [only] = matches
+  return matches.length === 1 && only ? only : null
+}
+
 function primaryField(fields: readonly ArgField[]): string | null {
   const strings = fields.filter((field) => field.type === 'string')
   const required = strings.filter((field) => field.isRequired)
@@ -111,6 +121,8 @@ function primaryField(fields: readonly ArgField[]): string | null {
 /**
  * Turns the text after a command into raw arguments for core's zod validation:
  *
+ * - a leading bare word that is a value of exactly one enum field sets that field
+ *   (`/session assign id:x`); the rest is parsed as if that field did not exist
  * - `key:value` and `key:"quoted value"` set a field, coerced by the field's type
  * - a bare word naming a boolean field sets it to true (`/stop all`)
  * - without `key:` tokens, the whole text fills the primary field (`/chat hello world`);
@@ -123,6 +135,16 @@ export function parseCommandArgs(
   rest: string,
   shape: ArgsShape | null,
 ): Readonly<Record<string, unknown>> {
+  const [head] = tokenize(rest)
+  const choice = shape && head?.key === null ? choiceFieldFor(head.value, shape.fields) : null
+  if (shape && head && choice) {
+    const others = shape.fields.filter((field) => field.name !== choice.name)
+    const remaining = rest.trimStart().slice(head.raw.length)
+    return {
+      ...parseCommandArgs(remaining, { fields: others, primary: primaryField(others) }),
+      [choice.name]: coerce(choice, head.value),
+    }
+  }
   const fields = new Map(shape?.fields.map((field) => [field.name, field]))
   const primary = shape?.primary ?? null
   const tokens = tokenize(rest).map((token) =>

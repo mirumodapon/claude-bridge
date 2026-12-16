@@ -79,6 +79,14 @@ export function createSessionRepository(db: BetterSQLite3Database): SessionRepos
     delete: (key) => {
       db.delete(sessions).where(eq(sessions.key, key)).run()
     },
+    findByAgentSessionId: (agentSessionId) => {
+      const row = db
+        .select()
+        .from(sessions)
+        .where(eq(sessions.agentSessionId, agentSessionId))
+        .get()
+      return row === undefined ? undefined : toRecord(row)
+    },
   }
 }
 

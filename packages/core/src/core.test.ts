@@ -122,7 +122,7 @@ describe('createCore message routing', () => {
       'stop',
       'status',
       'model',
-      'sessions',
+      'session',
       'mode',
       'system',
       'cwd',

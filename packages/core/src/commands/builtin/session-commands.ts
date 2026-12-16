@@ -106,25 +106,5 @@ export function sessionCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
     },
   })
 
-  const sessions = defineCommand({
-    name: 'sessions',
-    description: '列出這個伺服器中各頻道的 session',
-    level: 'user',
-    args: z.object({}),
-    async handler(ctx) {
-      const lines = deps.sessions
-        .loaded()
-        .map((s) => s.snapshot())
-        .filter((s) => s.ref.platform === ctx.ref.platform && s.ref.spaceId === ctx.ref.spaceId)
-        .map(
-          (s) =>
-            `- ${s.title || s.ref.channelId}：${STATE_LABELS[s.state]}，排隊 ${s.queueLength}，${formatUsd(s.totalCostUsd)}`,
-        )
-      await ctx.reply(lines.length > 0 ? lines.join('\n') : MESSAGES.noSessions, {
-        ephemeral: true,
-      })
-    },
-  })
-
-  return [chat, newSession, stop, status, model, sessions]
+  return [chat, newSession, stop, status, model]
 }

@@ -131,8 +131,9 @@ features:
       description: 切換這個頻道 session 使用的模型
       usage_hint: "<name>"
       should_escape: true
-    - command: /sessions
-      description: 列出這個伺服器中各頻道的 session
+    - command: /session
+      description: 列出、接回或刪除 Claude Code 的 session
+      usage_hint: "[action:<list|assign|delete>] [all] [<id>]"
       should_escape: true
     - command: /mode
       description: 切換這個頻道 session 的權限模式

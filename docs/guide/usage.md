@@ -22,12 +22,54 @@
 | `/stop` | User | 中斷目前的回合；`all:true` 一併清空排隊中的訊息 |
 | `/status` | User | 這個頻道的 session 狀態：模型、模式、工作目錄、費用 |
 | `/model name:...` | User | 切換模型，例如 `claude-opus-5-5` |
-| `/sessions` | User | 列出這個伺服器裡各頻道的 session |
+| `/session` | User（接回、刪除需要 Admin 或 Owner） | 列出、接回、刪除 session，見下方 |
 | `/mode mode:...` | User（部分模式需要更高身分） | 切換權限模式，見下方 |
 | `/system content:...` | Admin | 設定這個頻道給 Claude 的自訂指示；`clear:true` 清除；不帶參數時顯示目前內容 |
 | `/cwd path:...` | Owner | 設定工作目錄，見下方 |
 | `/access action:...` | Owner | 管理頻道與私訊的權限，見[存取控制](./access) |
 | `/usage` | Owner | 今天、本週（週一起算）、本月的費用 |
+
+## 管理 session
+
+每次 `/new`（或改變工作目錄）都會開始一段新的對話，舊的對話不會消失，可以隨時接回來。
+
+| 指令 | 誰能用 | 效果 |
+|---|---|---|
+| `/session` 或 `/session action:list` | User | 列出這個伺服器最近的 session（私訊中只列出自己的） |
+| `/session action:list all:true` | Owner | 列出所有伺服器與私訊的 session |
+| `/session action:assign id:aaaa1111` | Admin／Owner | 把那個 session 接回到這個頻道，下一則訊息延續當時的對話 |
+| `/session action:delete id:aaaa1111` | Admin／Owner | 從清單中刪除那個 session |
+
+清單長這樣：
+
+```
+**Session**（3 個）
+`bbbb2222` 寫測試 · 📁 my-app · 剛剛 · ▶ 這個頻道
+`aaaa1111` 幫我看登入的錯誤 · 📁 my-app · 2 小時前
+`cccc3333` 週報 · 💬 聊天 · 3 天前 · ▶ #general
+```
+
+- **ID**：前面的 8 碼。輸入時只要前 4 碼以上、不會跟別的 session 混淆即可
+- **標題**：`/new title:...` 設定的標題；沒有設定時，取這段對話的第一則訊息
+- **▶**：這個 session 目前在哪個頻道
+
+Telegram、Slack 也可以寫成 `/session assign aaaa1111`、`/session list all`。
+
+### 權限
+
+- 接回**這個頻道自己的**舊 session，而且工作目錄相同：Admin 就可以
+- 接回**其他頻道**的 session，或**工作目錄不同**的 session：只有 Owner 可以
+- 刪除這個頻道的 session：Admin；刪除其他頻道的：Owner
+
+### 接回時會發生什麼
+
+- 這個頻道目前的對話會被放回清單，之後也能再接回
+- session 如果正在另一個頻道使用，會**移**到這個頻道，原本的頻道會收到通知，下一則訊息開始新的對話
+- 工作目錄不同時，這個頻道會暫時使用那個 session 的工作目錄，直到 `/new` 為止
+- 純聊天的 session 不能接回到有設定工作目錄的頻道（先 `/cwd clear:true`）
+- 任何一邊還有回合在進行或排隊時，會拒絕執行，請等它結束或先 `/stop`
+
+刪除只會把 session 從清單移除；Claude Code 存在 `~/.claude/projects/` 的對話紀錄檔不會刪除。
 
 ## 工作目錄
 

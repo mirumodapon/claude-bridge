@@ -63,6 +63,41 @@ export const MESSAGES = {
   usageNote: '費用為 Claude Code 回報的估計值。',
   shuttingDown: '⏳ Bot 正在關機，請稍後再試。',
   bypassBanner: '⚠️ 全部允許模式：Claude 的所有操作都不會詢問',
+  thisChannel: '這個頻道',
+  untitled: '（未命名）',
+  chatOnlyShort: '💬 聊天',
+  sessionListHeader: (total: number, shown: number): string =>
+    total > shown
+      ? `**Session**（最近 ${shown} 個，共 ${total} 個）`
+      : `**Session**（${total} 個）`,
+  sessionListHint:
+    '接回到這個頻道：`/session action:assign id:<ID>`　刪除：`/session action:delete id:<ID>`',
+  sessionIdRequired: '請提供 session ID（id），可以用 `/session` 查看。',
+  sessionIdTooShort: (min: number): string => `session ID 至少要 ${min} 碼。`,
+  sessionNotFound: (id: string): string => `找不到 ID 為 \`${id}\` 的 session。`,
+  sessionAmbiguous: (ids: readonly string[]): string =>
+    `有多個 session 符合，請輸入更長的 ID：${ids.map((id) => `\`${id}\``).join('、')}`,
+  sessionForbidden:
+    '你沒有權限操作這個 session：其他頻道的 session，或工作目錄不同的 session，只有 Owner 能操作。',
+  sessionChatOnly:
+    '這是純聊天模式的 session，這個頻道設定了工作目錄，無法接回。請先 `/cwd clear:true`。',
+  sessionCwdUnavailable: (cwd: string): string =>
+    `這個 session 的工作目錄 \`${cwd}\` 已經不存在，或不在 workspaceRoots 底下，無法接回。`,
+  sessionAlreadyHere: '這個 session 已經在這個頻道了。',
+  sessionBusy: (isHere: boolean): string =>
+    isHere
+      ? '這個頻道還有回合在進行或排隊，請等它結束，或先 `/stop all:true`。'
+      : '這個 session 正在另一個頻道進行回合，請等它結束再試。',
+  sessionAssigned: (id: string, title: string | null, cwd: string | null): string =>
+    [
+      `▶ 已接回 session \`${id}\`${title ? `「${title}」` : ''}，下一則訊息會延續之前的對話。`,
+      ...(cwd ? [`工作目錄：\`${cwd}\`（\`/new\` 後回到這個頻道原本的設定）`] : []),
+    ].join('\n'),
+  sessionMovedAway: (to: string): string =>
+    `這個頻道的 session 已經移到 ${to}，下一則訊息會開始新的對話。`,
+  sessionDeleted: (id: string): string =>
+    `已刪除 session \`${id}\`。Claude Code 的對話紀錄檔仍保留在磁碟上。`,
+  sessionDeletedNotice: '這個頻道的 session 已被刪除，下一則訊息會開始新的對話。',
 } as const
 
 export const STATE_LABELS = {

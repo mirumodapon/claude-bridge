@@ -70,6 +70,41 @@ export interface SessionRepository {
   /** Sets every non-cold session to cold and returns them as they were before. */
   resetActiveStates(): readonly SessionRecord[]
   delete(key: string): void
+  /** The channel session currently holding this Claude Code conversation, if any. */
+  findByAgentSessionId(agentSessionId: string): SessionRecord | undefined
+}
+
+/** One Claude Code conversation (agent session), kept after /new so it can be listed and resumed. */
+export interface ConversationRecord {
+  /** The Claude Code session id. */
+  readonly id: string
+  readonly platform: StoredPlatform
+  readonly spaceId: string
+  /** Session key of the channel where the conversation started. */
+  readonly originKey: string
+  readonly title: string | null
+  /** Directory Claude Code ran in; null for chat-only (the sandbox). Resuming needs the same one. */
+  readonly cwd: string | null
+  readonly model: string
+  readonly createdAt: number
+  readonly lastActivityAt: number
+}
+
+export interface ConversationFilter {
+  readonly platform?: StoredPlatform
+  readonly spaceId?: string
+}
+
+export interface ConversationRepository {
+  get(id: string): ConversationRecord | undefined
+  /** Inserts, or updates title, cwd, model and last activity (origin and creation time stay). */
+  upsert(record: ConversationRecord): void
+  /** Most recently active first. */
+  list(filter: ConversationFilter, limit: number): readonly ConversationRecord[]
+  count(filter: ConversationFilter): number
+  /** Conversations whose id starts with `prefix` (at most 10). */
+  findByPrefix(prefix: string): readonly ConversationRecord[]
+  delete(id: string): void
 }
 
 export interface ScopeRepository {
@@ -123,6 +158,7 @@ export interface UsageSummary {
 
 export interface Database {
   readonly sessions: SessionRepository
+  readonly conversations: ConversationRepository
   readonly scopes: ScopeRepository
   readonly access: AccessRepository
   readonly turns: TurnRepository

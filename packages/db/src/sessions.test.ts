@@ -122,6 +122,14 @@ describe('SessionRepository', () => {
     expect(sessions.resetActiveStates()).toEqual([])
   })
 
+  it('finds the session holding an agent session id', () => {
+    const { sessions } = setup()
+    sessions.upsert(session({ agentSessionId: 'sid-9' }))
+
+    expect(sessions.findByAgentSessionId('sid-9')?.key).toBe(session().key)
+    expect(sessions.findByAgentSessionId('sid-0')).toBeUndefined()
+  })
+
   it('deletes a session', () => {
     const { sessions } = setup()
     sessions.upsert(session())
