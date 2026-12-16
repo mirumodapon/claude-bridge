@@ -8,6 +8,7 @@ import { FakeAgent, type FakeAgentScript } from '../testing/fake-agent.js'
 import { FakeClock } from '../testing/fake-clock.js'
 import { sdkInit, sdkResult, sdkTextDelta } from '../testing/sdk-messages.js'
 import { SequentialIds, TestLogger } from '../testing/test-logger.js'
+import { err, ok } from '../shared/result.js'
 import { type FinishedTurn, Session, type SessionData, type SessionSnapshot } from './session.js'
 
 const INTERRUPT_GRACE_MS = 10_000
@@ -78,6 +79,8 @@ function setupWith<A extends AgentFactory>(agent: A, data: Partial<SessionData> 
       interruptGraceMs: INTERRUPT_GRACE_MS,
       permissionTimeoutMs: PERMISSION_TIMEOUT_MS,
       approversFor: (initiatorId) => [initiatorId, 'discord:admin'],
+      checkSendable: (path) =>
+        Promise.resolve(path.startsWith('/work/') ? ok(path) : err('forbidden' as const)),
       buildOptions: (current) => {
         const built: Options = current.agentSessionId ? { resume: current.agentSessionId } : {}
         options.push(built)
@@ -448,6 +451,38 @@ describe('Session', () => {
       session.enqueue(message('hi'), 'hi')
 
       expect(adapter.renderers[0]?.options.banner).toContain('全部允許')
+    })
+  })
+
+  describe('sending files', () => {
+    it('sends checked files to where the turn was asked', async () => {
+      const { session, adapter } = await running()
+
+      expect(await session.sendFile('/work/report.pdf', 'done')).toEqual({
+        ok: true,
+        path: '/work/report.pdf',
+      })
+      expect(adapter.files).toEqual([
+        {
+          ref: { platform: 'discord', spaceId: 'g1', channelId: 'c1', threadId: 't1' },
+          file: { path: '/work/report.pdf', name: 'report.pdf' },
+          caption: 'done',
+        },
+      ])
+    })
+
+    it('refuses files the policy forbids and files outside a turn', async () => {
+      const { session, adapter } = await running()
+
+      expect(await session.sendFile('/srv/bot/.env', undefined)).toEqual({
+        ok: false,
+        reason: 'forbidden',
+      })
+      expect(adapter.files).toHaveLength(0)
+      expect(await setup([]).session.sendFile('/work/a', undefined)).toEqual({
+        ok: false,
+        reason: 'no_turn',
+      })
     })
   })
 })

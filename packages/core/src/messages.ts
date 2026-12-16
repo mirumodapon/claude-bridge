@@ -50,6 +50,7 @@ export const MESSAGES = {
     roots.length > 0
       ? `工作目錄必須在以下目錄底下：${roots.map((r) => `\`${r}\``).join('、')}`
       : '還沒有設定 workspaceRoots，無法設定工作目錄。',
+  passthroughBlocked: (name: string): string => `不允許使用 \`${name}\` 這個 Claude Code 指令。`,
   bypassBanner: '⚠️ 全部允許模式：Claude 的所有操作都不會詢問',
 } as const
 

@@ -11,7 +11,9 @@ export {
 export type { AgentFactory, AgentQuery, AgentStartParams } from './agent/factory.js'
 export { buildQueryOptions, type QueryOptionsInput } from './agent/options.js'
 export { CommandRegistry } from './commands/registry.js'
+export type { SubmitResult } from './commands/builtin/deps.js'
 export { type Core, type CoreDeps, createCore } from './core.js'
+export { type AttachmentStore, createFileAttachmentStore } from './attachments/index.js'
 export { MESSAGES } from './messages.js'
 export { SessionManager, type SessionManagerDeps } from './session/manager.js'
 export type {

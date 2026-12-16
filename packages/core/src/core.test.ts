@@ -333,4 +333,42 @@ describe('built-in commands', () => {
     expect(reply?.text).toContain('找不到')
     expect(db.scopes.get('discord:g1:c1')?.cwd).toBeNull()
   })
+
+  it('passes !commands through to Claude Code as slash commands', async () => {
+    const { adapter, db, agent } = await setup([[[sdkInit(), sdkResult('success')]]])
+    db.scopes.upsert(enabledScope())
+
+    adapter.emitMessage(message({ text: '!compact keep tests' }))
+    await flush()
+
+    expect(agent.queries[0]?.received[0]?.message.content).toBe('/compact keep tests')
+  })
+
+  it('keeps messages in arrival order while attachments download', async () => {
+    const { adapter, db, agent } = await setup([
+      [[sdkInit(), sdkResult('success')], [sdkResult('success')]],
+    ])
+    db.scopes.upsert(enabledScope({ requireMention: false }))
+    const download = Promise.withResolvers<Buffer>()
+    const attachments = [
+      {
+        id: 'f',
+        name: 'a.png',
+        contentType: 'image/png',
+        sizeBytes: 1,
+        fetch: () => download.promise,
+      },
+    ]
+
+    adapter.emitMessage(message({ messageId: 'm1', text: 'first', attachments }))
+    adapter.emitMessage(message({ messageId: 'm2', text: 'second' }))
+    await flush()
+    expect(agent.queries).toHaveLength(0)
+    download.resolve(Buffer.from('x'))
+    await flush()
+
+    const texts = agent.queries[0]?.received.map((m) => JSON.stringify(m.message.content)) ?? []
+    expect(texts[0]).toContain('first')
+    expect(texts[1]).toContain('second')
+  })
 })

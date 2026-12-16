@@ -20,7 +20,7 @@ export function sessionCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
     level: 'user',
     args: z.object({ content: z.string().min(1).describe('要送給 Claude 的內容') }),
     async handler(ctx, args) {
-      const position = deps.submit({
+      const result = await deps.submit({
         ref: ctx.ref,
         messageId: '',
         author: ctx.user,
@@ -29,9 +29,14 @@ export function sessionCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
         addressedToBot: true,
         receivedAt: new Date(deps.clock.now()),
       })
-      await ctx.reply(position > 0 ? MESSAGES.chatQueued(position) : MESSAGES.chatSubmitted, {
-        ephemeral: true,
-      })
+      if (result.kind === 'blocked') {
+        await ctx.reply(MESSAGES.passthroughBlocked(result.name), { ephemeral: true })
+        return
+      }
+      await ctx.reply(
+        result.position > 0 ? MESSAGES.chatQueued(result.position) : MESSAGES.chatSubmitted,
+        { ephemeral: true },
+      )
     },
   })
 

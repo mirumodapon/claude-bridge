@@ -1,4 +1,4 @@
-import type { CanUseTool, Options } from '@anthropic-ai/claude-agent-sdk'
+import type { CanUseTool, McpServerConfig, Options } from '@anthropic-ai/claude-agent-sdk'
 import type { Config } from '@repo/config'
 import type { ScopeRecord } from '@repo/db'
 
@@ -20,7 +20,12 @@ export interface QueryOptionsInput {
   readonly scope: ScopeRecord | undefined
   readonly session: SessionData
   readonly canUseTool: CanUseTool
+  /** In-process MCP server with the bridge's own tools, only offered in workspace scopes. */
+  readonly bridgeServer?: McpServerConfig
 }
+
+export const BRIDGE_SERVER_NAME = 'bridge'
+export const SEND_FILE_TOOL = 'mcp__bridge__send_file'
 
 export function workingDirectoryOf(
   session: SessionData,
@@ -43,7 +48,12 @@ export function buildQueryOptions(input: QueryOptionsInput): Options {
     model: session.model,
     permissionMode: session.permissionMode,
     tools: isChatOnly ? chatTools : workspaceTools,
-    allowedTools: isChatOnly ? chatTools : autoAllowed,
+    allowedTools: isChatOnly
+      ? chatTools
+      : [...autoAllowed, ...(input.bridgeServer ? [SEND_FILE_TOOL] : [])],
+    ...(!isChatOnly && input.bridgeServer
+      ? { mcpServers: { [BRIDGE_SERVER_NAME]: input.bridgeServer } }
+      : {}),
     systemPrompt: buildSystemPrompt({
       platform: session.ref.platform,
       isChatOnly,

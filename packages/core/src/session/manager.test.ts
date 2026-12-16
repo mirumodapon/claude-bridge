@@ -8,6 +8,7 @@ import { FakeClock } from '../testing/fake-clock.js'
 import { sdkInit, sdkResult } from '../testing/sdk-messages.js'
 import { testConfig } from '../testing/test-config.js'
 import { SequentialIds, TestLogger } from '../testing/test-logger.js'
+import { ok } from '../shared/result.js'
 import { SessionManager } from './manager.js'
 
 const flush = async (): Promise<void> => {
@@ -45,6 +46,7 @@ function setup(scripts: readonly FakeAgentScript[] = [], db = openDatabase(':mem
     ids: new SequentialIds('turn'),
     logger: new TestLogger(),
     platformFor: () => adapter,
+    checkSendable: (path) => Promise.resolve(ok(path)),
   })
   return { manager, db, adapter, clock }
 }

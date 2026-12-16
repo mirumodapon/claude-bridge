@@ -1,3 +1,5 @@
+import { basename } from 'node:path'
+
 import type { Options, PermissionMode, PermissionResult } from '@anthropic-ai/claude-agent-sdk'
 
 import type { AgentFactory, AgentQuery } from '../agent/factory.js'
@@ -12,14 +14,23 @@ import {
 import { toUserMessage } from '../agent/prompt.js'
 import { SdkTranslator, type TurnResult } from '../agent/translate.js'
 import { MESSAGES } from '../messages.js'
-import type { AskAnswer, AskPrompt, ConversationRef, IncomingMessage } from '../platform.js'
+import type { UserContent } from '../attachments/prepare.js'
+import type {
+  AskAnswer,
+  AskPrompt,
+  ConversationRef,
+  IncomingMessage,
+  OutgoingFile,
+} from '../platform.js'
 import type { ErrorKind, RenderEvent, ResponseRenderer, RendererOptions } from '../render.js'
 import { assertNever } from '../shared/assert.js'
 import type { Clock } from '../shared/clock.js'
 import { AppError } from '../shared/errors.js'
 import type { IdGenerator } from '../shared/ids.js'
 import type { Logger } from '../shared/logger.js'
+import type { Result } from '../shared/result.js'
 import { withTimeout } from '../shared/timeout.js'
+import type { NotSendable } from '../workspace/sendable.js'
 import { InputStream } from './input-stream.js'
 
 export type SessionState = 'cold' | 'starting' | 'idle' | 'running' | 'waiting_permission'
@@ -68,7 +79,12 @@ export interface RendererFactory {
   createRenderer(ref: ConversationRef, opts: RendererOptions): ResponseRenderer
   notify(ref: ConversationRef, text: string): Promise<void>
   ask(ref: ConversationRef, prompt: AskPrompt, signal: AbortSignal): Promise<AskAnswer>
+  sendFile(ref: ConversationRef, file: OutgoingFile, caption?: string): Promise<void>
 }
+
+export type SendFileResult =
+  | { readonly ok: true; readonly path: string }
+  | { readonly ok: false; readonly reason: NotSendable | 'no_turn' | 'platform_error' }
 
 export interface SessionDeps {
   readonly agent: AgentFactory
@@ -80,6 +96,7 @@ export interface SessionDeps {
   readonly permissionTimeoutMs: number
   /** Users who may answer a permission prompt in a turn started by `initiatorId` (spec F-6.2). */
   readonly approversFor: (initiatorId: string) => readonly string[]
+  readonly checkSendable: (path: string) => Promise<Result<string, NotSendable>>
   readonly buildOptions: (session: SessionData) => Options
   readonly onChange: (snapshot: SessionSnapshot) => void
   readonly onTurnFinished: (turn: FinishedTurn) => void
@@ -87,7 +104,7 @@ export interface SessionDeps {
 
 interface QueuedMessage {
   readonly msg: IncomingMessage
-  readonly text: string
+  readonly content: UserContent
   readonly renderer: ResponseRenderer
 }
 
@@ -147,7 +164,7 @@ export class Session {
   }
 
   /** Returns the queue position: 0 when the turn starts right away. */
-  enqueue(msg: IncomingMessage, text: string): number {
+  enqueue(msg: IncomingMessage, content: UserContent): number {
     const position = this.#turn ? this.#queue.length + 1 : 0
     const renderer = this.#deps.platform.createRenderer(msg.ref, {
       ...(msg.messageId ? { replyToMessageId: msg.messageId } : {}),
@@ -156,7 +173,7 @@ export class Session {
         ? { banner: MESSAGES.bypassBanner }
         : {}),
     })
-    this.#queue.push({ msg, text, renderer })
+    this.#queue.push({ msg, content, renderer })
     this.#touch()
     if (position > 0) {
       safePush(renderer, { type: 'ack', queuePosition: position }, this.#log)
@@ -251,6 +268,26 @@ export class Session {
     }
   }
 
+  /** Sends a file from Claude to where the current turn was asked (spec F-9.4). */
+  async sendFile(path: string, caption: string | undefined): Promise<SendFileResult> {
+    const turn = this.#turn
+    if (!turn) return { ok: false, reason: 'no_turn' }
+    const checked = await this.#deps.checkSendable(path)
+    if (!checked.ok) {
+      turn.log.warn({ path, reason: checked.error }, 'file refused')
+      return { ok: false, reason: checked.error }
+    }
+    const name = basename(checked.value)
+    try {
+      await this.#deps.platform.sendFile(turn.msg.ref, { path: checked.value, name }, caption)
+      turn.log.info({ path: checked.value }, 'file sent')
+      return { ok: true, path: checked.value }
+    } catch (error) {
+      turn.log.error({ err: error, path: checked.value }, 'sending file failed')
+      return { ok: false, reason: 'platform_error' }
+    }
+  }
+
   /** Drops the agent context; queued messages continue in a fresh conversation. */
   reset(): void {
     const run = this.#run
@@ -287,14 +324,20 @@ export class Session {
     }
     this.#turn = turn
     safePush(turn.renderer, { type: 'ack' }, turn.log)
-    turn.log.info({ textLength: next.text.length, queued: this.#queue.length }, 'turn started')
+    turn.log.info(
+      {
+        blocks: typeof next.content === 'string' ? 1 : next.content.length,
+        queued: this.#queue.length,
+      },
+      'turn started',
+    )
 
     if (this.#run) {
       this.#transition('running')
     } else if (!this.#startRun()) {
       return
     }
-    this.#run?.input.push(toUserMessage(next.text))
+    this.#run?.input.push(toUserMessage(next.content))
   }
 
   #startRun(): boolean {
