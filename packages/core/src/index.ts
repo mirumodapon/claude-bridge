@@ -25,6 +25,8 @@ export {
 export type { ErrorKind, RenderEvent, RendererOptions, ResponseRenderer } from './render.js'
 export { assertNever } from './shared/assert.js'
 export { type Clock, systemClock } from './shared/clock.js'
+export { type IdGenerator, randomIdGenerator } from './shared/ids.js'
+export type { LogBindings, Logger } from './shared/logger.js'
 export { AppError, type AppErrorOptions, type ErrorCode } from './shared/errors.js'
 export { err, ok, type Result } from './shared/result.js'
 export { withTimeout, type WithTimeoutOptions } from './shared/timeout.js'
@@ -37,3 +39,4 @@ export {
 } from './testing/fake-adapter.js'
 export { FakeAgent, FakeAgentQuery, type FakeAgentScript } from './testing/fake-agent.js'
 export { FakeClock } from './testing/fake-clock.js'
+export { type LogEntry, type LogLevel, SequentialIds, TestLogger } from './testing/test-logger.js'

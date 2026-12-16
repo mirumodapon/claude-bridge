@@ -11,6 +11,8 @@
     }
   },
   "dependencies": {
-    "@repo/core": "workspace:*"
+    "@repo/core": "workspace:*",
+    "discord.js": "catalog:",
+    "zod": "catalog:"
   }
 }

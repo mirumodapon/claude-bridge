@@ -5,12 +5,18 @@ packages:
 
 catalog:
   '@anthropic-ai/claude-agent-sdk': ^0.3.347
+  '@types/better-sqlite3': ^9.6.0
   '@types/node': ^26.6.12
+  better-sqlite3: ^13.2.0
+  discord.js: ^14.28.1
+  drizzle-orm: ^0.45.4
   oxfmt: ^0.83.0
   oxlint: ^1.98.0
   oxlint-tsgolint: ^7.0.2009
+  pino: ^10.4.0
   rolldown: ^1.5.0
   typescript: ^7.0.2
   vitepress: 2.0.0-alpha.21
   vitest: ^5.1.2
+  yaml: ^2.9.1
   zod: ^4.6.7
