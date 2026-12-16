@@ -74,6 +74,12 @@ export interface AskAnswer {
   readonly userId: string
 }
 
+export interface OutgoingFile {
+  /** Absolute path, already checked with assertSendable. */
+  readonly path: string
+  readonly name: string
+}
+
 export interface PlatformAdapter {
   readonly platform: Platform
   readonly capabilities: PlatformCapabilities
@@ -84,5 +90,6 @@ export interface PlatformAdapter {
   /** Rejects when the prompt times out or `signal` aborts. */
   ask(ref: ConversationRef, prompt: AskPrompt, signal: AbortSignal): Promise<AskAnswer>
   notify(ref: ConversationRef, text: string): Promise<void>
+  sendFile(ref: ConversationRef, file: OutgoingFile, caption?: string): Promise<void>
   registerCommands(commands: readonly CommandSpec[]): Promise<void>
 }

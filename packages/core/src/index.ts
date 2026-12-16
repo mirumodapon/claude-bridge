@@ -30,6 +30,7 @@ export {
   type AttachmentRef,
   type ConversationRef,
   type IncomingMessage,
+  type OutgoingFile,
   type Platform,
   type PlatformAdapter,
   type PlatformCapabilities,
@@ -50,6 +51,7 @@ export {
   type FakeAdapterOptions,
   type FakeAsk,
   type FakeNotification,
+  type FakeSentFile,
   FakeRenderer,
 } from './testing/fake-adapter.js'
 export { FakeAgent, FakeAgentQuery, type FakeAgentScript } from './testing/fake-agent.js'

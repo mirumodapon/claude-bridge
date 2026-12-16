@@ -1,6 +1,7 @@
 import {
   type Clock,
   type Logger,
+  type OutgoingFile,
   type RenderEvent,
   type RendererOptions,
   type ResponseRenderer,
@@ -22,6 +23,7 @@ export interface OutgoingMessage {
   readonly content: string
   readonly replyToMessageId?: string
   readonly mentionUserIds: readonly string[]
+  readonly files?: readonly OutgoingFile[]
 }
 
 export interface MessageSink {
@@ -233,7 +235,13 @@ class LiveRenderer implements ResponseRenderer {
 
   #layout(): readonly string[] {
     return layoutMessages(
-      { status: this.#status, tools: this.#tools, text: this.#text },
+      {
+        status: this.#deps.options.banner
+          ? `${this.#deps.options.banner}\n${this.#status}`
+          : this.#status,
+        tools: this.#tools,
+        text: this.#text,
+      },
       this.#limits,
     )
   }

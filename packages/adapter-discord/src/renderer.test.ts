@@ -92,6 +92,15 @@ describe('live renderer', () => {
     expect(sink.typingCount).toBe(1)
   })
 
+  it('keeps the banner above the status line', async () => {
+    const { sink, renderer } = setup({ banner: '⚠️ 全部允許模式' })
+
+    renderer.push({ type: 'ack' })
+    await settle()
+
+    expect(sink.sends[0]?.content).toBe('⚠️ 全部允許模式\n⏳ 思考中…')
+  })
+
   it('shows the queue position on ack', async () => {
     const { sink, renderer } = setup()
 

@@ -87,6 +87,9 @@ function toCreateOptions(message: OutgoingMessage): MessageCreateOptions {
   const options: MessageCreateOptions = {
     content: message.content,
     allowedMentions: { parse: [], users: [...message.mentionUserIds], repliedUser: false },
+    ...(message.files
+      ? { files: message.files.map((file) => ({ attachment: file.path, name: file.name })) }
+      : {}),
   }
   if (message.replyToMessageId === undefined) return options
   return {

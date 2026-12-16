@@ -36,6 +36,8 @@ export type RenderEvent =
 export interface RendererOptions {
   readonly replyToMessageId?: string
   readonly mentionUserIdOnDone?: string
+  /** Shown above the status line for the whole turn, e.g. a bypass-permissions warning. */
+  readonly banner?: string
 }
 
 export interface ResponseRenderer {

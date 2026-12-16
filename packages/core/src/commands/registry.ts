@@ -70,7 +70,7 @@ export class CommandRegistry {
     }
     log.info({ level }, 'command invoked')
     const reply: CommandContext['reply'] = (text, options) => inv.reply(text, options)
-    await spec.handler({ ref: inv.ref, user: inv.user, reply }, parsed.data)
+    await spec.handler({ ref: inv.ref, user: inv.user, level, reply }, parsed.data)
     if (spec.level !== 'user') {
       this.#deps.db.audit.insert({
         at: this.#deps.clock.now(),

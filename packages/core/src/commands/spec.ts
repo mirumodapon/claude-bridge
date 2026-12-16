@@ -11,6 +11,8 @@ export interface ReplyOptions {
 export interface CommandContext {
   readonly ref: ConversationRef
   readonly user: UserRef
+  /** The caller's level in this conversation, already checked against the command's level. */
+  readonly level: PermissionLevel
   reply(text: string, opts?: ReplyOptions): Promise<void>
 }
 

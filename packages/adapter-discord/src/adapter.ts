@@ -9,6 +9,7 @@ import {
   type ConversationRef,
   type IdGenerator,
   type Logger,
+  type OutgoingFile,
   type PlatformAdapter,
   type PlatformCapabilities,
   type RendererOptions,
@@ -157,6 +158,18 @@ class DiscordAdapter implements PlatformAdapter {
 
   ask(ref: ConversationRef, prompt: AskPrompt, signal: AbortSignal): Promise<AskAnswer> {
     return this.#asks.ask(this.#channel(ref).asks, prompt, signal)
+  }
+
+  async sendFile(ref: ConversationRef, file: OutgoingFile, caption?: string): Promise<void> {
+    try {
+      await this.#channel(ref).messages.send({
+        content: caption ?? '',
+        files: [file],
+        mentionUserIds: [],
+      })
+    } catch (error) {
+      throw new AppError('PLATFORM_API', 'failed to send file', { cause: error })
+    }
   }
 
   async notify(ref: ConversationRef, text: string): Promise<void> {
