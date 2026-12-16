@@ -18,7 +18,6 @@ export const MESSAGES = {
   askNoDetail: '沒有更多內容。',
   turnStopButton: '中斷',
   turnRetryButton: '重試',
-  commandUnknown: '這個指令目前沒有啟用。',
-  commandLeftover: (leftover: string, usage: string): string =>
-    usage === '' ? `看不懂這些參數：${leftover}` : `看不懂這些參數：${leftover}\n用法：${usage}`,
+  commandLeftover: (leftover: string, command: string, usage: string): string =>
+    `看不懂這些參數：${leftover}\n用法：\`/${usage === '' ? command : `${command} ${usage}`}\``,
 } as const
