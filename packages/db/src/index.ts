@@ -5,6 +5,8 @@ export type {
   AuditEntry,
   AuditRepository,
   Database,
+  PairingRecord,
+  PairingRepository,
   ScopeRecord,
   ScopeRepository,
   SessionRecord,
@@ -15,4 +17,5 @@ export type {
   StoredSessionState,
   TurnRecord,
   TurnRepository,
+  UsageSummary,
 } from './types.js'
