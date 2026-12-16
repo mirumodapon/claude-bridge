@@ -8,6 +8,7 @@ services:
     environment:
       BRIDGE_CONFIG: /config/config.yaml
       BRIDGE_DATA_DIR: /data
+      BRIDGE_HEALTH_PORT: 8080
     volumes:
       - ./config.yaml:/config/config.yaml:ro
       - bridge-data:/data

@@ -1,0 +1,80 @@
+# 疑難排解
+
+先把 `.env` 的 `LOG_LEVEL` 改成 `debug` 再重新啟動，大部分問題都能從 log 看出原因。
+
+## 啟動失敗
+
+| log 訊息 | 原因與解法 |
+|---|---|
+| `invalid configuration` | 設定有誤，`issues` 會列出每個問題，例如 `owners: ...`、`DISCORD_BOT_TOKEN is required when adapters.discord.enabled is true`。照著修改 |
+| `config file not found: ./config.yaml` | 沒有 `config.yaml`，或不是在 repo 根目錄執行。用 `pnpm start` 啟動，或在 `.env` 設定 `BRIDGE_CONFIG` 的完整路徑 |
+| `config.yaml: unknown key ...` | `config.yaml` 有打錯或不存在的欄位，對照[設定說明](./configuration) |
+| `no platform adapter is enabled` | `adapters` 底下沒有任何平台是 `enabled: true` |
+| 平台連線失敗（`PLATFORM_API`） | token 錯誤或過期。重新產生 token，更新 `.env` |
+| 資料庫版本比程式新 | 換回了比較舊的程式。更新程式，或還原對應版本的資料庫備份 |
+
+## bot 沒有回應
+
+依序檢查：
+
+1. **頻道開放了嗎？** 在頻道執行 `/access action:show`。沒開放就 `/access action:enable`
+2. **有 @bot 嗎？** 預設要 @bot 或回覆 bot 的訊息。不想 @ 就執行 `/access action:no_mention`
+3. **你在使用者名單內嗎？** 名單不是空的時，只有名單上的人能用。`/access action:show` 可以看到名單
+4. **bot 看得到訊息嗎？**
+   - Discord：Developer Portal 的 **Message Content Intent** 要開啟
+   - Telegram：群組裡要關閉 privacy mode（然後把 bot 移出再加回群組），或把 bot 設成管理員
+   - Slack：bot 要先用 `/invite` 加進頻道
+5. **看 log**：`LOG_LEVEL=debug` 時，被忽略的訊息會記錄 `message ignored` 和原因：
+
+| `reason` | 意思 |
+|---|---|
+| `channel_disabled` | 頻道沒開放 |
+| `not_addressed` | 沒有 @bot |
+| `user_not_allowed` | 不在使用者名單（或私訊名單）內 |
+| `dm_disabled` | 私訊政策是 `disabled` |
+
+## 有回應，但 Claude 出錯
+
+| 狀況 | 原因與解法 |
+|---|---|
+| 每次都失敗，log 提到登入、認證、401 | Claude Code 沒有登入方式。本機執行時先執行 `claude` 登入，或在 `.env` 填 `ANTHROPIC_API_KEY`；Docker 見[登入方式](./docker#_3-claude-的登入方式) |
+| 改完 `.env` 還是一樣 | 要重新啟動 bot |
+| 「已達單一回合的費用上限，已停止。」 | 單一回合超過 `limits.maxBudgetUsdPerTurn`，視需要調高 |
+| 「似乎卡住了」 | Claude 長時間沒有進展，按 **中斷** 或 `/stop`，再換個方式提問 |
+
+## 指令相關
+
+| 狀況 | 原因與解法 |
+|---|---|
+| Discord 看不到 slash command | 沒填 `DISCORD_DEV_GUILD_ID` 時，全域指令可能要等一段時間。填上伺服器 ID 後重新啟動就會立刻出現。另外確認邀請 bot 時有勾 `applications.commands` |
+| Slack 輸入指令後說「找不到指令」 | manifest 裡沒有這個指令。照 [Slack](./slack#_1-用-manifest-建立-slack-app) 的 manifest 更新 app 設定 |
+| 「你沒有使用這個指令的權限。」 | 這個指令需要更高的身分，見[指令一覽](./usage#指令一覽) |
+| `/cwd` 被拒絕 | 路徑不是絕對路徑、不存在，或不在 `workspaceRoots` 底下（symlink 會先解析）。修改 `config.yaml` 的 `workspaceRoots` 後重新啟動 |
+| Telegram 的 `/access allow user:@名字` 沒用 | Telegram 無法用 @username 找到使用者，改用數字 ID，或用[驗證碼配對](./access#用驗證碼核准-pairing) |
+
+## 按鈕相關
+
+| 狀況 | 原因與解法 |
+|---|---|
+| 按了沒反應（Slack） | app 設定的 **Interactivity** 沒開啟 |
+| 「這個按鈕已經失效了。」「這個確認已經失效了。」 | bot 重新啟動過，或確認已經逾時、回合已經結束。重新送出訊息 |
+| 「你沒有權限回答這個確認。」 | 只有發起回合的人、Admin、Owner 能回答權限確認 |
+
+## 附件相關
+
+| 狀況 | 原因與解法 |
+|---|---|
+| 附件下載失敗（Slack） | app 缺少 `files:read` scope，加上後重新安裝 app |
+| 附件下載失敗（Telegram） | 超過 Telegram 的 20 MB 限制 |
+| 檔案太大 | 超過 `limits.attachmentMaxBytes`（預設 25 MB） |
+
+## Docker 相關
+
+| 狀況 | 原因與解法 |
+|---|---|
+| `config.yaml` 是資料夾 | 啟動前沒有建立 `config.yaml`。刪掉資料夾，`cp config.example.yaml config.yaml` |
+| Claude 無法修改 `projects/` 的檔案 | 檔案擁有者不是 UID 1001，執行 `sudo chown -R 1001:1001 projects` |
+| 重啟後對話沒有接續 | `claude-home` volume 被刪除了（例如用了 `docker compose down -v`） |
+| 狀態一直是 `unhealthy` | 有平台沒連上，`docker compose logs` 查看原因 |
+
+還是解決不了的話，附上 `LOG_LEVEL=debug` 的 log（token 已自動遮蔽）回報問題。

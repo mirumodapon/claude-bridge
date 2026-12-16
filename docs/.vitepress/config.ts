@@ -3,27 +3,52 @@ import { defineConfig } from 'vitepress'
 export default defineConfig({
   lang: 'zh-TW',
   title: 'Claude Chat Bridge',
-  description: '在聊天平台上和 Claude Code 對話的 bot：設計文件',
+  description: '在 Discord、Telegram、Slack 上使用 Claude Code 的自架 bot',
   cleanUrls: true,
   lastUpdated: true,
   themeConfig: {
     nav: [
-      { text: '開發指南', link: '/guide/development' },
-      { text: 'ADR', link: '/adr/' },
+      { text: '快速開始', link: '/guide/getting-started' },
+      { text: '使用指南', link: '/guide/usage' },
+      { text: '開發', link: '/guide/development' },
     ],
     sidebar: [
       {
-        text: '指南',
+        text: '開始',
         items: [
-          { text: '開發環境與指令', link: '/guide/development' },
-          { text: '部署與執行', link: '/guide/running' },
-          { text: '設定說明', link: '/guide/configuration' },
+          { text: '運作方式', link: '/guide/concepts' },
+          { text: '快速開始', link: '/guide/getting-started' },
         ],
       },
       {
-        text: '架構決策（ADR）',
+        text: '平台設定',
         items: [
-          { text: '總覽與範本', link: '/adr/' },
+          { text: 'Discord', link: '/guide/discord' },
+          { text: 'Telegram', link: '/guide/telegram' },
+          { text: 'Slack', link: '/guide/slack' },
+        ],
+      },
+      {
+        text: '使用',
+        items: [
+          { text: '使用方式', link: '/guide/usage' },
+          { text: '存取控制', link: '/guide/access' },
+        ],
+      },
+      {
+        text: '部署與維運',
+        items: [
+          { text: '設定說明', link: '/guide/configuration' },
+          { text: 'Docker 部署', link: '/guide/docker' },
+          { text: '維運', link: '/guide/operations' },
+          { text: '疑難排解', link: '/guide/troubleshooting' },
+        ],
+      },
+      {
+        text: '開發',
+        items: [
+          { text: '開發環境與指令', link: '/guide/development' },
+          { text: '架構決策（ADR）', link: '/adr/' },
           { text: 'ADR-0001：以 VitePress 撰寫設計文件', link: '/adr/0001-vitepress-design-docs' },
           { text: 'ADR-0002：改用 VitePress 2.0', link: '/adr/0002-vitepress-2' },
           { text: 'ADR-0003：以頻道為 session 單位', link: '/adr/0003-channel-sessions' },
