@@ -1,4 +1,12 @@
 export {
+  type Config,
+  type ConfigInput,
+  type Limits,
+  loadConfig,
+  type LoadConfigResult,
+  type Secrets,
+} from './load.js'
+export {
   DEFAULT_ALLOWED_TOOLS,
   DEFAULT_CHAT_ALLOWED_TOOLS,
   DEFAULT_MODEL,
