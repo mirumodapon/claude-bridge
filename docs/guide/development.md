@@ -17,7 +17,6 @@ pnpm install
 |---|---|
 | `pnpm check` | 格式、lint、型別檢查、測試，commit 前必須通過 |
 | `pnpm build` | 先以 `tsc -b` 建置 `packages/*`，再用 rolldown 打包 `apps/bot` |
-| `pnpm dev` | 以 `development` condition 直接執行 `apps/bot` 的原始碼 |
 | `pnpm fmt` | 以 oxfmt 格式化 |
 | `pnpm lint:fix` | 以 oxlint 自動修正 |
 | `pnpm docs:dev` | 在本機預覽這個文件網站 |

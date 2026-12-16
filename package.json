@@ -4,7 +4,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "pnpm --filter @repo/bot dev",
     "docs:dev": "pnpm --filter @repo/docs dev",
     "docs:build": "pnpm --filter @repo/docs build",
     "build": "pnpm -r --filter './packages/*' build && pnpm --filter @repo/bot build",
