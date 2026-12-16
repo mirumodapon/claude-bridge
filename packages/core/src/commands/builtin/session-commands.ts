@@ -6,6 +6,7 @@ import { scopeKey } from '../../platform.js'
 import { defineCommand } from '../define.js'
 import type { CommandSpec } from '../spec.js'
 import type { BuiltinCommandDeps } from './deps.js'
+import { MODE_LABELS } from './mode-command.js'
 
 const MAX_TITLE_LENGTH = 100
 const MAX_MODEL_LENGTH = 100
@@ -78,7 +79,7 @@ export function sessionCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
         `**狀態**：${STATE_LABELS[snapshot.state]}`,
         `**模型**：\`${snapshot.model}\``,
         `**工作目錄**：${cwd ? `\`${cwd}\`` : MESSAGES.chatOnly}`,
-        `**權限模式**：${snapshot.permissionMode}`,
+        `**權限模式**：${MODE_LABELS[snapshot.permissionMode]}`,
         `**排隊**：${snapshot.queueLength}`,
         `**累計費用**：${formatUsd(snapshot.totalCostUsd)}`,
       ]

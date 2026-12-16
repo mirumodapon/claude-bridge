@@ -1,7 +1,6 @@
 import { type Database, openDatabase } from '@repo/db'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { denyUnconfirmedTools } from '../agent/options.js'
 import type { ConversationRef, IncomingMessage } from '../platform.js'
 import { FakeAdapter } from '../testing/fake-adapter.js'
 import { FakeAgent, type FakeAgentScript } from '../testing/fake-agent.js'
@@ -45,7 +44,6 @@ function setup(scripts: readonly FakeAgentScript[] = [], db = openDatabase(':mem
     clock,
     ids: new SequentialIds('turn'),
     logger: new TestLogger(),
-    canUseTool: denyUnconfirmedTools,
     platformFor: () => adapter,
   })
   return { manager, db, adapter, clock }

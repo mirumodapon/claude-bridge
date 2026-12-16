@@ -114,6 +114,7 @@ describe('createCore message routing', () => {
       'status',
       'model',
       'sessions',
+      'mode',
       'system',
       'access',
     ])
@@ -260,5 +261,48 @@ describe('built-in commands', () => {
     await run(adapter, 'system', { content: '用英文回答' }, 'discord:admin')
 
     expect(db.scopes.get('discord:g1:c1')?.systemPrompt).toBe('用英文回答')
+  })
+
+  it('switches to plan mode for any user but acceptEdits only for admins', async () => {
+    const { adapter, db, core } = await setup()
+    db.scopes.upsert(enabledScope({ admins: ['discord:admin'] }))
+
+    await run(adapter, 'mode', { mode: 'plan' })
+    expect(core.sessions.get(channel).snapshot().permissionMode).toBe('plan')
+
+    const [denied] = await run(adapter, 'mode', { mode: 'acceptEdits' })
+    expect(denied?.text).toContain('沒有權限')
+
+    await run(adapter, 'mode', { mode: 'acceptEdits' }, 'discord:admin')
+    expect(core.sessions.get(channel).snapshot().permissionMode).toBe('acceptEdits')
+  })
+
+  it('needs the owner to confirm bypass mode', async () => {
+    const { adapter, db, core } = await setup()
+    db.scopes.upsert(enabledScope())
+
+    const { inv, replies } = invoke('mode', { mode: 'bypassPermissions' }, 'discord:owner')
+    adapter.emitCommand(inv)
+    await flush()
+    expect(adapter.asks[0]?.prompt.allowedUserIds).toEqual(['discord:owner'])
+    adapter.asks[0]?.answer('yes', 'discord:owner')
+    await flush()
+
+    expect(core.sessions.get(channel).snapshot().permissionMode).toBe('bypassPermissions')
+    expect(replies[0]?.text).toContain('全部允許')
+  })
+
+  it('keeps the mode when the bypass confirmation is cancelled', async () => {
+    const { adapter, db, core } = await setup()
+    db.scopes.upsert(enabledScope())
+
+    const { inv, replies } = invoke('mode', { mode: 'bypassPermissions' }, 'discord:owner')
+    adapter.emitCommand(inv)
+    await flush()
+    adapter.asks[0]?.answer('no', 'discord:owner')
+    await flush()
+
+    expect(core.sessions.get(channel).snapshot().permissionMode).toBe('default')
+    expect(replies[0]?.text).toContain('已取消')
   })
 })

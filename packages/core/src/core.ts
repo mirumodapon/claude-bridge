@@ -1,10 +1,8 @@
-import type { CanUseTool } from '@anthropic-ai/claude-agent-sdk'
 import type { Config } from '@repo/config'
 import type { Database } from '@repo/db'
 
 import { type AccessContext, checkMessage } from './access/policy.js'
 import type { AgentFactory } from './agent/factory.js'
-import { denyUnconfirmedTools } from './agent/options.js'
 import { formatMessageText } from './agent/prompt.js'
 import { builtinCommands } from './commands/builtin/index.js'
 import { CommandRegistry } from './commands/registry.js'
@@ -22,6 +20,9 @@ import type { Clock } from './shared/clock.js'
 import { AppError } from './shared/errors.js'
 import type { IdGenerator } from './shared/ids.js'
 import type { Logger } from './shared/logger.js'
+import { withTimeout } from './shared/timeout.js'
+
+const CONFIRM_TIMEOUT_MS = 60_000
 
 export interface CoreDeps {
   readonly config: Config
@@ -31,7 +32,6 @@ export interface CoreDeps {
   readonly clock: Clock
   readonly ids: IdGenerator
   readonly logger: Logger
-  readonly canUseTool?: CanUseTool
 }
 
 export interface Core {
@@ -70,16 +70,43 @@ export function createCore(deps: CoreDeps): Core {
     clock,
     ids: deps.ids,
     logger,
-    canUseTool: deps.canUseTool ?? denyUnconfirmedTools,
     platformFor: adapterFor,
   })
 
   const submit = (msg: IncomingMessage): number =>
     sessions.get(msg.ref).enqueue(msg, formatMessageText(msg))
 
+  const confirm = async (ref: ConversationRef, userId: string, text: string): Promise<boolean> => {
+    try {
+      const answer = await withTimeout(
+        (signal) =>
+          adapterFor(ref).ask(
+            ref,
+            {
+              title: text,
+              body: '',
+              choices: [
+                { id: 'yes', label: MESSAGES.confirmYes, style: 'danger' },
+                { id: 'no', label: MESSAGES.confirmNo, style: 'neutral' },
+              ],
+              allowedUserIds: [userId],
+            },
+            signal,
+          ),
+        CONFIRM_TIMEOUT_MS,
+        { clock },
+      )
+      return answer.choiceId === 'yes'
+    } catch (error) {
+      logger.info({ err: error, userId }, 'confirmation not given')
+      return false
+    }
+  }
+
   const registry = new CommandRegistry({ db, clock, logger, accessContextFor })
-  for (const spec of builtinCommands({ config, db, clock, sessions, submit }))
+  for (const spec of builtinCommands({ config, db, clock, sessions, submit, confirm })) {
     registry.register(spec)
+  }
 
   const onMessage = (msg: IncomingMessage): void => {
     const decision = checkMessage(msg, accessContextFor(msg.ref))

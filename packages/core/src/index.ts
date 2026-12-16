@@ -9,7 +9,7 @@ export {
   resolveLevel,
 } from './access/policy.js'
 export type { AgentFactory, AgentQuery, AgentStartParams } from './agent/factory.js'
-export { buildQueryOptions, denyUnconfirmedTools, type QueryOptionsInput } from './agent/options.js'
+export { buildQueryOptions, type QueryOptionsInput } from './agent/options.js'
 export { CommandRegistry } from './commands/registry.js'
 export { type Core, type CoreDeps, createCore } from './core.js'
 export { MESSAGES } from './messages.js'

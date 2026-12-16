@@ -1,10 +1,11 @@
-import type { CanUseTool, PermissionMode } from '@anthropic-ai/claude-agent-sdk'
+import type { PermissionMode } from '@anthropic-ai/claude-agent-sdk'
 import type { Config } from '@repo/config'
 import type { Database, SessionRecord } from '@repo/db'
 import { z } from 'zod'
 
 import type { AgentFactory } from '../agent/factory.js'
 import { buildQueryOptions } from '../agent/options.js'
+import { DENIED_NO_TURN } from '../agent/permission.js'
 import { type ConversationRef, scopeKey, sessionKey } from '../platform.js'
 import type { Clock } from '../shared/clock.js'
 import type { IdGenerator } from '../shared/ids.js'
@@ -29,7 +30,6 @@ export interface SessionManagerDeps {
   readonly clock: Clock
   readonly ids: IdGenerator
   readonly logger: Logger
-  readonly canUseTool: CanUseTool
   readonly platformFor: (ref: ConversationRef) => RendererFactory
 }
 
@@ -77,20 +77,29 @@ export class SessionManager {
   }
 
   #create(data: SessionData): Session {
-    const { config, db, agent, clock, ids, logger, canUseTool, platformFor } = this.#deps
-    return new Session(data, {
+    const { config, db, agent, clock, ids, logger, platformFor } = this.#deps
+    const holder: { session?: Session } = {}
+    const session = new Session(data, {
       agent,
       platform: platformFor(data.ref),
       clock,
       ids,
       logger,
       interruptGraceMs: INTERRUPT_GRACE_MS,
+      permissionTimeoutMs: config.limits.permissionTimeoutMs,
+      approversFor: (initiatorId) => {
+        const admins = db.scopes.get(scopeKey(data.ref))?.admins ?? []
+        return [...new Set([initiatorId, ...admins, ...config.owners])]
+      },
       buildOptions: (current) =>
         buildQueryOptions({
           config,
           scope: db.scopes.get(scopeKey(current.ref)),
           session: current,
-          canUseTool,
+          canUseTool: (toolName, input, options) =>
+            holder.session
+              ? holder.session.requestPermission(toolName, input, options.signal)
+              : Promise.resolve({ behavior: 'deny', message: DENIED_NO_TURN }),
         }),
       onChange: (snapshot) => this.#persist(snapshot),
       onTurnFinished: (turn) =>
@@ -104,6 +113,8 @@ export class SessionManager {
           model: turn.model,
         }),
     })
+    holder.session = session
+    return session
   }
 
   #newData(ref: ConversationRef): SessionData {

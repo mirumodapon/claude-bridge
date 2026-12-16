@@ -1,15 +1,25 @@
-import type { Options, PermissionMode } from '@anthropic-ai/claude-agent-sdk'
+import type { Options, PermissionMode, PermissionResult } from '@anthropic-ai/claude-agent-sdk'
 
 import type { AgentFactory, AgentQuery } from '../agent/factory.js'
+import {
+  buildPermissionPrompt,
+  DENIED_BY_USER,
+  DENIED_NO_TURN,
+  DENIED_TIMEOUT,
+  isPermissionChoice,
+  permissionRuleFor,
+} from '../agent/permission.js'
 import { toUserMessage } from '../agent/prompt.js'
 import { SdkTranslator, type TurnResult } from '../agent/translate.js'
 import { MESSAGES } from '../messages.js'
-import type { ConversationRef, IncomingMessage } from '../platform.js'
+import type { AskAnswer, AskPrompt, ConversationRef, IncomingMessage } from '../platform.js'
 import type { ErrorKind, RenderEvent, ResponseRenderer, RendererOptions } from '../render.js'
 import { assertNever } from '../shared/assert.js'
 import type { Clock } from '../shared/clock.js'
+import { AppError } from '../shared/errors.js'
 import type { IdGenerator } from '../shared/ids.js'
 import type { Logger } from '../shared/logger.js'
+import { withTimeout } from '../shared/timeout.js'
 import { InputStream } from './input-stream.js'
 
 export type SessionState = 'cold' | 'starting' | 'idle' | 'running' | 'waiting_permission'
@@ -57,6 +67,7 @@ export interface FinishedTurn {
 export interface RendererFactory {
   createRenderer(ref: ConversationRef, opts: RendererOptions): ResponseRenderer
   notify(ref: ConversationRef, text: string): Promise<void>
+  ask(ref: ConversationRef, prompt: AskPrompt, signal: AbortSignal): Promise<AskAnswer>
 }
 
 export interface SessionDeps {
@@ -66,6 +77,9 @@ export interface SessionDeps {
   readonly ids: IdGenerator
   readonly logger: Logger
   readonly interruptGraceMs: number
+  readonly permissionTimeoutMs: number
+  /** Users who may answer a permission prompt in a turn started by `initiatorId` (spec F-6.2). */
+  readonly approversFor: (initiatorId: string) => readonly string[]
   readonly buildOptions: (session: SessionData) => Options
   readonly onChange: (snapshot: SessionSnapshot) => void
   readonly onTurnFinished: (turn: FinishedTurn) => void
@@ -105,6 +119,7 @@ export class Session {
   #turn: Turn | null = null
   #queue: QueuedMessage[] = []
   #costBaselineUsd: number
+  #pendingPermissions = 0
 
   constructor(data: SessionData, deps: SessionDeps) {
     this.key = data.key
@@ -137,6 +152,9 @@ export class Session {
     const renderer = this.#deps.platform.createRenderer(msg.ref, {
       ...(msg.messageId ? { replyToMessageId: msg.messageId } : {}),
       mentionUserIdOnDone: msg.author.id,
+      ...(this.#data.permissionMode === 'bypassPermissions'
+        ? { banner: MESSAGES.bypassBanner }
+        : {}),
     })
     this.#queue.push({ msg, text, renderer })
     this.#touch()
@@ -177,6 +195,60 @@ export class Session {
     this.#emitChange()
     const run = this.#run
     if (run) await run.query.setModel(model)
+  }
+
+  async setPermissionMode(mode: PermissionMode): Promise<void> {
+    this.#data = { ...this.#data, permissionMode: mode }
+    this.#emitChange()
+    const run = this.#run
+    if (run) await run.query.setPermissionMode(mode)
+  }
+
+  /** The SDK's canUseTool callback for this session (tech §7). Never rejects. */
+  async requestPermission(
+    toolName: string,
+    input: Record<string, unknown>,
+    signal: AbortSignal,
+  ): Promise<PermissionResult> {
+    const turn = this.#turn
+    if (!turn) return { behavior: 'deny', message: DENIED_NO_TURN }
+    const rule = permissionRuleFor(toolName, input)
+    if (this.#data.allowRules.includes(rule)) {
+      turn.log.info({ toolName, rule }, 'permission allowed by session rule')
+      return { behavior: 'allow', updatedInput: input }
+    }
+    const prompt = buildPermissionPrompt(
+      toolName,
+      input,
+      this.#deps.approversFor(turn.msg.author.id),
+    )
+    this.#enterPermissionWait()
+    safePush(turn.renderer, { type: 'permission_wait', tool: toolName }, turn.log)
+    try {
+      const answer = await withTimeout(
+        (askSignal) => this.#deps.platform.ask(turn.msg.ref, prompt, askSignal),
+        this.#deps.permissionTimeoutMs,
+        { clock: this.#deps.clock, signal },
+      )
+      turn.log.info(
+        { toolName, choice: answer.choiceId, userId: answer.userId },
+        'permission answered',
+      )
+      if (!isPermissionChoice(answer.choiceId) || answer.choiceId === 'deny') {
+        return { behavior: 'deny', message: DENIED_BY_USER }
+      }
+      if (answer.choiceId === 'allow_session' && !this.#data.allowRules.includes(rule)) {
+        this.#data = { ...this.#data, allowRules: [...this.#data.allowRules, rule] }
+        this.#emitChange()
+      }
+      return { behavior: 'allow', updatedInput: input }
+    } catch (error) {
+      const isTimeout = error instanceof AppError && error.code === 'TIMEOUT'
+      turn.log.info({ toolName, err: error, isTimeout }, 'permission denied without an answer')
+      return { behavior: 'deny', message: isTimeout ? DENIED_TIMEOUT : DENIED_BY_USER }
+    } finally {
+      this.#leavePermissionWait()
+    }
   }
 
   /** Drops the agent context; queued messages continue in a fresh conversation. */
@@ -318,6 +390,7 @@ export class Session {
 
   #endRun(run: Run, error: unknown, kind: 'process_crash' | 'interrupted'): void {
     this.#run = null
+    this.#pendingPermissions = 0
     run.input.close()
     closeQuietly(run.query, this.#log)
     const isInterrupt = kind === 'interrupted' || this.#turn?.isInterruptRequested === true
@@ -399,6 +472,22 @@ export class Session {
     }
     this.#state = to
     this.#log.info({ from, to }, 'session state transition')
+  }
+
+  #enterPermissionWait(): void {
+    this.#pendingPermissions += 1
+    if (this.#state === 'running') {
+      this.#transition('waiting_permission')
+      this.#emitChange()
+    }
+  }
+
+  #leavePermissionWait(): void {
+    this.#pendingPermissions = Math.max(0, this.#pendingPermissions - 1)
+    if (this.#pendingPermissions === 0 && this.#state === 'waiting_permission') {
+      this.#transition('running')
+      this.#emitChange()
+    }
   }
 
   #touch(): void {

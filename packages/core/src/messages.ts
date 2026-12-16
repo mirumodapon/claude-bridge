@@ -30,6 +30,14 @@ export const MESSAGES = {
   accessPolicyRequired: '這個動作需要指定 policy。',
   accessUpdated: '存取設定已更新。',
   chatOnly: '純聊天模式',
+  modeChanged: (label: string): string => `🔐 權限模式已切換為「${label}」`,
+  modeForbidden: (label: string): string => `你沒有權限切換到「${label}」模式。`,
+  modeCancelled: '已取消，權限模式沒有變更。',
+  bypassConfirm:
+    '⚠️ 「全部允許」模式下，Claude 的所有操作（包括執行任何指令、刪除檔案）都不會再詢問。確定要開啟嗎？',
+  confirmYes: '確定',
+  confirmNo: '取消',
+  bypassBanner: '⚠️ 全部允許模式：Claude 的所有操作都不會詢問',
 } as const
 
 export const STATE_LABELS = {

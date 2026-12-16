@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { SessionData } from '../session/session.js'
 import { testConfig } from '../testing/test-config.js'
-import { buildQueryOptions, denyUnconfirmedTools } from './options.js'
+import { buildQueryOptions } from './options.js'
 
 const session = (overrides: Partial<SessionData> = {}): SessionData => ({
   key: 'discord:g1:c1',
@@ -39,7 +39,7 @@ const build = (s: SessionData, sc: ScopeRecord | undefined, yaml = '') =>
     config: testConfig(yaml),
     scope: sc,
     session: s,
-    canUseTool: denyUnconfirmedTools,
+    canUseTool: () => Promise.resolve({ behavior: 'deny', message: 'test' }),
   })
 
 describe('buildQueryOptions', () => {
@@ -64,11 +64,20 @@ describe('buildQueryOptions', () => {
     expect(build(session({ agentSessionId: 'agent-1' }), scope()).resume).toBe('agent-1')
   })
 
-  it('uses the scope working directory with Claude Code tools but auto-allows read-only ones only', () => {
+  it('offers the configured tools in workspaces but auto-allows read-only ones only', () => {
     const options = build(session(), scope({ cwd: '/home/bot/projects/app' }))
 
     expect(options.cwd).toBe('/home/bot/projects/app')
-    expect(options.tools).toEqual({ type: 'preset', preset: 'claude_code' })
+    expect(options.tools).toEqual([
+      'Read',
+      'Glob',
+      'Grep',
+      'Edit',
+      'Write',
+      'Bash',
+      'WebSearch',
+      'WebFetch',
+    ])
     expect(options.allowedTools).toEqual(['Read', 'Glob', 'Grep', 'WebSearch', 'WebFetch'])
   })
 
@@ -84,19 +93,5 @@ describe('buildQueryOptions', () => {
 
     expect(JSON.stringify(options.systemPrompt)).toContain('Answer briefly.')
     expect(JSON.stringify(options.systemPrompt)).toContain('Chat-only mode')
-  })
-
-  it('denies tools that would need confirmation', async () => {
-    const result = await denyUnconfirmedTools(
-      'Bash',
-      { command: 'rm -rf /' },
-      {
-        signal: new AbortController().signal,
-        toolUseID: 't1',
-        requestId: 'r1',
-      },
-    )
-
-    expect(result).toMatchObject({ behavior: 'deny' })
   })
 })
