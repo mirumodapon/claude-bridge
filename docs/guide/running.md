@@ -8,6 +8,15 @@
    - View Channels、Send Messages、Send Messages in Threads、Read Message History
    - Attach Files、Add Reactions、Use Application Commands
 
+### Telegram 與 Slack（選用）
+
+同一個 bot 可以同時連接多個平台（`config.yaml` 的 `adapters.<platform>.enabled`）。
+
+- **Telegram**：向 @BotFather 建立 bot，取得 `TELEGRAM_BOT_TOKEN`。要讓 bot 看到群組中沒有 @ 它的訊息，需關閉 privacy mode 或把 bot 設為群組管理員。詳見 `packages/adapter-telegram/README.md`
+- **Slack**：以 Socket Mode 建立 Slack app，取得 `SLACK_BOT_TOKEN`（`xoxb-`）與 `SLACK_APP_TOKEN`（`xapp-`）。Slack 的 slash command 要在 app manifest 中宣告，manifest 範例與所需 scope 見 `packages/adapter-slack/README.md`
+
+與 Discord 的差異：Telegram 和 Slack 的指令參數以文字輸入（例如 `/cwd path:/home/bot/projects/app`、`/mode plan`）；Telegram 沒有「只有自己看得到」的訊息，群組中的管理指令回覆會改用私訊傳送。
+
 ## 2. 設定
 
 ```sh
