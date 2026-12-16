@@ -1,0 +1,151 @@
+import { z } from 'zod'
+
+export const LOG_LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal'] as const
+export type LogLevel = (typeof LOG_LEVELS)[number]
+
+export const PERMISSION_MODES = ['default', 'acceptEdits', 'plan', 'bypassPermissions'] as const
+export type PermissionModeSetting = (typeof PERMISSION_MODES)[number]
+
+export const DM_POLICIES = ['pairing', 'allowlist', 'disabled'] as const
+export type DmPolicy = (typeof DM_POLICIES)[number]
+
+export const DEFAULT_CONFIG_PATH = './config.yaml'
+export const DEFAULT_DATA_DIR = './data'
+export const DEFAULT_MODEL = 'claude-sonnet-5-5'
+export const DEFAULT_ALLOWED_TOOLS: readonly string[] = [
+  'Read',
+  'Glob',
+  'Grep',
+  'Edit',
+  'Write',
+  'Bash',
+  'WebSearch',
+  'WebFetch',
+]
+export const DEFAULT_CHAT_ALLOWED_TOOLS: readonly string[] = ['WebSearch', 'WebFetch']
+
+const USER_ID_PATTERN = /^(discord|slack|telegram):\S+$/
+const USER_ID_MESSAGE = 'expected "<platform>:<userId>" with platform discord, slack or telegram'
+const MEBIBYTE = 1024 * 1024
+
+export interface Env {
+  readonly DISCORD_BOT_TOKEN?: string | undefined
+  readonly DISCORD_APP_ID?: string | undefined
+  readonly DISCORD_DEV_GUILD_ID?: string | undefined
+  readonly ANTHROPIC_API_KEY?: string | undefined
+  readonly BRIDGE_CONFIG: string
+  readonly BRIDGE_DATA_DIR: string
+  readonly LOG_LEVEL: LogLevel
+}
+
+export interface FileConfig {
+  readonly owners: readonly string[]
+  readonly workspaceRoots: readonly string[]
+  readonly chatSandboxDir: string
+  readonly defaults: {
+    readonly model: string
+    readonly permissionMode: PermissionModeSetting
+    readonly allowedTools: readonly string[]
+    readonly chatAllowedTools: readonly string[]
+    readonly loadProjectSettings: boolean
+  }
+  readonly limits: {
+    readonly maxWarmSessions: number
+    readonly maxConcurrentTurns: number
+    readonly idleTimeoutMs: number
+    readonly stallWarningMs: number
+    readonly turnTimeoutMs: number
+    readonly permissionTimeoutMs: number
+    readonly doneMentionThresholdMs: number
+    readonly maxTurns: number
+    readonly maxBudgetUsdPerTurn: number
+    readonly attachmentMaxBytes: number
+  }
+  readonly passthrough: {
+    readonly enabled: boolean
+    readonly prefix: string
+    readonly allow: readonly string[]
+  }
+  readonly access: {
+    readonly dm: {
+      readonly policy: DmPolicy
+      readonly allowFrom: readonly string[]
+    }
+  }
+  readonly adapters: {
+    readonly discord: {
+      readonly enabled: boolean
+    }
+  }
+}
+
+const emptyToUndefined = (value: unknown): unknown => (value === '' ? undefined : value)
+
+const optionalEnvString = z.preprocess(emptyToUndefined, z.string().optional())
+
+export const EnvSchema: z.ZodType<Env> = z.object({
+  DISCORD_BOT_TOKEN: optionalEnvString,
+  DISCORD_APP_ID: optionalEnvString,
+  DISCORD_DEV_GUILD_ID: optionalEnvString,
+  ANTHROPIC_API_KEY: optionalEnvString,
+  BRIDGE_CONFIG: z.preprocess(emptyToUndefined, z.string().default(DEFAULT_CONFIG_PATH)),
+  BRIDGE_DATA_DIR: z.preprocess(emptyToUndefined, z.string().default(DEFAULT_DATA_DIR)),
+  LOG_LEVEL: z.preprocess(emptyToUndefined, z.enum(LOG_LEVELS).default('info')),
+})
+
+const nonEmptyString = z.string().min(1, 'must not be empty')
+const userId = z.string().regex(USER_ID_PATTERN, USER_ID_MESSAGE)
+const positiveInt = z.int().positive()
+const stringList = (fallback: readonly string[]) =>
+  z.array(nonEmptyString).default(() => [...fallback])
+
+export const FileConfigSchema: z.ZodType<FileConfig> = z.strictObject({
+  owners: z.array(userId).min(1, 'at least one owner is required'),
+  workspaceRoots: stringList([]),
+  chatSandboxDir: nonEmptyString,
+  defaults: z
+    .strictObject({
+      model: nonEmptyString.default(DEFAULT_MODEL),
+      permissionMode: z.enum(PERMISSION_MODES).default('default'),
+      allowedTools: stringList(DEFAULT_ALLOWED_TOOLS),
+      chatAllowedTools: stringList(DEFAULT_CHAT_ALLOWED_TOOLS),
+      loadProjectSettings: z.boolean().default(false),
+    })
+    .prefault({}),
+  limits: z
+    .strictObject({
+      maxWarmSessions: positiveInt.default(8),
+      maxConcurrentTurns: positiveInt.default(4),
+      idleTimeoutMs: positiveInt.default(900_000),
+      stallWarningMs: positiveInt.default(90_000),
+      turnTimeoutMs: positiveInt.default(1_800_000),
+      permissionTimeoutMs: positiveInt.default(300_000),
+      doneMentionThresholdMs: positiveInt.default(30_000),
+      maxTurns: positiveInt.default(100),
+      maxBudgetUsdPerTurn: z.number().positive().default(5),
+      attachmentMaxBytes: positiveInt.default(25 * MEBIBYTE),
+    })
+    .prefault({}),
+  passthrough: z
+    .strictObject({
+      enabled: z.boolean().default(true),
+      prefix: nonEmptyString.default('!'),
+      allow: stringList([]),
+    })
+    .prefault({}),
+  access: z
+    .strictObject({
+      dm: z
+        .strictObject({
+          policy: z.enum(DM_POLICIES).default('allowlist'),
+          allowFrom: z.array(userId).default(() => []),
+        })
+        .prefault({}),
+    })
+    .prefault({}),
+  adapters: z
+    .strictObject({
+      discord: z.strictObject({ enabled: z.boolean().default(true) }).prefault({}),
+    })
+    .prefault({}),
+})
