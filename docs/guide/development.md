@@ -16,7 +16,8 @@ pnpm install
 | 指令 | 用途 |
 |---|---|
 | `pnpm check` | 格式、lint、型別檢查、測試，commit 前必須通過 |
-| `pnpm build` | 先以 `tsc -b` 建置 `packages/*`，再用 rolldown 打包 `apps/bot` |
+| `pnpm dev` | 監看原始碼，自動重新打包並重啟 bot（rolldown watch ＋ `node --watch`） |
+| `pnpm build` | 用 rolldown 打包 `apps/bot`，`@repo/*` 直接從原始碼打包 |
 | `pnpm fmt` | 以 oxfmt 格式化 |
 | `pnpm lint:fix` | 以 oxlint 自動修正 |
 | `pnpm docs:dev` | 在本機預覽這個文件網站 |

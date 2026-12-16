@@ -10,9 +10,6 @@
       "default": "./dist/index.js"
     }
   },
-  "scripts": {
-    "build": "tsc -b"
-  },
   "dependencies": {
     "@repo/core": "workspace:*"
   }
