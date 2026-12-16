@@ -25,6 +25,7 @@ const scope = (overrides: Partial<ScopeRecord> = {}): ScopeRecord => ({
   enabled: true,
   requireMention: true,
   allowBots: false,
+  memory: null,
   allowFrom: [],
   admins: [],
   cwd: null,
@@ -43,14 +44,60 @@ const build = (s: SessionData, sc: ScopeRecord | undefined, yaml = '') =>
     canUseTool: () => Promise.resolve({ behavior: 'deny', message: 'test' }),
   })
 
+const ask = { signal: new AbortController().signal, toolUseID: 't1', requestId: 'r1' }
+
+describe('buildQueryOptions memory', () => {
+  it('lets chat-only scopes touch their memory and nothing else, without asking', async () => {
+    const { canUseTool } = build(session(), scope())
+    const memory = '/home/bot/.claude/projects/-srv-chat-sandbox/memory/MEMORY.md'
+
+    expect(await canUseTool?.('Write', { file_path: memory }, ask)).toMatchObject({
+      behavior: 'allow',
+    })
+    expect(await canUseTool?.('Read', { file_path: '/etc/passwd' }, ask)).toMatchObject({
+      behavior: 'deny',
+      message: expect.stringContaining('chat-only'),
+    })
+  })
+
+  it('uses the memory of the working directory and still asks for other files', async () => {
+    const { canUseTool, settings } = build(session(), scope({ cwd: '/home/bot/projects/app' }))
+    const memory = '/home/bot/.claude/projects/-home-bot-projects-app/memory/x.md'
+
+    expect(settings).toMatchObject({ autoMemoryDirectory: memory.replace('/x.md', '') })
+    expect(await canUseTool?.('Edit', { file_path: memory }, ask)).toMatchObject({
+      behavior: 'allow',
+    })
+    expect(
+      await canUseTool?.('Edit', { file_path: '/home/bot/projects/app/a.ts' }, ask),
+    ).toMatchObject({ behavior: 'deny', message: 'test' })
+  })
+
+  it('turns memory off by default setting or per channel', () => {
+    const off = build(session(), scope(), 'defaults:\n  memory: false\n')
+    expect(off.tools).toEqual(['WebSearch', 'WebFetch'])
+    expect(off.settings).toEqual({ autoMemoryEnabled: false })
+
+    const channelOff = build(session(), scope({ memory: false }))
+    expect(channelOff.settings).toEqual({ autoMemoryEnabled: false })
+
+    const channelOn = build(session(), scope({ memory: true }), 'defaults:\n  memory: false\n')
+    expect(channelOn.settings).toMatchObject({ autoMemoryEnabled: true })
+  })
+})
+
 describe('buildQueryOptions', () => {
-  it('runs chat-only scopes in the sandbox with only the chat tools', () => {
+  it('runs chat-only scopes in the sandbox with the chat tools and memory', () => {
     const options = build(session(), scope())
 
     expect(options).toMatchObject({
       cwd: '/srv/chat-sandbox',
-      tools: ['WebSearch', 'WebFetch'],
+      tools: ['WebSearch', 'WebFetch', 'Read', 'Write', 'Edit', 'Glob', 'Grep'],
       allowedTools: ['WebSearch', 'WebFetch'],
+      settings: {
+        autoMemoryEnabled: true,
+        autoMemoryDirectory: '/home/bot/.claude/projects/-srv-chat-sandbox/memory',
+      },
       settingSources: [],
       model: 'claude-sonnet-5-5',
       permissionMode: 'default',

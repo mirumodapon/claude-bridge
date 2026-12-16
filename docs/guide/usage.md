@@ -65,6 +65,36 @@
 
 刪除只會把 session 從清單移除；Claude Code 存在 `~/.claude/projects/` 的對話紀錄檔不會刪除。
 
+## 和電腦上的 claude 互通
+
+bot 背後跑的就是 Claude Code，所以聊天室的對話和你在電腦上用 `claude` 開的對話是同一種東西，可以互相接續，也共用記憶。
+
+### 對話（session）
+
+Claude Code 依**執行的目錄**存放對話：純聊天的頻道在 `chatSandboxDir`（沙盒），設了工作目錄的頻道在那個目錄。所以在電腦上直接打 `claude --resume` 看不到聊天室的對話，要先 `cd` 到同一個目錄。
+
+- **聊天室 → 電腦**：`/coffee session show <id>` 會給你完整的 ID 和可以直接複製的指令：
+  ```
+  cd '/home/you/projects/app' && claude --resume aaaa1111-…
+  ```
+  `/coffee status` 也會顯示目前對話的完整 ID
+- **電腦 → 聊天室**：Owner 可以用 `/coffee session assign <id>` 把電腦上開的 session 接到這個頻道（ID 打前幾碼就好，`claude --resume` 的清單或 `~/.claude/projects/` 裡的檔名就是 ID）。那個 session 的目錄必須在 `workspaceRoots` 底下；在沙盒開的會當成純聊天
+
+::: warning 不要兩邊同時用
+同一個 session 不要同時在聊天室和電腦上繼續，兩邊會各自寫入同一份紀錄，對話會分岔。
+:::
+
+### 記憶
+
+Claude Code 會把值得記住的事寫進記憶（`~/.claude/projects/<目錄>/memory/`），之後的對話會自動讀取。bot 預設也會讀寫同一份記憶：
+
+- 設了工作目錄的頻道，和你在那個目錄用 `claude` 共用記憶
+- 純聊天的頻道共用沙盒的記憶，但**只能**讀寫記憶，碰不到其他檔案
+- 讀寫記憶不會跳出確認按鈕
+- 想記住什麼可以直接說，例如「記住：這個專案用 pnpm」
+
+用 `/coffee channel memory off` 關閉這個頻道的記憶（`default` 回到 `config.yaml` 的設定），會從新的 session 開始。頻道裡的人說的話都可能被寫進記憶，之後也會影響你在電腦上的 `claude`，只在信任的頻道開啟。
+
 ## 工作目錄
 
 沒有設定工作目錄的頻道是**純聊天模式**：Claude 只能搜尋網路、讀網頁，不會碰到你的檔案。

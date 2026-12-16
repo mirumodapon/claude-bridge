@@ -21,6 +21,9 @@ defaults:
   chatAllowedTools: [WebSearch, WebFetch]
   # Load CLAUDE.md and other project settings from the working directory
   loadProjectSettings: false
+  # Let Claude read and write Claude Code's memory (~/.claude/projects/<dir>/memory),
+  # shared with the claude CLI; per channel: /coffee channel memory
+  memory: true
 
 limits:
   maxWarmSessions: 8

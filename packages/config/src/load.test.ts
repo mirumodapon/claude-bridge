@@ -15,6 +15,7 @@ const BASE_ENV = {
   DISCORD_BOT_TOKEN: TOKEN,
   DISCORD_APP_ID: 'app-1',
   ANTHROPIC_API_KEY: API_KEY,
+  HOME: '/home/bot',
 }
 
 function inputWith(
@@ -41,6 +42,7 @@ describe('loadConfig', () => {
       config: {
         configPath: './config.yaml',
         dataDir: './data',
+        claudeDir: '/home/bot/.claude',
         logLevel: 'info',
         healthPort: null,
         secrets: { discordBotToken: TOKEN, discordAppId: 'app-1', anthropicApiKey: API_KEY },
@@ -53,6 +55,7 @@ describe('loadConfig', () => {
           allowedTools: ['Read', 'Glob', 'Grep', 'Edit', 'Write', 'Bash', 'WebSearch', 'WebFetch'],
           chatAllowedTools: ['WebSearch', 'WebFetch'],
           loadProjectSettings: false,
+          memory: true,
         },
         limits: {
           maxWarmSessions: 8,
@@ -139,13 +142,19 @@ access:
       LOG_LEVEL: 'debug',
       DISCORD_DEV_GUILD_ID: '',
       ANTHROPIC_API_KEY: '',
+      CLAUDE_CONFIG_DIR: '/srv/claude',
     }
 
     const result = loadConfig(inputWith({ '/etc/bridge.yaml': MINIMAL_YAML }, env))
 
     expect(result).toMatchObject({
       ok: true,
-      config: { configPath: '/etc/bridge.yaml', dataDir: '/var/bridge', logLevel: 'debug' },
+      config: {
+        configPath: '/etc/bridge.yaml',
+        dataDir: '/var/bridge',
+        claudeDir: '/srv/claude',
+        logLevel: 'debug',
+      },
     })
     expect(result.ok && result.config.secrets).toEqual({
       discordBotToken: TOKEN,

@@ -1,3 +1,4 @@
+import type { Config } from '@repo/config'
 import type { AccessRecord, ScopeRecord } from '@repo/db'
 
 import type { Platform } from '../../platform.js'
@@ -35,10 +36,18 @@ const DM_POLICY_LABELS: Readonly<Record<AccessRecord['dmPolicy'], string>> = {
   disabled: '關閉（只有 Owner）',
 }
 
-export const describeChannel = (scope: ScopeRecord): string =>
+const followsDefault = (
+  value: boolean | null,
+  fallback: boolean,
+  on: string,
+  off: string,
+): string => `${(value ?? fallback) ? on : off}${value === null ? '（預設）' : ''}`
+
+export const describeChannel = (scope: ScopeRecord, config: Config): string =>
   [
     `**頻道**：${scope.enabled ? '✅ 已開放' : '⛔ 未開放'}，${scope.requireMention ? '要 @bot 才回應' : '不用 @bot 也回應'}`,
     `**其他 bot**：${scope.allowBots ? '@bot 或回覆 bot 時回應' : '不回應'}`,
+    `**記憶**：${followsDefault(scope.memory, config.defaults.memory, '讀寫 Claude Code 的記憶', '不使用')}`,
     `**可使用的人**：${listOr(scope.allowFrom, '頻道裡任何人')}`,
     `**Admin**：${listOr(scope.admins, '無')}`,
   ].join('\n')

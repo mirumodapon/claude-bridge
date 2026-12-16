@@ -81,7 +81,7 @@ sudo chown -R 1001:1001 projects
 |---|---|---|
 | `/config/config.yaml` | `./config.yaml`（唯讀） | 設定 |
 | `/data` | volume `bridge-data` | 資料庫（頻道設定、session、費用、稽核紀錄）、附件 |
-| `/home/bot/.claude` | volume `claude-home` | Claude Code 的對話紀錄。**一定要保留**，否則重啟後無法接續對話 |
+| `/home/bot/.claude` | volume `claude-home` | Claude Code 的對話紀錄與記憶。**一定要保留**，否則重啟後無法接續對話。想和主機上的 `claude` 共用時，改成掛載主機的 `~/.claude`（容器裡的路徑也要一致，session 才找得到） |
 | `/home/bot/projects` | `./projects` | 工作目錄 |
 
 `docker compose down` 不會刪除 volume；`docker compose down -v` 會，資料會全部消失。

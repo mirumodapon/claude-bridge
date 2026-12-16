@@ -4,9 +4,11 @@ import type { ConversationRecord } from '@repo/db'
 import { z } from 'zod'
 
 import { hasLevel, isDirectMessage } from '../../access/policy.js'
+import type { TranscriptInfo } from '../../agent/transcripts.js'
 import { MESSAGES } from '../../messages.js'
 import { type ConversationRef, scopeKey, sessionKey } from '../../platform.js'
 import { assertNever } from '../../shared/assert.js'
+import { autoTitle } from '../../session/session.js'
 import { resolveWorkspacePath } from '../../workspace/paths.js'
 import { defineCommand } from '../define.js'
 import type { CommandContext, CommandSpec } from '../spec.js'
@@ -34,6 +36,9 @@ export function formatAgo(thenMs: number, nowMs: number): string {
   if (elapsed < 30 * DAY_MS) return `${Math.floor(elapsed / DAY_MS)} 天前`
   return new Date(thenMs).toISOString().slice(0, 10)
 }
+
+/** POSIX single-quoting, so a copied command works whatever the path holds. */
+const shellQuote = (text: string): string => `'${text.replaceAll("'", `'\\''`)}'`
 
 const channelLabel = (ref: ConversationRef): string =>
   ref.platform === 'discord' ? `<#${ref.channelId}>` : `#${ref.channelId}`
@@ -87,7 +92,24 @@ export function sessionCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
     await ctx.reply(lines.join('\n'), { ephemeral: true })
   }
 
-  /** Finds the one conversation `id` names among those the caller may see, or replies why not. */
+  /** A Claude Code session the bot has not seen, e.g. one started in the CLI, as a conversation. */
+  const fromTranscript = (ctx: CommandContext, info: TranscriptInfo): ConversationRecord => ({
+    id: info.id,
+    platform: ctx.ref.platform,
+    spaceId: ctx.ref.spaceId,
+    // Not this channel's, so bringing it in takes an owner.
+    originKey: '',
+    title: info.firstPrompt === null ? null : autoTitle(info.firstPrompt),
+    cwd: info.cwd === deps.config.chatSandboxDir ? null : info.cwd,
+    model: deps.sessions.get(ctx.ref).snapshot().model,
+    createdAt: info.createdAt,
+    lastActivityAt: info.lastActivityAt,
+  })
+
+  /**
+   * Finds the one conversation `id` names among those the caller may see, or replies why not.
+   * Owners also reach Claude Code sessions the bot never ran, found in `~/.claude/projects`.
+   */
   async function resolve(ctx: CommandContext, id: string): Promise<ConversationRecord | null> {
     const prefix = id.trim()
     if (prefix.length < MIN_ID_LENGTH) {
@@ -95,9 +117,13 @@ export function sessionCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
       return null
     }
     const isOwner = hasLevel(ctx.level, 'owner')
-    const matches = deps.db.conversations
+    const known = deps.db.conversations
       .findByPrefix(prefix)
       .filter((conversation) => isVisible(conversation, ctx.ref, isOwner))
+    const matches =
+      known.length === 0 && isOwner
+        ? (await deps.findTranscripts(prefix)).map((info) => fromTranscript(ctx, info))
+        : known
     const [first, ...rest] = matches
     if (first === undefined) {
       await ctx.reply(MESSAGES.sessionNotFound(prefix), { ephemeral: true })
@@ -208,6 +234,22 @@ export function sessionCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
     }
   }
 
+  async function show(ctx: CommandContext, id: string): Promise<void> {
+    const conversation = await resolve(ctx, id)
+    if (!conversation) return
+    const dir = conversation.cwd ?? deps.config.chatSandboxDir
+    await ctx.reply(
+      MESSAGES.sessionShown({
+        id: conversation.id,
+        title: conversation.title,
+        dir,
+        isChatOnly: conversation.cwd === null,
+        command: `cd ${shellQuote(dir)} && claude --resume ${conversation.id}`,
+      }),
+      { ephemeral: true },
+    )
+  }
+
   const base = { group: SESSION_GROUP, level: 'user' } as const
   const ID_ARG = z.object({
     id: z
@@ -232,7 +274,7 @@ export function sessionCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
   const assignCommand = defineCommand({
     ...base,
     name: 'assign',
-    description: '把一段舊對話接回到這個頻道（Admin；其他頻道的對話需要 Owner）',
+    description: '把一段舊對話接回到這個頻道（Admin；其他頻道或電腦上 claude 開的需要 Owner）',
     args: ID_ARG,
     async handler(ctx, args) {
       await assign(ctx, args.id)
@@ -249,5 +291,15 @@ export function sessionCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
     },
   })
 
-  return [listCommand, assignCommand, deleteCommand]
+  const showCommand = defineCommand({
+    ...base,
+    name: 'show',
+    description: '顯示完整的 session ID，以及在電腦上用 claude 接續的指令',
+    args: ID_ARG,
+    async handler(ctx, args) {
+      await show(ctx, args.id)
+    },
+  })
+
+  return [listCommand, showCommand, assignCommand, deleteCommand]
 }

@@ -79,6 +79,7 @@ describe('SessionManager', () => {
       enabled: true,
       requireMention: true,
       allowBots: false,
+      memory: null,
       allowFrom: [],
       admins: [],
       cwd: null,

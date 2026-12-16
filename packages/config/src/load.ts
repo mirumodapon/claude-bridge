@@ -1,3 +1,6 @@
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+
 import { parseDocument } from 'yaml'
 import type { z } from 'zod'
 
@@ -38,6 +41,8 @@ export interface Limits {
 export interface Config {
   readonly configPath: string
   readonly dataDir: string
+  /** Claude Code's own directory (`CLAUDE_CONFIG_DIR`, else ~/.claude): sessions and memory. */
+  readonly claudeDir: string
   readonly logLevel: LogLevel
   readonly healthPort: number | null
   readonly secrets: Secrets
@@ -50,6 +55,8 @@ export interface Config {
     readonly allowedTools: readonly string[]
     readonly chatAllowedTools: readonly string[]
     readonly loadProjectSettings: boolean
+    /** Let Claude read and write Claude Code's auto-memory of the directory it runs in. */
+    readonly memory: boolean
   }
   readonly limits: Limits
   readonly passthrough: {
@@ -194,6 +201,7 @@ function buildConfig(env: Env, file: FileConfig, configPath: string): Config {
   return {
     configPath,
     dataDir: env.BRIDGE_DATA_DIR,
+    claudeDir: env.CLAUDE_CONFIG_DIR ?? join(env.HOME ?? homedir(), '.claude'),
     logLevel: env.LOG_LEVEL,
     healthPort: env.BRIDGE_HEALTH_PORT ?? null,
     secrets: buildSecrets(env),

@@ -32,6 +32,8 @@ export interface ScopeRecord {
   readonly requireMention: boolean
   /** Whether other bots and apps may talk to Claude here, by mention or reply only. */
   readonly allowBots: boolean
+  /** Claude Code auto-memory on or off; null follows `defaults.memory`. */
+  readonly memory: boolean | null
   readonly allowFrom: readonly string[]
   readonly admins: readonly string[]
   readonly cwd: string | null

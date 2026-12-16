@@ -6,7 +6,7 @@ import { defineCommand } from '../define.js'
 import type { CommandSpec } from '../spec.js'
 import { accessStore, describeChannel } from './access-shared.js'
 import type { BuiltinCommandDeps } from './deps.js'
-import { CHANNEL_GROUP, ON_OFF } from './groups.js'
+import { CHANNEL_GROUP, ON_OFF, ON_OFF_DEFAULT } from './groups.js'
 
 export function channelCommands(deps: BuiltinCommandDeps): readonly CommandSpec[] {
   const store = accessStore(deps)
@@ -18,7 +18,7 @@ export function channelCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
     description: '查看這個頻道的開放設定、使用者與 Admin',
     args: z.object({}),
     async handler(ctx) {
-      await ctx.reply(describeChannel(store.scope(ctx)), { ephemeral: true })
+      await ctx.reply(describeChannel(store.scope(ctx), deps.config), { ephemeral: true })
     },
   })
 
@@ -30,7 +30,9 @@ export function channelCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
     async handler(ctx) {
       const scope = { ...store.scope(ctx), enabled: true }
       store.saveScope(scope)
-      await ctx.reply(`${MESSAGES.channelOn}\n${describeChannel(scope)}`, { ephemeral: true })
+      await ctx.reply(`${MESSAGES.channelOn}\n${describeChannel(scope, deps.config)}`, {
+        ephemeral: true,
+      })
     },
   })
 
@@ -74,5 +76,22 @@ export function channelCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
     },
   })
 
-  return [show, on, off, mention, bots]
+  const memory = defineCommand({
+    ...base,
+    name: 'memory',
+    description: '是否讓 Claude 讀寫 Claude Code 的記憶（~/.claude 裡這個目錄的 memory）',
+    args: z.object({
+      state: z.enum(ON_OFF_DEFAULT).describe('on：讀寫；off：不用；default：照 config.yaml'),
+    }),
+    async handler(ctx, args) {
+      const setting = args.state === 'default' ? null : args.state === 'on'
+      store.saveScope({ ...store.scope(ctx), memory: setting })
+      // Memory is part of what a session starts with, so it applies from the next session.
+      deps.sessions.get(ctx.ref).reset()
+      const isOn = setting ?? deps.config.defaults.memory
+      await ctx.reply(isOn ? MESSAGES.memoryOn : MESSAGES.memoryOff, { ephemeral: true })
+    },
+  })
+
+  return [show, on, off, mention, bots, memory]
 }

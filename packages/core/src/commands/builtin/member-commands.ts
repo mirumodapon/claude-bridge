@@ -34,7 +34,9 @@ export function memberCommands(deps: BuiltinCommandDeps): readonly CommandSpec[]
     }
     const scope = change(store.scope(ctx), userId)
     store.saveScope(scope)
-    await ctx.reply(`${MESSAGES.accessUpdated}\n${describeChannel(scope)}`, { ephemeral: true })
+    await ctx.reply(`${MESSAGES.accessUpdated}\n${describeChannel(scope, deps.config)}`, {
+      ephemeral: true,
+    })
   }
 
   const list = defineCommand({
@@ -43,7 +45,7 @@ export function memberCommands(deps: BuiltinCommandDeps): readonly CommandSpec[]
     description: '查看這個頻道的使用者名單與 Admin',
     args: z.object({}),
     async handler(ctx) {
-      await ctx.reply(describeChannel(store.scope(ctx)), { ephemeral: true })
+      await ctx.reply(describeChannel(store.scope(ctx), deps.config), { ephemeral: true })
     },
   })
 

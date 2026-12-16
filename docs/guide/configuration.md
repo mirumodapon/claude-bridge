@@ -58,6 +58,7 @@ chatSandboxDir: /home/you/.cache/claude-bridge/sandbox
 | `ANTHROPIC_API_KEY` | | Claude 的 API key。不填時沿用這台機器上 Claude Code 的登入（先執行過 `claude` 並登入） |
 | `BRIDGE_CONFIG` | | `config.yaml` 的路徑，預設 `./config.yaml` |
 | `BRIDGE_DATA_DIR` | | 資料庫與附件的目錄，預設 `./data` |
+| `CLAUDE_CONFIG_DIR` | | Claude Code 存放 session 與記憶的目錄，預設 `~/.claude`。和 Claude Code 本身用同一個變數 |
 | `LOG_LEVEL` | | `trace`、`debug`、`info`（預設）、`warn`、`error`、`fatal` |
 | `BRIDGE_HEALTH_PORT` | | 設定後在這個 port 提供 `GET /healthz` |
 
@@ -89,6 +90,7 @@ chatSandboxDir: /home/you/.cache/claude-bridge/sandbox
 | `allowedTools` | Read、Glob、Grep、Edit、Write、Bash、WebSearch、WebFetch | 有工作目錄的頻道能用的工具。讀取類工具自動允許，其他每次詢問 |
 | `chatAllowedTools` | WebSearch、WebFetch | 純聊天頻道能用的工具 |
 | `loadProjectSettings` | `false` | 是否載入工作目錄裡的 `CLAUDE.md` 和 `.claude/` 設定 |
+| `memory` | `true` | 是否讓 Claude 讀寫 Claude Code 的記憶（和電腦上的 `claude` 共用），每個頻道可以用 `/coffee channel memory` 改。見[和電腦上的 claude 互通](./usage#和電腦上的-claude-互通) |
 
 ### `limits`：上限與逾時
 
