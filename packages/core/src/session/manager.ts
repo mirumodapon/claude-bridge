@@ -1,8 +1,11 @@
+import { join } from 'node:path'
+
 import { createSdkMcpServer, type PermissionMode, tool } from '@anthropic-ai/claude-agent-sdk'
 import type { Config } from '@repo/config'
 import type { ConversationRecord, Database, SessionRecord } from '@repo/db'
 import { z } from 'zod'
 
+import { projectDirFor } from '../agent/claude-home.js'
 import type { AgentFactory } from '../agent/factory.js'
 import { BRIDGE_SERVER_NAME, buildQueryOptions, workingDirectoryOf } from '../agent/options.js'
 import { DENIED_NO_TURN } from '../agent/permission.js'
@@ -41,6 +44,8 @@ export interface SessionManagerDeps {
   readonly logger: Logger
   readonly checkSendable: SessionDeps['checkSendable']
   readonly platformFor: (ref: ConversationRef) => RendererFactory
+  /** Lets `claude --resume` list a transcript (defaults.showInClaudeResume). */
+  readonly markForResume?: (transcriptPath: string) => Promise<boolean>
 }
 
 export type AssignResult =
@@ -282,7 +287,8 @@ export class SessionManager {
             rule: record.rule,
           },
         }),
-      onTurnFinished: (turn) =>
+      onTurnFinished: (turn) => {
+        this.#markForResume(session)
         db.turns.insert({
           sessionKey: turn.sessionKey,
           userId: turn.userId,
@@ -291,10 +297,24 @@ export class SessionManager {
           outcome: turn.outcome,
           costUsd: turn.costUsd,
           model: turn.model,
-        }),
+        })
+      },
     })
     holder.session = session
     return session
+  }
+
+  #markForResume(session: Session): void {
+    const { config, db, logger, markForResume } = this.#deps
+    const snapshot = session.snapshot()
+    if (!config.defaults.showInClaudeResume || markForResume === undefined) return
+    if (snapshot.agentSessionId === null) return
+    const cwd =
+      workingDirectoryOf(snapshot, db.scopes.get(scopeKey(snapshot.ref))) ?? config.chatSandboxDir
+    const path = join(projectDirFor(config.claudeDir, cwd), `${snapshot.agentSessionId}.jsonl`)
+    markForResume(path).catch((error: unknown) => {
+      logger.warn({ err: error, path }, 'marking the transcript for claude --resume failed')
+    })
   }
 
   #newData(ref: ConversationRef): SessionData {

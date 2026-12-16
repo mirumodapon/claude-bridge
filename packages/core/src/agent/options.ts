@@ -97,9 +97,6 @@ export function buildQueryOptions(input: QueryOptionsInput): Options {
       scopeInstructions: scope?.systemPrompt ?? config.defaults.systemPrompt,
       hasMemory: memoryDir !== null,
     }),
-    // Claude Code's `claude --resume` lists only sessions recorded with the CLI entrypoint. The
-    // app merges this over its own environment (see the bot's agent factory).
-    ...(config.defaults.showInClaudeResume ? { env: { CLAUDE_CODE_ENTRYPOINT: 'cli' } } : {}),
     settings:
       memoryDir === null
         ? { autoMemoryEnabled: false }

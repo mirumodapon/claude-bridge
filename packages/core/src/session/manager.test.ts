@@ -2,6 +2,7 @@ import { type Database, openDatabase } from '@repo/db'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type { ConversationRef, IncomingMessage } from '../platform.js'
+import { projectFolderName } from '../agent/claude-home.js'
 import { FakeAdapter } from '../testing/fake-adapter.js'
 import { FakeAgent, type FakeAgentScript } from '../testing/fake-agent.js'
 import { FakeClock } from '../testing/fake-clock.js'
@@ -34,7 +35,12 @@ afterEach(() => {
   for (const db of databases.splice(0)) db.close()
 })
 
-function setup(scripts: readonly FakeAgentScript[] = [], db = openDatabase(':memory:'), yaml = '') {
+function setup(
+  scripts: readonly FakeAgentScript[] = [],
+  db = openDatabase(':memory:'),
+  yaml = '',
+  markForResume?: (path: string) => Promise<boolean>,
+) {
   databases.push(db)
   const adapter = new FakeAdapter()
   const clock = new FakeClock(1_000)
@@ -47,6 +53,7 @@ function setup(scripts: readonly FakeAgentScript[] = [], db = openDatabase(':mem
     logger: new TestLogger(),
     platformFor: () => adapter,
     checkSendable: (path) => Promise.resolve(ok(path)),
+    ...(markForResume === undefined ? {} : { markForResume }),
   })
   return { manager, db, adapter, clock }
 }
@@ -154,6 +161,26 @@ describe('SessionManager', () => {
     expect(manager.expireConversations()).toBe(1)
     expect(db.conversations.get('a')).toBeUndefined()
     expect(manager.get(channel).snapshot().agentSessionId).toBeNull()
+  })
+
+  it('marks the transcript for claude --resume after each turn', async () => {
+    const marked: string[] = []
+    const record = (path: string): Promise<boolean> => {
+      marked.push(path)
+      return Promise.resolve(true)
+    }
+    const { manager } = setup(
+      [[[sdkInit('a'), sdkResult('success')]]],
+      openDatabase(':memory:'),
+      '',
+      record,
+    )
+    manager.get(channel).enqueue(message(channel), 'hi')
+    await flush()
+
+    expect(marked).toEqual([
+      `/home/bot/.claude/projects/${projectFolderName(testConfig('').chatSandboxDir)}/a.jsonl`,
+    ])
   })
 
   it('hibernates sessions idle for idleTimeoutMs', async () => {
