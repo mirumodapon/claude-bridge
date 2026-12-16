@@ -10,7 +10,6 @@ export interface GateMessage {
   readonly isThreadStarter: boolean
   readonly content: string
   readonly location: ChannelLocation
-  readonly threadOwnerId: string | null
   readonly referencedMessageId: string | null
   readonly attachments: readonly AttachmentRef[]
   readonly createdAt: Date
@@ -33,10 +32,7 @@ export async function toIncomingMessage(
   const mention = new RegExp(`<@!?${context.botUserId}>`, 'g')
   const isMentioned = message.content.match(mention) !== null
   const isAddressed =
-    isMentioned ||
-    message.location.guildId === null ||
-    message.threadOwnerId === context.botUserId ||
-    (await isReplyToBot(message, context))
+    isMentioned || message.location.guildId === null || (await isReplyToBot(message, context))
 
   return {
     ref: toConversationRef(message.location),

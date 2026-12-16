@@ -14,7 +14,6 @@ function message(overrides: Partial<GateMessage> = {}): GateMessage {
     isThreadStarter: false,
     content: 'hello',
     location: { guildId: 'g1', channelId: 'c1', threadParentId: null },
-    threadOwnerId: null,
     referencedMessageId: null,
     attachments: [],
     createdAt: new Date(0),
@@ -84,17 +83,19 @@ describe('toIncomingMessage', () => {
     expect(result?.ref).toEqual({ platform: 'discord', spaceId: 'dm', channelId: 'd1' })
   })
 
-  it('treats messages in a thread the bot owns as addressed', async () => {
+  it('does not treat a thread message as addressed by itself', async () => {
     const result = await toIncomingMessage(
-      message({
-        location: { guildId: 'g1', channelId: 't1', threadParentId: 'c1' },
-        threadOwnerId: BOT_ID,
-      }),
+      message({ location: { guildId: 'g1', channelId: 't1', threadParentId: 'c1' } }),
       context(),
     )
 
-    expect(result?.addressedToBot).toBe(true)
-    expect(result?.ref.threadId).toBe('t1')
+    expect(result?.addressedToBot).toBe(false)
+    expect(result?.ref).toEqual({
+      platform: 'discord',
+      spaceId: 'g1',
+      channelId: 'c1',
+      threadId: 't1',
+    })
   })
 
   it('treats a reply to a recently sent bot message as addressed without fetching', async () => {
