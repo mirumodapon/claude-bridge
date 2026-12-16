@@ -14,7 +14,10 @@ export default defineConfig({
     sidebar: [
       {
         text: '指南',
-        items: [{ text: '開發環境與指令', link: '/guide/development' }],
+        items: [
+          { text: '開發環境與指令', link: '/guide/development' },
+          { text: '部署與執行', link: '/guide/running' },
+        ],
       },
       {
         text: '架構決策（ADR）',
@@ -22,6 +25,7 @@ export default defineConfig({
           { text: '總覽與範本', link: '/adr/' },
           { text: 'ADR-0001：以 VitePress 撰寫設計文件', link: '/adr/0001-vitepress-design-docs' },
           { text: 'ADR-0002：改用 VitePress 2.0', link: '/adr/0002-vitepress-2' },
+          { text: 'ADR-0003：以頻道為 session 單位', link: '/adr/0003-channel-sessions' },
         ],
       },
     ],

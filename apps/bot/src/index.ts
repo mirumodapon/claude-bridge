@@ -1,4 +1,4 @@
-import { systemClock } from '@repo/core'
+import { main } from './main.js'
 
-const startedAt = new Date(systemClock.now()).toISOString()
-process.stdout.write(`claude-chat-bridge skeleton started at ${startedAt}\n`)
+const code = await main(process.env)
+if (code !== 0) process.exitCode = code
