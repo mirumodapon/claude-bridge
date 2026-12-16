@@ -134,7 +134,7 @@ export class Session {
   /** Returns the queue position: 0 when the turn starts right away. */
   enqueue(msg: IncomingMessage, text: string): number {
     const position = this.#turn ? this.#queue.length + 1 : 0
-    const renderer = this.#deps.platform.createRenderer(this.ref, {
+    const renderer = this.#deps.platform.createRenderer(msg.ref, {
       replyToMessageId: msg.messageId,
       mentionUserIdOnDone: msg.author.id,
     })

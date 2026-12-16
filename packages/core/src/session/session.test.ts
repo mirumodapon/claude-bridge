@@ -27,8 +27,8 @@ const message = (text: string, id = text): IncomingMessage => ({
 })
 
 const baseData: SessionData = {
-  key: 'discord:g1:c1:t1',
-  ref: { platform: 'discord', spaceId: 'g1', channelId: 'c1', threadId: 't1' },
+  key: 'discord:g1:c1',
+  ref: { platform: 'discord', spaceId: 'g1', channelId: 'c1' },
   agentSessionId: null,
   model: 'claude-sonnet-5-5',
   cwd: null,
@@ -125,6 +125,20 @@ describe('Session', () => {
     expect(adapter.renderers[0]?.options).toEqual({
       replyToMessageId: 'm-42',
       mentionUserIdOnDone: 'discord:u1',
+    })
+  })
+
+  it('replies in the thread where the message was posted', async () => {
+    const { session, adapter } = setup([[[sdkInit(), sdkResult('success')]]])
+
+    session.enqueue(message('hi'), 'hi')
+    await flush()
+
+    expect(adapter.renderers[0]?.ref).toEqual({
+      platform: 'discord',
+      spaceId: 'g1',
+      channelId: 'c1',
+      threadId: 't1',
     })
   })
 

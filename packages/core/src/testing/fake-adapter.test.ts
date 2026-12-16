@@ -44,23 +44,6 @@ describe('FakeAdapter', () => {
     expect(adapter.renderers[0]?.isClosed).toBe(true)
   })
 
-  it('opens a thread named after the message when the platform supports threads', async () => {
-    const adapter = new FakeAdapter()
-
-    const ref = await adapter.openThread(message, 'hello')
-
-    expect(ref).toEqual({ ...message.ref, threadId: 'thread-m1' })
-    expect(adapter.threadTitles).toEqual(['hello'])
-  })
-
-  it('keeps the original conversation when the platform has no threads', async () => {
-    const adapter = new FakeAdapter({ platform: 'telegram', capabilities: { threads: false } })
-
-    const ref = await adapter.openThread(message, 'hello')
-
-    expect(ref).toBe(message.ref)
-  })
-
   it('resolves an ask when the test answers it', async () => {
     const adapter = new FakeAdapter()
     const pending = adapter.ask(

@@ -6,12 +6,12 @@ const channel: ConversationRef = { platform: 'discord', spaceId: 'g1', channelId
 const thread: ConversationRef = { ...channel, threadId: 't1' }
 
 describe('sessionKey', () => {
-  it('uses a dash when there is no thread', () => {
-    expect(sessionKey(channel)).toBe('discord:g1:c1:-')
+  it('identifies the channel', () => {
+    expect(sessionKey(channel)).toBe('discord:g1:c1')
   })
 
-  it('separates threads of the same channel', () => {
-    expect(sessionKey(thread)).toBe('discord:g1:c1:t1')
+  it('puts threads in the session of their parent channel', () => {
+    expect(sessionKey(thread)).toBe(sessionKey(channel))
   })
 })
 
