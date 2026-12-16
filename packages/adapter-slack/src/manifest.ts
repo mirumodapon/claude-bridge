@@ -1,0 +1,58 @@
+import type { CommandSpec } from '@repo/core'
+import { type CommandField, describeCommandArgs } from './command-schema.js'
+
+/** One `features.slash_commands` entry of a Slack app manifest. */
+export interface SlackManifestCommand {
+  readonly command: string
+  readonly description: string
+  readonly usage_hint?: string
+  readonly should_escape: boolean
+}
+
+const MAX_DESCRIPTION_LENGTH = 100
+const MAX_USAGE_HINT_LENGTH = 100
+
+/**
+ * The slash command entries to paste into the Slack app manifest. Slack only delivers commands
+ * declared in the app config, so this is the owner's half of `registerCommands`.
+ * `should_escape` is on so mentions arrive as user ids that `/access user:@someone` can use.
+ */
+export function slackManifestCommands(
+  specs: readonly CommandSpec[],
+): readonly SlackManifestCommand[] {
+  return specs.map((spec) => {
+    const hint = usageHint(spec)
+    return {
+      command: `/${spec.name}`,
+      description: truncate(spec.description.trim() || spec.name, MAX_DESCRIPTION_LENGTH),
+      ...(hint === '' ? {} : { usage_hint: truncate(hint, MAX_USAGE_HINT_LENGTH) }),
+      should_escape: true,
+    }
+  })
+}
+
+/** A usage hint that matches what `parseCommandText` accepts. */
+export function usageHint(spec: CommandSpec): string {
+  const shape = describeCommandArgs(spec.name, spec.args)
+  const parts: string[] = []
+  if (shape.leading) parts.push(placeholder(shape.leading))
+  for (const field of shape.fields.values()) {
+    if (field === shape.leading || field === shape.freeText) continue
+    const part = field.type === 'boolean' ? field.name : `${field.name}:${placeholder(field)}`
+    parts.push(field.required ? part : `[${part}]`)
+  }
+  if (shape.freeText) {
+    const part = `<${shape.freeText.name}>`
+    parts.push(shape.freeText.required ? part : `[${part}]`)
+  }
+  return parts.join(' ')
+}
+
+function placeholder(field: CommandField): string {
+  if (field.choices) return `<${field.choices.join('|')}>`
+  return `<${field.type === 'string' ? field.name : field.type}>`
+}
+
+function truncate(text: string, maxLength: number): string {
+  return text.length <= maxLength ? text : `${text.slice(0, maxLength - 1)}…`
+}
