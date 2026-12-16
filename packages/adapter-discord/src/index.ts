@@ -23,6 +23,7 @@ export {
 export { type ChannelLocation, toConversationRef } from './conversation.js'
 export {
   type LiveRendererDeps,
+  type MessageButton,
   type MessageSink,
   type OutgoingMessage,
   createLiveRenderer,

@@ -1,4 +1,5 @@
 import {
+  type AskChoiceStyle,
   type Clock,
   type Logger,
   type OutgoingFile,
@@ -19,16 +20,24 @@ import {
 } from './live-view.js'
 import { MESSAGES } from './messages.js'
 
+export interface MessageButton {
+  readonly customId: string
+  readonly label: string
+  readonly style: AskChoiceStyle
+}
+
 export interface OutgoingMessage {
   readonly content: string
   readonly replyToMessageId?: string
   readonly mentionUserIds: readonly string[]
   readonly files?: readonly OutgoingFile[]
+  readonly buttons?: readonly MessageButton[]
 }
 
 export interface MessageSink {
   send(message: OutgoingMessage): Promise<string>
-  edit(messageId: string, content: string): Promise<void>
+  /** `buttons` replaces the message's buttons; `[]` removes them, omitted leaves them as they are. */
+  edit(messageId: string, content: string, buttons?: readonly MessageButton[]): Promise<void>
   sendTyping(): Promise<void>
 }
 
