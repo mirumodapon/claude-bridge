@@ -16,7 +16,12 @@
   "ignorePatterns": ["**/dist/**", "**/node_modules/**"],
   "rules": {
     "typescript/no-explicit-any": "error",
-    "typescript/consistent-type-assertions": ["error", { "assertionStyle": "never" }],
+    "typescript/consistent-type-assertions": [
+      "error",
+      {
+        "assertionStyle": "never"
+      }
+    ],
     "typescript/no-non-null-assertion": "error",
     "typescript/no-namespace": "error",
     "typescript/ban-ts-comment": [
@@ -42,28 +47,52 @@
     "vitest/no-focused-tests": "error",
     "no-restricted-globals": [
       "error",
-      { "name": "setTimeout", "message": "Use the injected Clock." },
-      { "name": "setInterval", "message": "Use the injected Clock." },
-      { "name": "setImmediate", "message": "Use the injected Clock." }
+      {
+        "name": "setTimeout",
+        "message": "Use the injected Clock."
+      },
+      {
+        "name": "setInterval",
+        "message": "Use the injected Clock."
+      },
+      {
+        "name": "setImmediate",
+        "message": "Use the injected Clock."
+      }
     ],
     "no-restricted-properties": [
       "error",
-      { "object": "Date", "property": "now", "message": "Use the injected Clock." },
-      { "object": "globalThis", "property": "setTimeout", "message": "Use the injected Clock." },
-      { "object": "globalThis", "property": "setInterval", "message": "Use the injected Clock." }
+      {
+        "object": "Date",
+        "property": "now",
+        "message": "Use the injected Clock."
+      },
+      {
+        "object": "globalThis",
+        "property": "setTimeout",
+        "message": "Use the injected Clock."
+      },
+      {
+        "object": "globalThis",
+        "property": "setInterval",
+        "message": "Use the injected Clock."
+      }
     ],
     "no-restricted-imports": [
       "error",
       {
         "patterns": [
-          { "group": ["@repo/*/*"], "message": "Import packages through their public entry only." }
+          {
+            "group": ["@repo/*/*"],
+            "message": "Import packages through their public entry only."
+          }
         ]
       }
     ]
   },
   "overrides": [
     {
-      "files": ["**/*.config.ts"],
+      "files": ["**/*.config.ts", "docs/.vitepress/config.ts"],
       "rules": {
         "import/no-default-export": "off"
       }
@@ -82,7 +111,10 @@
           "error",
           {
             "patterns": [
-              { "group": ["@repo/*"], "message": "config must not depend on other packages." }
+              {
+                "group": ["@repo/*"],
+                "message": "config must not depend on other packages."
+              }
             ]
           }
         ]
@@ -111,9 +143,18 @@
           "error",
           {
             "paths": [
-              { "name": "discord.js", "message": "core must stay platform-agnostic." },
-              { "name": "@slack/bolt", "message": "core must stay platform-agnostic." },
-              { "name": "grammy", "message": "core must stay platform-agnostic." }
+              {
+                "name": "discord.js",
+                "message": "core must stay platform-agnostic."
+              },
+              {
+                "name": "@slack/bolt",
+                "message": "core must stay platform-agnostic."
+              },
+              {
+                "name": "grammy",
+                "message": "core must stay platform-agnostic."
+              }
             ],
             "patterns": [
               {
