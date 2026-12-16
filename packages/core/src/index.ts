@@ -39,4 +39,5 @@ export {
 } from './testing/fake-adapter.js'
 export { FakeAgent, FakeAgentQuery, type FakeAgentScript } from './testing/fake-agent.js'
 export { FakeClock } from './testing/fake-clock.js'
+export { testConfig } from './testing/test-config.js'
 export { type LogEntry, type LogLevel, SequentialIds, TestLogger } from './testing/test-logger.js'
