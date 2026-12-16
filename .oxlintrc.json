@@ -83,7 +83,7 @@
       {
         "patterns": [
           {
-            "group": ["@repo/*/*"],
+            "group": ["@repo/*/**"],
             "message": "Import packages through their public entry only."
           }
         ]
@@ -112,7 +112,7 @@
           {
             "patterns": [
               {
-                "group": ["@repo/*"],
+                "group": ["@repo/**"],
                 "message": "config must not depend on other packages."
               }
             ]
@@ -128,7 +128,7 @@
           {
             "patterns": [
               {
-                "group": ["@repo/*", "!@repo/config"],
+                "group": ["@repo/**", "!@repo/config"],
                 "message": "db may only depend on config."
               }
             ]
@@ -158,7 +158,7 @@
             ],
             "patterns": [
               {
-                "group": ["@repo/*/*"],
+                "group": ["@repo/*/**"],
                 "message": "Import packages through their public entry only."
               },
               {
@@ -178,7 +178,7 @@
           {
             "patterns": [
               {
-                "group": ["@repo/*/*"],
+                "group": ["@repo/*/**"],
                 "message": "Import packages through their public entry only."
               },
               {
