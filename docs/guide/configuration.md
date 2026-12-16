@@ -1,0 +1,147 @@
+# 設定說明
+
+bot 的設定分成兩個檔案，都放在 repo 根目錄，都不要 commit：
+
+| 檔案 | 放什麼 | 範本 |
+|---|---|---|
+| `.env` | token 等機密、資料目錄、log 等級 | `.env.example` |
+| `config.yaml` | 誰是 Owner、工作目錄、預設模型、各種上限 | `config.example.yaml` |
+
+```sh
+cp .env.example .env && chmod 600 .env
+cp config.example.yaml config.yaml
+```
+
+啟動時會檢查兩個檔案，有錯誤（缺少必填值、打錯 key、數值不合法）就列出**所有**問題後結束，不會帶著錯誤設定執行。
+
+## 最小設定（只用 Discord）
+
+`.env`：
+
+```sh
+DISCORD_BOT_TOKEN=你的 bot token
+DISCORD_APP_ID=你的 Application ID
+```
+
+`config.yaml`：
+
+```yaml
+owners:
+  - discord:123456789012345678   # 你自己的 Discord 使用者 ID
+workspaceRoots:
+  - /home/you/projects           # /cwd 只能指到這些目錄底下
+chatSandboxDir: /home/you/.cache/claude-bridge/sandbox
+```
+
+其他值都有預設。改完後 `pnpm build && pnpm start`，再到要用的頻道執行 `/access action:enable`。
+
+## 怎麼找使用者 ID
+
+`owners` 和 `/access` 的名單都用 `<平台>:<使用者 ID>` 的格式。
+
+| 平台 | 格式 | 怎麼找 |
+|---|---|---|
+| Discord | `discord:123456789012345678` | 設定 → 進階 → 開啟「開發者模式」，在自己的頭像上按右鍵 →「複製使用者 ID」 |
+| Telegram | `telegram:12345678` | 私訊 [@userinfobot](https://t.me/userinfobot)；或設 `LOG_LEVEL=debug` 後私訊 bot，log 的 `message ignored` 會帶出你的 `userId` |
+| Slack | `slack:U0123ABCD` | 點自己的頭像 →「個人檔案」→ ⋮ →「複製成員 ID」 |
+
+在頻道裡用 `/access` 時可以直接 @ 對方，不必手動找 ID。
+
+## `.env`
+
+| 變數 | 必填 | 說明 |
+|---|---|---|
+| `DISCORD_BOT_TOKEN`、`DISCORD_APP_ID` | 啟用 Discord 時 | Developer Portal 的 bot token 與 Application ID |
+| `DISCORD_DEV_GUILD_ID` | | 只把 slash command 註冊到這個伺服器，更新立即生效（開發用） |
+| `TELEGRAM_BOT_TOKEN` | 啟用 Telegram 時 | @BotFather 給的 token |
+| `SLACK_BOT_TOKEN`、`SLACK_APP_TOKEN` | 啟用 Slack 時 | `xoxb-` 與 `xapp-`（Socket Mode）token |
+| `ANTHROPIC_API_KEY` | | Claude 的 API key。不填時沿用這台機器上 Claude Code 的登入（先執行過 `claude` 並登入） |
+| `BRIDGE_CONFIG` | | `config.yaml` 的路徑，預設 `./config.yaml` |
+| `BRIDGE_DATA_DIR` | | 資料庫與附件的目錄，預設 `./data` |
+| `LOG_LEVEL` | | `trace`、`debug`、`info`（預設）、`warn`、`error`、`fatal` |
+| `BRIDGE_HEALTH_PORT` | | 設定後在這個 port 提供 `GET /healthz` |
+
+空值等於沒設定。相對路徑以 repo 根目錄為準（`pnpm start` 和 `pnpm dev` 都在根目錄執行 bot）。
+
+## `config.yaml`
+
+未知的 key 會被拒絕，避免打錯字而沒發現。
+
+### 必填
+
+| 欄位 | 說明 |
+|---|---|
+| `owners` | 擁有全部權限的使用者，可以在任何頻道用 `/access`、`/usage`、`/mode` 等 |
+| `chatSandboxDir` | 沒有設定工作目錄的頻道（純聊天）使用的目錄，不存在會自動建立 |
+
+### 工作目錄
+
+| 欄位 | 預設 | 說明 |
+|---|---|---|
+| `workspaceRoots` | `[]` | `/cwd` 只能指到這些目錄底下（會先解析 symlink 再檢查）。空白表示不能用 `/cwd`，所有頻道都只能聊天 |
+
+### `defaults`：Claude Code 的預設值
+
+| 欄位 | 預設 | 說明 |
+|---|---|---|
+| `model` | `claude-sonnet-5-5` | 預設模型，頻道裡可以用 `/model` 改 |
+| `permissionMode` | `default` | `default`（每次詢問）、`acceptEdits`（自動允許改檔）、`plan`（只規劃不執行）、`bypassPermissions`（全部自動允許，危險） |
+| `allowedTools` | Read、Glob、Grep、Edit、Write、Bash、WebSearch、WebFetch | 有工作目錄的頻道能用的工具。讀取類工具自動允許，其他每次詢問 |
+| `chatAllowedTools` | WebSearch、WebFetch | 純聊天頻道能用的工具 |
+| `loadProjectSettings` | `false` | 是否載入工作目錄裡的 `CLAUDE.md` 和 `.claude/` 設定 |
+
+### `limits`：上限與逾時
+
+時間的單位都是毫秒。
+
+| 欄位 | 預設 | 說明 |
+|---|---|---|
+| `maxWarmSessions` | `8` | 同時保持啟動的 session 數，超過時讓最久沒用的休眠 |
+| `maxConcurrentTurns` | `4` | 同時執行的回合數，超過的排隊 |
+| `idleTimeoutMs` | `900000`（15 分） | session 閒置多久後休眠（下次說話會自動接續） |
+| `stallWarningMs` | `90000`（90 秒） | 多久沒進度就顯示「可能卡住了」與停止按鈕 |
+| `turnTimeoutMs` | `1800000`（30 分） | 單一回合的時間上限 |
+| `permissionTimeoutMs` | `300000`（5 分） | 權限詢問多久沒回應就視為拒絕 |
+| `doneMentionThresholdMs` | `30000`（30 秒） | 回合超過這個時間才在完成時 @ 提問者 |
+| `maxTurns` | `100` | 單一回合內 Claude 最多的工具呼叫輪數 |
+| `maxBudgetUsdPerTurn` | `5` | 單一回合的費用上限（美元） |
+| `attachmentMaxBytes` | `26214400`（25 MB） | 附件大小上限 |
+
+### `passthrough`：Claude Code 指令
+
+| 欄位 | 預設 | 說明 |
+|---|---|---|
+| `enabled` | `true` | 是否允許用前綴把指令直接交給 Claude Code（例如 `!compact`） |
+| `prefix` | `!` | 前綴 |
+| `allow` | `[]` | 允許的指令名稱，空白表示全部允許 |
+
+### `access`：私訊的初始設定
+
+| 欄位 | 預設 | 說明 |
+|---|---|---|
+| `dm.policy` | `allowlist` | `pairing`（陌生人拿驗證碼請 Owner 核准）、`allowlist`（只有名單上的人）、`disabled`（不接受私訊） |
+| `dm.allowFrom` | `[]` | 允許私訊的使用者 |
+
+這裡是初始值：還沒用 `/access` 改過私訊設定前使用這裡的值，改過之後以資料庫為準，再改 `config.yaml` 不會生效。頻道的權限一律用 `/access` 管理。Owner 一定可以私訊。
+
+### `adapters`：要連的平台
+
+| 欄位 | 預設 |
+|---|---|
+| `discord.enabled` | `true` |
+| `telegram.enabled` | `false` |
+| `slack.enabled` | `false` |
+
+啟用的平台一定要在 `.env` 填對應的 token。至少要啟用一個平台。
+
+## 用 Docker 時
+
+容器裡的路徑和本機不同，`config.yaml` 要這樣填：
+
+```yaml
+workspaceRoots:
+  - /home/bot/projects
+chatSandboxDir: /home/bot/chat-sandbox
+```
+
+`BRIDGE_CONFIG`、`BRIDGE_DATA_DIR`、`BRIDGE_HEALTH_PORT` 已由映像檔設定，`.env` 裡不用填。詳見[部署與執行](./running#用-docker-執行)。
