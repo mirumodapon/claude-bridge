@@ -135,7 +135,7 @@ export class Session {
   enqueue(msg: IncomingMessage, text: string): number {
     const position = this.#turn ? this.#queue.length + 1 : 0
     const renderer = this.#deps.platform.createRenderer(msg.ref, {
-      replyToMessageId: msg.messageId,
+      ...(msg.messageId ? { replyToMessageId: msg.messageId } : {}),
       mentionUserIdOnDone: msg.author.id,
     })
     this.#queue.push({ msg, text, renderer })
