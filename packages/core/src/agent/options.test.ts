@@ -87,14 +87,7 @@ describe('buildQueryOptions memory', () => {
   })
 })
 
-describe('buildQueryOptions resume listing', () => {
-  it('records sessions as CLI ones unless turned off', () => {
-    expect(build(session(), scope()).env).toEqual({ CLAUDE_CODE_ENTRYPOINT: 'cli' })
-    expect(
-      build(session(), scope(), 'defaults:\n  showInClaudeResume: false\n').env,
-    ).toBeUndefined()
-  })
-
+describe('buildQueryOptions defaults', () => {
   it('falls back to the default system prompt from config.yaml', () => {
     const options = build(session(), scope(), 'defaults:\n  systemPrompt: 用英文回答\n')
     expect(JSON.stringify(options.systemPrompt)).toContain('用英文回答')

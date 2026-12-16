@@ -95,7 +95,7 @@ chatSandboxDir: /home/you/.cache/claude-bridge/sandbox
 | `requireMention` | `true` | **之後開放**的頻道是否要 @bot 才回應。已經設定過的頻道不受影響，用 `/coffee channel mention` 改 |
 | `allowBots` | `false` | **之後開放**的頻道是否回應其他 bot，已設定的頻道用 `/coffee channel bots` 改 |
 | `systemPrompt` | `null` | 沒有用 `/coffee system set` 設定自己指示的頻道，使用這段固定指示 |
-| `showInClaudeResume` | `true` | 讓電腦上的 `claude --resume` 清單也列出 bot 的 session（Claude Code 的清單只列出 CLI 開的 session，開啟後 bot 的 session 會記錄成 CLI 開的） |
+| `showInClaudeResume` | `true` | 讓電腦上的 `claude --resume` 清單也列出 bot 的 session。Claude Code 的清單只列出 CLI 開的 session，開啟後每次回答完，bot 會把那個 session 紀錄檔裡的來源標記改成 CLI（只改這一個欄位，長度不變） |
 
 每個頻道設定都有預設值：`memory`、`footer`、`systemPrompt`、`model`、`permissionMode`、`loadProjectSettings` 在頻道沒有自己設定時隨時套用這裡的值；`requireMention`、`allowBots` 在頻道第一次被設定時決定。頻道開放與否沒有預設值，一律要 Owner 用 `/coffee channel on` 開放，避免 bot 一啟動就回應所有頻道。
 

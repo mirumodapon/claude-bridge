@@ -4,11 +4,7 @@ import type { AgentFactory, AgentQuery, AgentStartParams } from '@repo/core'
 /** Starts one long-lived Claude Code process per warm session (tech §4.6). */
 export const sdkAgentFactory: AgentFactory = {
   start(params: AgentStartParams): AgentQuery {
-    // Options.env replaces the whole environment, so core's additions go over this process's.
-    const { env } = params.options
-    const options =
-      env === undefined ? params.options : { ...params.options, env: { ...process.env, ...env } }
-    const q = query({ prompt: params.input, options })
+    const q = query({ prompt: params.input, options: params.options })
     return {
       [Symbol.asyncIterator]: () => q[Symbol.asyncIterator](),
       interrupt: async () => {

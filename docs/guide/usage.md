@@ -72,7 +72,7 @@ bot 背後跑的就是 Claude Code，所以聊天室的對話和你在電腦上�
 
 ### 對話（session）
 
-Claude Code 依**執行的目錄**存放對話：純聊天的頻道在 `chatSandboxDir`（沙盒），設了工作目錄的頻道在那個目錄。在電腦上要先 `cd` 到同一個目錄，`claude --resume` 的清單才會列出聊天室的對話（Claude Code 的清單本來只列出 CLI 開的 session，`config.yaml` 的 `defaults.showInClaudeResume` 讓 bot 的 session 也列進去；開啟前建立的 session 不會出現在清單，但可以用完整 ID 直接開）。
+Claude Code 依**執行的目錄**存放對話：純聊天的頻道在 `chatSandboxDir`（沙盒），設了工作目錄的頻道在那個目錄。在電腦上要先 `cd` 到同一個目錄，`claude --resume` 的清單才會列出聊天室的對話（Claude Code 的清單本來只列出 CLI 開的 session，`config.yaml` 的 `defaults.showInClaudeResume` 讓 bot 的 session 也列進去，在 bot 回答過至少一次之後出現；之前建立、之後沒再用過的 session 可以用完整 ID 直接開）。
 
 - **聊天室 → 電腦**：`/coffee session show <id>` 會給你完整的 ID 和可以直接複製的指令：
   ```
