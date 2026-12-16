@@ -25,4 +25,5 @@ ADR（Architecture Decision Record）記錄有長期影響的架構決策。
 
 | 編號 | 標題 | 狀態 |
 |---|---|---|
-| [0001](./0001-vitepress-design-docs) | 以 VitePress 撰寫設計文件 | Accepted |
+| [0001](./0001-vitepress-design-docs) | 以 VitePress 撰寫設計文件 | Superseded by ADR-0002 |
+| [0002](./0002-vitepress-2) | 改用 VitePress 2.0 | Accepted |
