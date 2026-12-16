@@ -42,7 +42,6 @@ createDiscordAdapter(options: DiscordAdapterOptions): PlatformAdapter
 - 伺服器訊息：`spaceId` = guild ID；在 thread 中時 `channelId` = 父頻道、`threadId` = thread ID
 - 私訊：`spaceId` = `'dm'`、`channelId` = 私訊頻道 ID
 - Renderer、`ask`、`notify` 都發到 `threadId ?? channelId`
-- `openThread` 目前直接回傳 `from.ref`（bot 不再開對話串，等 core 移除這個方法後一併刪除）
 
 ## Renderer 版面
 

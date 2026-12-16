@@ -97,7 +97,10 @@ export class AskRegistry {
     try {
       await this.#handlePress(press)
     } catch (error) {
-      this.#deps.logger.error({ error, customId: press.customId }, 'ask button handling failed')
+      this.#deps.logger.error(
+        { err: error, customId: press.customId },
+        'ask button handling failed',
+      )
     }
   }
 
@@ -138,7 +141,7 @@ export class AskRegistry {
     try {
       await handle.finish(MESSAGES.askExpired)
     } catch (error) {
-      this.#deps.logger.warn({ error, requestId }, 'failed to mark ask prompt as expired')
+      this.#deps.logger.warn({ err: error, requestId }, 'failed to mark ask prompt as expired')
     }
   }
 }

@@ -32,7 +32,7 @@ export function createCommandReplier(deps: CommandReplierDeps): CommandReplier {
     try {
       await step()
     } catch (error) {
-      logger.warn({ error, step: label }, 'interaction reply failed')
+      logger.warn({ err: error, step: label }, 'interaction reply failed')
     }
   }
   const enqueue = (label: string, step: () => Promise<void>): Promise<void> => {

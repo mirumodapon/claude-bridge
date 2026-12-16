@@ -53,7 +53,7 @@ async function isReplyToBot(message: GateMessage, context: GateContext): Promise
     return (await context.fetchMessageAuthorId(referencedId)) === context.botUserId
   } catch (error) {
     context.logger.debug(
-      { error, messageId: referencedId },
+      { err: error, messageId: referencedId },
       'referenced message lookup failed; treating it as not addressed to the bot',
     )
     return false

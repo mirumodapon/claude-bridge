@@ -96,7 +96,7 @@ class LiveRenderer implements ResponseRenderer {
       this.#apply(event)
       this.#schedule()
     } catch (error) {
-      this.#deps.logger.error({ error, type: event.type }, 'renderer push failed')
+      this.#deps.logger.error({ err: error, type: event.type }, 'renderer push failed')
     }
   }
 
@@ -113,7 +113,7 @@ class LiveRenderer implements ResponseRenderer {
       CLOSE_TIMEOUT_MS,
       { clock: this.#deps.clock },
     ).catch((error: unknown) => {
-      this.#deps.logger.warn({ error }, 'renderer final flush did not complete')
+      this.#deps.logger.warn({ err: error }, 'renderer final flush did not complete')
     })
     return this.#closing
   }
@@ -211,7 +211,7 @@ class LiveRenderer implements ResponseRenderer {
         await this.#syncOnce(isForced)
       } while (this.#needsAnotherPass)
     } catch (error) {
-      this.#deps.logger.error({ error }, 'renderer flush failed')
+      this.#deps.logger.error({ err: error }, 'renderer flush failed')
     }
   }
 
@@ -258,7 +258,7 @@ class LiveRenderer implements ResponseRenderer {
     try {
       await this.#deps.sink.edit(id, content)
     } catch (error) {
-      this.#deps.logger.warn({ error, messageId: id }, 'failed to edit live message')
+      this.#deps.logger.warn({ err: error, messageId: id }, 'failed to edit live message')
     }
   }
 
@@ -266,7 +266,10 @@ class LiveRenderer implements ResponseRenderer {
     try {
       return await this.#deps.sink.send(message)
     } catch (error) {
-      this.#deps.logger.warn({ error, length: message.content.length }, 'failed to send message')
+      this.#deps.logger.warn(
+        { err: error, length: message.content.length },
+        'failed to send message',
+      )
       return null
     }
   }
@@ -305,7 +308,7 @@ class LiveRenderer implements ResponseRenderer {
 
   #sendTyping(): void {
     Promise.try(() => this.#deps.sink.sendTyping()).catch((error: unknown) => {
-      this.#deps.logger.debug({ error }, 'typing indicator failed; it is cosmetic only')
+      this.#deps.logger.debug({ err: error }, 'typing indicator failed; it is cosmetic only')
     })
   }
 }

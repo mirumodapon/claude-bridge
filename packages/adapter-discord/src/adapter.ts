@@ -8,7 +8,6 @@ import {
   type CommandSpec,
   type ConversationRef,
   type IdGenerator,
-  type IncomingMessage,
   type Logger,
   type PlatformAdapter,
   type PlatformCapabilities,
@@ -113,7 +112,7 @@ class DiscordAdapter implements PlatformAdapter {
       void this.#onInteraction(interaction)
     })
     client.on(Events.Error, (error) => {
-      this.#logger.error({ error }, 'discord client error')
+      this.#logger.error({ err: error }, 'discord client error')
     })
 
     try {
@@ -140,12 +139,8 @@ class DiscordAdapter implements PlatformAdapter {
     try {
       await this.#client.destroy()
     } catch (error) {
-      this.#logger.warn({ error }, 'discord client destroy failed')
+      this.#logger.warn({ err: error }, 'discord client destroy failed')
     }
-  }
-
-  openThread(from: IncomingMessage): Promise<ConversationRef> {
-    return Promise.resolve(from.ref)
   }
 
   createRenderer(ref: ConversationRef, opts: RendererOptions): ResponseRenderer {
@@ -218,7 +213,7 @@ class DiscordAdapter implements PlatformAdapter {
       )
       if (incoming) handlers.onMessage(incoming)
     } catch (error) {
-      this.#logger.error({ error, messageId: message.id }, 'message handler failed')
+      this.#logger.error({ err: error, messageId: message.id }, 'message handler failed')
     }
   }
 
@@ -239,7 +234,10 @@ class DiscordAdapter implements PlatformAdapter {
         await this.#asks.handlePress(toButtonPress(interaction))
       }
     } catch (error) {
-      this.#logger.error({ error, interactionId: interaction.id }, 'interaction handler failed')
+      this.#logger.error(
+        { err: error, interactionId: interaction.id },
+        'interaction handler failed',
+      )
     }
   }
 
