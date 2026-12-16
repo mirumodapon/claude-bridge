@@ -196,6 +196,18 @@ export class SessionManager {
           this.#enforceWarmLimit(this.#deps.config.limits.maxWarmSessions)
         }
       },
+      onPermissionDecision: (record) =>
+        db.audit.insert({
+          at: clock.now(),
+          actorId: record.userId ?? 'system',
+          action: `permission:${record.decision}`,
+          detail: {
+            sessionKey: data.key,
+            turnId: record.turnId,
+            toolName: record.toolName,
+            rule: record.rule,
+          },
+        }),
       onTurnFinished: (turn) =>
         db.turns.insert({
           sessionKey: turn.sessionKey,

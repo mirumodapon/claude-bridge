@@ -31,7 +31,7 @@ export const sessionsTable: SQLiteTable = sessions
 
 type SessionRow = typeof sessions.$inferSelect
 
-const StoredRefSchema: z.ZodType<StoredRef> = z.object({
+export const StoredRefSchema: z.ZodType<StoredRef> = z.object({
   platform: StoredPlatformSchema,
   spaceId: z.string(),
   channelId: z.string(),

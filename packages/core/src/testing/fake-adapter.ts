@@ -3,6 +3,7 @@ import type {
   AdapterHandlers,
   AskAnswer,
   AskPrompt,
+  ConnectionStatus,
   ConversationRef,
   IncomingMessage,
   OutgoingFile,
@@ -157,6 +158,10 @@ export class FakeAdapter implements PlatformAdapter {
   notify(ref: ConversationRef, text: string): Promise<void> {
     this.#notifications.push({ ref, text })
     return Promise.resolve()
+  }
+
+  connectionStatus(): ConnectionStatus {
+    return this.#handlers ? 'connected' : 'disconnected'
   }
 
   registerCommands(commands: readonly CommandSpec[]): Promise<void> {

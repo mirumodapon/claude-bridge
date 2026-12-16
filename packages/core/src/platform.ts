@@ -94,11 +94,14 @@ export interface OutgoingFile {
   readonly name: string
 }
 
+export type ConnectionStatus = 'connected' | 'connecting' | 'disconnected'
+
 export interface PlatformAdapter {
   readonly platform: Platform
   readonly capabilities: PlatformCapabilities
 
   start(handlers: AdapterHandlers): Promise<void>
+  connectionStatus(): ConnectionStatus
   stop(): Promise<void>
   createRenderer(ref: ConversationRef, opts: RendererOptions): ResponseRenderer
   /** Rejects when the prompt times out or `signal` aborts. */

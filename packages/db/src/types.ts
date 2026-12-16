@@ -86,6 +86,7 @@ export interface AccessRepository {
 export interface TurnRepository {
   insert(turn: TurnRecord): void
   totalCostSince(sinceMs: number): number
+  summarySince(sinceMs: number): UsageSummary
 }
 
 export interface AuditRepository {
@@ -94,11 +95,38 @@ export interface AuditRepository {
   list(limit: number): readonly AuditEntry[]
 }
 
+export interface PairingRecord {
+  readonly code: string
+  readonly userId: string
+  /** Where to tell the user that pairing succeeded. */
+  readonly dmRef: StoredRef
+  /** How many times the code was shown to the user (spec F-8.6: at most 2). */
+  readonly replies: number
+  readonly expiresAt: number
+}
+
+export interface PairingRepository {
+  get(code: string): PairingRecord | undefined
+  findByUser(userId: string): PairingRecord | undefined
+  /** Codes not yet expired at `now`, oldest expiry first. */
+  listActive(now: number): readonly PairingRecord[]
+  save(record: PairingRecord): void
+  delete(code: string): void
+  /** Returns how many expired codes were removed. */
+  deleteExpired(now: number): number
+}
+
+export interface UsageSummary {
+  readonly costUsd: number
+  readonly turns: number
+}
+
 export interface Database {
   readonly sessions: SessionRepository
   readonly scopes: ScopeRepository
   readonly access: AccessRepository
   readonly turns: TurnRepository
   readonly audit: AuditRepository
+  readonly pairing: PairingRepository
   close(): void
 }

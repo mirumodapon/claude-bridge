@@ -49,7 +49,11 @@ afterEach(() => {
   for (const db of databases.splice(0)) db.close()
 })
 
-async function setup(scripts: readonly FakeAgentScript[] = [], db = openDatabase(':memory:')) {
+async function setup(
+  scripts: readonly FakeAgentScript[] = [],
+  db = openDatabase(':memory:'),
+  clock = new FakeClock(1_000),
+) {
   databases.push(db)
   const adapter = new FakeAdapter()
   const agent = new FakeAgent(scripts)
@@ -58,16 +62,17 @@ async function setup(scripts: readonly FakeAgentScript[] = [], db = openDatabase
     db,
     agent,
     adapters: [adapter],
-    clock: new FakeClock(1_000),
+    clock,
     ids: new SequentialIds('turn'),
     logger: new TestLogger(),
+    pairingCode: () => 'PAIR23',
     realpath: (path) =>
       path.startsWith('/home/bot/projects')
         ? Promise.resolve(path)
         : Promise.reject(new Error('ENOENT')),
   })
   await core.start()
-  return { core, db, adapter, agent }
+  return { core, db, adapter, agent, clock }
 }
 
 interface Invocation {
@@ -122,6 +127,7 @@ describe('createCore message routing', () => {
       'system',
       'cwd',
       'access',
+      'usage',
     ])
   })
 
@@ -422,5 +428,112 @@ describe('built-in commands', () => {
 
     expect(replies).toEqual(['這個按鈕已經失效了。', '⏹️ 已要求中斷目前的回合。'])
     expect(agent.queries[0]?.interruptCount).toBe(1)
+  })
+
+  it('pairs strangers who DM the bot once the owner approves the code', async () => {
+    const { adapter, db, agent } = await setup([[[sdkInit(), sdkResult('success')]]])
+    db.access.save({ dmPolicy: 'pairing', dmAllowFrom: [] })
+    const stranger = message({ ref: dm, author: { id: 'discord:9', name: 'new' } })
+
+    adapter.emitMessage(stranger)
+    await flush()
+    expect(adapter.notifications.at(-1)).toEqual({
+      ref: dm,
+      text: expect.stringContaining('PAIR23'),
+    })
+    expect(agent.queries).toHaveLength(0)
+
+    const [reply] = await run(
+      adapter,
+      'access',
+      { action: 'pair', code: 'pair23' },
+      'discord:owner',
+    )
+    expect(reply?.text).toContain('discord:9')
+    expect(adapter.notifications.at(-1)?.text).toContain('配對完成')
+
+    adapter.emitMessage(stranger)
+    await flush()
+    expect(agent.queries).toHaveLength(1)
+  })
+
+  it('stays silent to strangers when DMs use an allowlist', async () => {
+    const { adapter } = await setup()
+
+    adapter.emitMessage(message({ ref: dm, author: { id: 'discord:9', name: 'new' } }))
+    await flush()
+
+    expect(adapter.notifications).toHaveLength(0)
+  })
+
+  it('shows usage for today, this week and this month to owners', async () => {
+    const { adapter, db } = await setup()
+    db.turns.insert({
+      sessionKey: 'discord:g1:c1',
+      userId: 'discord:u1',
+      startedAt: 1_000,
+      durationMs: 10,
+      outcome: 'done',
+      costUsd: 1.5,
+      model: 'm',
+    })
+
+    const [reply] = await run(adapter, 'usage', {}, 'discord:owner')
+
+    expect(reply?.text).toContain('$1.50（1 個回合）')
+    expect(reply?.ephemeral).toBe(true)
+  })
+
+  it('reports health with adapter status and load', async () => {
+    const { core } = await setup()
+
+    expect(core.health()).toEqual({
+      ok: true,
+      adapters: [{ platform: 'discord', status: 'connected' }],
+      warmSessions: 0,
+      runningTurns: 0,
+      waitingSessions: 0,
+    })
+  })
+
+  it('lets running turns finish during the shutdown grace period and ignores new messages', async () => {
+    const { core, adapter, db, agent, clock } = await setup([[[sdkInit()], [sdkResult('success')]]])
+    db.scopes.upsert(enabledScope({ requireMention: false }))
+    adapter.emitMessage(message())
+    await flush()
+
+    const stopping = core.stop({ graceMs: 30_000 })
+    await flush()
+    adapter.emitMessage(message({ messageId: 'm2', text: 'late' }))
+    await flush()
+    expect(core.health().ok).toBe(false)
+    expect(agent.queries[0]?.received).toHaveLength(1)
+
+    clock.advance(30_000)
+    await flush()
+    await stopping
+
+    expect(core.health().runningTurns).toBe(0)
+    expect(adapter.renderers[0]?.isClosed).toBe(true)
+  })
+
+  it('audits permission answers', async () => {
+    const { core, db, adapter } = await setup([[[sdkInit()]]])
+    db.scopes.upsert(enabledScope())
+    adapter.emitMessage(message())
+    await flush()
+
+    const result = core.sessions
+      .get(channel)
+      .requestPermission('Bash', { command: 'npm test' }, new AbortController().signal)
+    await flush()
+    adapter.asks[0]?.answer('allow_session', 'discord:u1')
+    await result
+
+    expect(db.audit.list(5)[0]).toMatchObject({
+      actorId: 'discord:u1',
+      action: 'permission:allow_session',
+      detail: { toolName: 'Bash', rule: 'Bash(npm:*)' },
+    })
   })
 })

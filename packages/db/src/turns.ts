@@ -46,5 +46,19 @@ export function createTurnRepository(db: BetterSQLite3Database): TurnRepository 
         .get()
       return parseColumn(z.number(), row?.total, 'turns.cost_usd sum')
     },
+    summarySince: (sinceMs) => {
+      const row = db
+        .select({
+          total: sql<unknown>`coalesce(sum(${turns.costUsd}), 0)`,
+          count: sql<unknown>`count(*)`,
+        })
+        .from(turns)
+        .where(gte(turns.startedAt, sinceMs))
+        .get()
+      return {
+        costUsd: parseColumn(z.number(), row?.total, 'turns.cost_usd sum'),
+        turns: parseColumn(z.number().int(), row?.count, 'turns count'),
+      }
+    },
   }
 }

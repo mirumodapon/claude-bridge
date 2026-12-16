@@ -53,4 +53,13 @@ describe('TurnRepository', () => {
 
     expect(turns.totalCostSince(1_000)).toBe(0.75)
   })
+
+  it('summarises cost and turn count since a time', () => {
+    const turns = createTurnRepository(openTestConnection().db)
+    turns.insert(turn({ startedAt: 1_000, costUsd: 0.5 }))
+    turns.insert(turn({ startedAt: 2_000, costUsd: null }))
+    turns.insert(turn({ startedAt: 3_000, costUsd: 0.25 }))
+
+    expect(turns.summarySince(2_000)).toEqual({ costUsd: 0.25, turns: 2 })
+  })
 })

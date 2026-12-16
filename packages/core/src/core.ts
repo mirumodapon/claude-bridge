@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import type { Config } from '@repo/config'
 import type { Database } from '@repo/db'
 
-import { type AccessContext, checkMessage, resolveLevel } from './access/policy.js'
+import { issuePairingCode, randomPairingCode } from './access/pairing.js'
+import { type AccessContext, checkMessage, isDirectMessage, resolveLevel } from './access/policy.js'
 import type { AgentFactory } from './agent/factory.js'
 import { parsePassthrough } from './agent/passthrough.js'
 import { createFileAttachmentStore } from './attachments/file-store.js'
@@ -18,6 +19,7 @@ import {
   type ConversationRef,
   type IncomingMessage,
   type Platform,
+  type ConnectionStatus,
   type PlatformAdapter,
   type TurnAction,
   scopeKey,
@@ -34,6 +36,7 @@ import type { RealPath } from './workspace/paths.js'
 import { assertSendable, type SendableFs } from './workspace/sendable.js'
 
 const CONFIRM_TIMEOUT_MS = 60_000
+const SHUTDOWN_POLL_MS = 500
 
 export interface CoreDeps {
   readonly config: Config
@@ -46,13 +49,28 @@ export interface CoreDeps {
   readonly realpath?: RealPath
   readonly fs?: SendableFs
   readonly attachments?: AttachmentStore
+  readonly pairingCode?: () => string
 }
 
 const nodeSendableFs: SendableFs = { realpath, stat }
 
+export interface HealthReport {
+  readonly ok: boolean
+  readonly adapters: readonly { readonly platform: Platform; readonly status: ConnectionStatus }[]
+  readonly warmSessions: number
+  readonly runningTurns: number
+  readonly waitingSessions: number
+}
+
+export interface StopOptions {
+  /** How long running turns may keep going before they are interrupted (spec N-4.3). */
+  readonly graceMs?: number
+}
+
 export interface Core {
   start(): Promise<void>
-  stop(): Promise<void>
+  stop(options?: StopOptions): Promise<void>
+  health(): HealthReport
   readonly sessions: SessionManager
   readonly commands: readonly CommandSpec[]
 }
@@ -168,17 +186,40 @@ export function createCore(deps: CoreDeps): Core {
     submit,
     confirm,
     realpath: deps.realpath ?? realpath,
+    notify: (ref, text) => adapterFor(ref).notify(ref, text),
   })) {
     registry.register(spec)
   }
 
+  const offerPairing = (msg: IncomingMessage): void => {
+    if (accessContextFor(msg.ref).dm.policy !== 'pairing') return
+    try {
+      const code = issuePairingCode(msg, {
+        db,
+        now: clock.now(),
+        newCode: deps.pairingCode ?? randomPairingCode,
+      })
+      if (!code) return
+      logger.info({ userId: msg.author.id }, 'pairing code issued')
+      adapterFor(msg.ref)
+        .notify(msg.ref, MESSAGES.pairingCode(code))
+        .catch((error: unknown) => {
+          logger.warn({ err: error, userId: msg.author.id }, 'pairing code reply failed')
+        })
+    } catch (error) {
+      logger.error({ err: error, userId: msg.author.id }, 'pairing failed')
+    }
+  }
+
   const onMessage = (msg: IncomingMessage): void => {
+    if (!isAccepting) return
     const decision = checkMessage(msg, accessContextFor(msg.ref))
     if (!decision.allowed) {
       logger.debug(
         { ref: msg.ref, userId: msg.author.id, reason: decision.reason },
         'message ignored',
       )
+      if (decision.reason === 'user_not_allowed' && isDirectMessage(msg.ref)) offerPairing(msg)
       return
     }
     void (async () => {
@@ -229,6 +270,16 @@ export function createCore(deps: CoreDeps): Core {
   }
 
   let sweeper: Disposable | null = null
+  let isAccepting = true
+
+  const waitForRunningTurns = async (graceMs: number): Promise<void> => {
+    const deadline = clock.now() + graceMs
+    while (sessions.runningTurns > 0 && clock.now() < deadline) {
+      await new Promise<void>((resolve) => {
+        clock.setTimeout(resolve, SHUTDOWN_POLL_MS)
+      })
+    }
+  }
 
   return {
     sessions,
@@ -246,16 +297,41 @@ export function createCore(deps: CoreDeps): Core {
       for (const adapter of adapters.values()) {
         await adapter.start({
           onMessage,
-          onCommand: (inv) => void registry.handle(inv),
+          onCommand: (inv) => {
+            if (isAccepting) {
+              void registry.handle(inv)
+              return
+            }
+            void inv.reply(MESSAGES.shuttingDown, { ephemeral: true }).catch(() => undefined)
+          },
           onAction: (action) => void handleAction(action),
         })
         await adapter.registerCommands(registry.specs())
         logger.info({ platform: adapter.platform }, 'adapter started')
       }
     },
-    async stop() {
+    health() {
+      const statuses = [...adapters.values()].map((adapter) => ({
+        platform: adapter.platform,
+        status: adapter.connectionStatus(),
+      }))
+      return {
+        ok: isAccepting && statuses.every((s) => s.status === 'connected'),
+        adapters: statuses,
+        warmSessions: sessions.loaded().filter((s) => s.state !== 'cold').length,
+        runningTurns: sessions.runningTurns,
+        waitingSessions: sessions.waitingSessions,
+      }
+    },
+    async stop(options = {}) {
+      isAccepting = false
       sweeper?.[Symbol.dispose]()
       sweeper = null
+      const graceMs = options.graceMs ?? 0
+      if (graceMs > 0 && sessions.runningTurns > 0) {
+        logger.info({ runningTurns: sessions.runningTurns, graceMs }, 'waiting for running turns')
+        await waitForRunningTurns(graceMs)
+      }
       sessions.disposeAll()
       for (const adapter of adapters.values()) {
         await adapter.stop().catch((error: unknown) => {

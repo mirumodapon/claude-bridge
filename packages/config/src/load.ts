@@ -35,6 +35,7 @@ export interface Config {
   readonly configPath: string
   readonly dataDir: string
   readonly logLevel: LogLevel
+  readonly healthPort: number | null
   readonly secrets: Secrets
   readonly owners: readonly string[]
   readonly workspaceRoots: readonly string[]
@@ -176,6 +177,7 @@ function buildConfig(env: Env, file: FileConfig, configPath: string): Config {
     configPath,
     dataDir: env.BRIDGE_DATA_DIR,
     logLevel: env.LOG_LEVEL,
+    healthPort: env.BRIDGE_HEALTH_PORT ?? null,
     secrets: buildSecrets(env),
     owners: file.owners,
     workspaceRoots: file.workspaceRoots,

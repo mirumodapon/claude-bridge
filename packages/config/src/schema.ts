@@ -36,6 +36,8 @@ export interface Env {
   readonly BRIDGE_CONFIG: string
   readonly BRIDGE_DATA_DIR: string
   readonly LOG_LEVEL: LogLevel
+  /** Port for the HTTP health check; unset disables it. */
+  readonly BRIDGE_HEALTH_PORT?: number | undefined
 }
 
 export interface FileConfig {
@@ -91,6 +93,10 @@ export const EnvSchema: z.ZodType<Env> = z.object({
   BRIDGE_CONFIG: z.preprocess(emptyToUndefined, z.string().default(DEFAULT_CONFIG_PATH)),
   BRIDGE_DATA_DIR: z.preprocess(emptyToUndefined, z.string().default(DEFAULT_DATA_DIR)),
   LOG_LEVEL: z.preprocess(emptyToUndefined, z.enum(LOG_LEVELS).default('info')),
+  BRIDGE_HEALTH_PORT: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().min(1).max(65_535).optional(),
+  ),
 })
 
 const nonEmptyString = z.string().min(1, 'must not be empty')

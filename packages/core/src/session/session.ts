@@ -88,6 +88,17 @@ export type SendFileResult =
   | { readonly ok: true; readonly path: string }
   | { readonly ok: false; readonly reason: NotSendable | 'no_turn' | 'platform_error' }
 
+export type PermissionDecision = 'allow' | 'allow_session' | 'deny' | 'timeout' | 'by_rule'
+
+export interface PermissionDecisionRecord {
+  readonly turnId: string
+  readonly toolName: string
+  readonly rule: string
+  readonly decision: PermissionDecision
+  /** Who answered; null when nobody did (timeout, abort) or a session rule applied. */
+  readonly userId: string | null
+}
+
 export interface SessionDeps {
   readonly agent: AgentFactory
   readonly platform: RendererFactory
@@ -105,6 +116,7 @@ export interface SessionDeps {
   readonly buildOptions: (session: SessionData) => Options
   readonly onChange: (snapshot: SessionSnapshot) => void
   readonly onTurnFinished: (turn: FinishedTurn) => void
+  readonly onPermissionDecision?: (record: PermissionDecisionRecord) => void
 }
 
 interface QueuedMessage {
@@ -273,6 +285,7 @@ export class Session {
     const rule = permissionRuleFor(toolName, input)
     if (this.#data.allowRules.includes(rule)) {
       turn.log.info({ toolName, rule }, 'permission allowed by session rule')
+      this.#recordDecision({ turnId: turn.id, toolName, rule, decision: 'by_rule', userId: null })
       return { behavior: 'allow', updatedInput: input }
     }
     const prompt = buildPermissionPrompt(
@@ -292,7 +305,9 @@ export class Session {
         { toolName, choice: answer.choiceId, userId: answer.userId },
         'permission answered',
       )
-      if (!isPermissionChoice(answer.choiceId) || answer.choiceId === 'deny') {
+      const decision = isPermissionChoice(answer.choiceId) ? answer.choiceId : 'deny'
+      this.#recordDecision({ turnId: turn.id, toolName, rule, decision, userId: answer.userId })
+      if (decision === 'deny') {
         return { behavior: 'deny', message: DENIED_BY_USER }
       }
       if (answer.choiceId === 'allow_session' && !this.#data.allowRules.includes(rule)) {
@@ -303,6 +318,13 @@ export class Session {
     } catch (error) {
       const isTimeout = error instanceof AppError && error.code === 'TIMEOUT'
       turn.log.info({ toolName, err: error, isTimeout }, 'permission denied without an answer')
+      this.#recordDecision({
+        turnId: turn.id,
+        toolName,
+        rule,
+        decision: isTimeout ? 'timeout' : 'deny',
+        userId: null,
+      })
       return { behavior: 'deny', message: isTimeout ? DENIED_TIMEOUT : DENIED_BY_USER }
     } finally {
       this.#leavePermissionWait()
@@ -625,6 +647,14 @@ export class Session {
     }
     this.#state = to
     this.#log.info({ from, to }, 'session state transition')
+  }
+
+  #recordDecision(record: PermissionDecisionRecord): void {
+    try {
+      this.#deps.onPermissionDecision?.(record)
+    } catch (error) {
+      this.#log.error({ err: error }, 'recording permission decision failed')
+    }
   }
 
   #enterPermissionWait(): void {

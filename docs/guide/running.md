@@ -32,6 +32,23 @@ pnpm --filter @repo/bot start   # 讀 repo 根目錄的 .env
 
 資料存在 `BRIDGE_DATA_DIR`（預設 `./data`）的 `bridge.db`。Log 是 JSON，輸出到 stdout，token 等機密欄位會被遮蔽。
 
+### 用 Docker 執行
+
+```sh
+mkdir -p projects
+docker compose up -d --build
+```
+
+- `config.yaml` 掛載到 `/config/config.yaml`，`workspaceRoots` 請填 `/home/bot/projects`，`chatSandboxDir` 填 `/home/bot/chat-sandbox`
+- `/data`（SQLite、inbox）和 `/home/bot/.claude`（Claude Code 的 session 檔案）是 volume。**`/home/bot/.claude` 一定要持久化**，否則重啟後無法接續對話
+- `./projects` 掛載到 `/home/bot/projects`，就是工作目錄的根目錄
+- 容器以非 root 使用者 `bot` 執行，`restart: unless-stopped` 讓 bot 崩潰後自動重啟
+- 映像檔內建健康檢查（`BRIDGE_HEALTH_PORT=8080` 的 `GET /healthz`）
+
+### 健康檢查
+
+設定 `BRIDGE_HEALTH_PORT` 後，`GET /healthz` 回傳各平台的連線狀態、啟動中的 session 數、進行中的回合數和排隊數。所有平台都連線時回 200，否則回 503。
+
 ## 4. 開放頻道
 
 bot 預設不回應任何頻道。Owner 在要開放的頻道執行：
@@ -50,6 +67,11 @@ bot 預設不回應任何頻道。Owner 在要開放的頻道執行：
 | `/access action:admin user:@someone` | 指定這個頻道的 Admin（可以用 `/system`） |
 | `/access action:dm_policy policy:allowlist` | 私訊政策 |
 | `/access action:dm_allow user:@someone` | 允許某人私訊 bot |
+| `/access action:pair code:ABC234` | 核准私訊配對（私訊政策為 `pairing` 時） |
+
+私訊政策為 `pairing` 時，陌生人私訊 bot 會收到一組 6 碼驗證碼（同一個人最多收到兩次，同時最多 3 組，1 小時後失效），Owner 用 `/access action:pair` 核准後就能使用。
+
+`/usage` 讓 Owner 查看今天、本週（週一起算）和本月的費用。權限決策、存取設定變更和管理指令都會寫入稽核紀錄（資料庫的 `audit_log`）。
 
 ## 5. 使用
 
@@ -101,4 +123,4 @@ Read、Glob、Grep、WebSearch、WebFetch、TodoWrite 不需要確認，其他�
 
 ## 停止
 
-送出 `SIGINT` 或 `SIGTERM`，bot 會在 15 秒內結束所有 session 並關閉資料庫。重新啟動時，原本進行中的回合會被標記為中斷，並在對應的頻道通知。
+送出 `SIGINT` 或 `SIGTERM` 後，bot 停止接收新訊息，讓進行中的回合最多再跑 30 秒，之後中斷剩下的回合、關閉資料庫。重新啟動時，原本進行中的回合會被標記為中斷，並在對應的頻道通知。

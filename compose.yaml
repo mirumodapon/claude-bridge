@@ -1,0 +1,21 @@
+# docker compose up -d --build
+# Needs .env and config.yaml next to this file; see docs/guide/running.md.
+services:
+  bridge:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      BRIDGE_CONFIG: /config/config.yaml
+      BRIDGE_DATA_DIR: /data
+    volumes:
+      - ./config.yaml:/config/config.yaml:ro
+      - bridge-data:/data
+      # Claude Code session files: without this, sessions cannot resume after a restart.
+      - claude-home:/home/bot/.claude
+      - ./projects:/home/bot/projects
+    stop_grace_period: 50s
+
+volumes:
+  bridge-data:
+  claude-home:

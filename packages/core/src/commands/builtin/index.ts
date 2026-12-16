@@ -5,6 +5,7 @@ import { cwdCommand } from './cwd-command.js'
 import { modeCommand } from './mode-command.js'
 import { sessionCommands } from './session-commands.js'
 import { systemCommand } from './system-command.js'
+import { usageCommand } from './usage-command.js'
 
 export function builtinCommands(deps: BuiltinCommandDeps): readonly CommandSpec[] {
   return [
@@ -13,5 +14,6 @@ export function builtinCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
     systemCommand(deps),
     cwdCommand(deps),
     accessCommand(deps),
+    usageCommand(deps),
   ]
 }
