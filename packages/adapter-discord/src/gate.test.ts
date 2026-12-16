@@ -32,9 +32,14 @@ function context(overrides: Partial<GateContext> = {}): GateContext {
 }
 
 describe('toIncomingMessage', () => {
-  it('ignores bot authors, including itself', async () => {
-    expect(await toIncomingMessage(message({ isAuthorBot: true }), context())).toBeNull()
-    expect(await toIncomingMessage(message({ authorId: BOT_ID }), context())).toBeNull()
+  it('ignores its own messages and marks other bots so core can decide', async () => {
+    expect(
+      await toIncomingMessage(message({ authorId: BOT_ID, isAuthorBot: true }), context()),
+    ).toBeNull()
+    expect(await toIncomingMessage(message({ isAuthorBot: true }), context())).toMatchObject({
+      fromBot: true,
+    })
+    expect(await toIncomingMessage(message(), context())).not.toHaveProperty('fromBot')
   })
 
   it('ignores thread starter messages', async () => {

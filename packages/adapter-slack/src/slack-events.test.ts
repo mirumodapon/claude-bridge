@@ -27,6 +27,7 @@ describe('toGateMessage', () => {
       source: 'message',
       ts: '1700000000.000100',
       userId: 'U1',
+      isBot: false,
       text: 'hi',
       location: { teamId: 'T1', channelId: 'C1', isDirect: false, threadTs: null },
       parentUserId: null,
@@ -44,8 +45,15 @@ describe('toGateMessage', () => {
     ).toBe(true)
   })
 
-  it('ignores bots, edits and other subtypes', () => {
-    expect(toGateMessage({ ...EVENT, bot_id: 'B1' }, CONTEXT)).toBeNull()
+  it('marks other apps, and ignores its own messages, edits and other subtypes', () => {
+    expect(toGateMessage({ ...EVENT, bot_id: 'B1' }, CONTEXT)).toMatchObject({
+      userId: EVENT.user,
+      isBot: true,
+    })
+    expect(
+      toGateMessage({ ...EVENT, user: undefined, bot_id: 'B2', subtype: 'bot_message' }, CONTEXT),
+    ).toMatchObject({ userId: 'B2', isBot: true })
+    expect(toGateMessage({ ...EVENT, bot_id: 'B9' }, { ...CONTEXT, botId: 'B9' })).toBeNull()
     expect(toGateMessage({ ...EVENT, subtype: 'message_changed' }, CONTEXT)).toBeNull()
     expect(toGateMessage({ ...EVENT, subtype: 'channel_join' }, CONTEXT)).toBeNull()
     expect(toGateMessage({ ...EVENT, user: undefined }, CONTEXT)).toBeNull()

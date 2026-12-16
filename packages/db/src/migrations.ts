@@ -97,6 +97,10 @@ export const MIGRATIONS: readonly string[] = [
   LEFT JOIN scopes sc ON sc.scope_key = s.scope_key
   WHERE s.agent_session_id IS NOT NULL;
   `,
+  // 3: whether a channel answers other bots and apps.
+  `
+  ALTER TABLE scopes ADD COLUMN allow_bots INTEGER NOT NULL DEFAULT 0;
+  `,
 ]
 
 /** Applies pending migrations in one transaction; a no-op when the schema is current. */

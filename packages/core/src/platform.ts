@@ -37,6 +37,8 @@ export interface IncomingMessage {
   readonly attachments: readonly AttachmentRef[]
   readonly addressedToBot: boolean
   readonly receivedAt: Date
+  /** Sent by another bot or app. Adapters never pass on this bot's own messages. */
+  readonly fromBot?: boolean
 }
 
 export interface PlatformCapabilities {

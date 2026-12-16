@@ -52,7 +52,7 @@ createTelegramAdapter(options: TelegramAdapterOptions): PlatformAdapter
 - 私訊：`spaceId` = `'dm'`、`channelId` = chat ID
 - 群組 / 超級群組：`spaceId` = `channelId` = chat ID（例如 `-1001234567890`）
 - 論壇主題（forum topic）：`threadId` = `message_thread_id`。**同一個群組的所有主題共用一個 session**（spec：每個 chat 是一個 session），主題只決定回覆送到哪裡。Adapter 不會建立主題
-- 頻道（channel）貼文、其他 bot 和 bot 自己的訊息、匿名管理員的訊息都會被忽略
+- 頻道（channel）貼文、bot 自己的訊息、匿名管理員的訊息都會被忽略；其他 bot 的訊息標上 `fromBot`（Telegram 實際上不會把其他 bot 的群組訊息送給 bot）
 - 被編輯的訊息不會重新處理
 
 ## Renderer 版面

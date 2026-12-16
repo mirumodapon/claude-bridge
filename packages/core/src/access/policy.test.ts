@@ -8,6 +8,7 @@ const scope = (overrides: Partial<ScopeRecord> = {}): ScopeRecord => ({
   scopeKey: 'discord:g1:c1',
   enabled: true,
   requireMention: true,
+  allowBots: false,
   allowFrom: [],
   admins: [],
   cwd: null,
@@ -96,6 +97,46 @@ describe('checkMessage in channels', () => {
     expect(checkMessage(channelMessage('discord:owner'), context)).toEqual({
       allowed: true,
       level: 'owner',
+    })
+  })
+})
+
+const fromBot = (addressedToBot: boolean, ref = channelMessage('discord:bot').ref) => ({
+  ...channelMessage('discord:bot', addressedToBot),
+  ref,
+  fromBot: true,
+})
+
+describe('checkMessage from bots', () => {
+  it('ignores bots unless the channel allows them', () => {
+    expect(checkMessage(fromBot(true), ctx())).toEqual({
+      allowed: false,
+      reason: 'bots_not_allowed',
+    })
+  })
+
+  it('lets bots in as users, by mention or reply only, even without a member list entry', () => {
+    const allowing = ctx({
+      scope: scope({ allowBots: true, requireMention: false, allowFrom: ['discord:someone'] }),
+    })
+
+    expect(checkMessage(fromBot(true), allowing)).toEqual({ allowed: true, level: 'user' })
+    expect(checkMessage(fromBot(false), allowing)).toEqual({
+      allowed: false,
+      reason: 'not_addressed',
+    })
+  })
+
+  it('never takes bots in direct messages', () => {
+    const dm = { platform: 'discord' as const, spaceId: 'dm', channelId: 'd1' }
+    expect(
+      checkMessage(
+        fromBot(true, dm),
+        ctx({ dm: { policy: 'allowlist', allowFrom: ['discord:bot'] } }),
+      ),
+    ).toEqual({
+      allowed: false,
+      reason: 'bots_not_allowed',
     })
   })
 })

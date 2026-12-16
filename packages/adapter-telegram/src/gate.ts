@@ -37,12 +37,13 @@ export interface BotIdentity {
 
 /**
  * Decides whether a message reaches core and whether it is addressed to the bot: private chats,
- * `@bot` mentions and replies to the bot are. Commands, messages from bots and channel posts never
- * reach core through here.
+ * `@bot` mentions and replies to the bot are. Commands, the bot's own messages and channel posts
+ * never reach core through here. Other bots are passed on marked, though Telegram only shows a bot
+ * other bots' messages in channels, which are skipped anyway.
  */
 export function toIncomingMessage(message: GateMessage, bot: BotIdentity): IncomingMessage | null {
   const { author } = message
-  if (author === null || author.isBot || author.id === bot.id) return null
+  if (author === null || author.id === bot.id) return null
   if (message.location.chatType === 'channel') return null
   if (startsWithCommand(message)) return null
   if (message.text.trim() === '' && message.attachments.length === 0) return null
@@ -61,6 +62,7 @@ export function toIncomingMessage(message: GateMessage, bot: BotIdentity): Incom
     attachments: message.attachments,
     addressedToBot: isAddressed,
     receivedAt: message.createdAt,
+    ...(author.isBot ? { fromBot: true } : {}),
   }
 }
 

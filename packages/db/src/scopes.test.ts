@@ -9,6 +9,7 @@ function scope(overrides: Partial<ScopeRecord> = {}): ScopeRecord {
     scopeKey: 'discord:g1:c1',
     enabled: true,
     requireMention: false,
+    allowBots: false,
     allowFrom: [],
     admins: [],
     cwd: null,
@@ -41,6 +42,7 @@ describe('ScopeRepository', () => {
     const record = scope({
       enabled: false,
       requireMention: true,
+      allowBots: true,
       allowFrom: ['discord:1', 'discord:2'],
       admins: ['discord:3'],
       cwd: '/home/bot/projects/app',

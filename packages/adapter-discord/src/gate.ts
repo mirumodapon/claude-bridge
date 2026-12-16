@@ -26,7 +26,7 @@ export async function toIncomingMessage(
   message: GateMessage,
   context: GateContext,
 ): Promise<IncomingMessage | null> {
-  if (message.isAuthorBot || message.authorId === context.botUserId) return null
+  if (message.authorId === context.botUserId) return null
   if (message.isThreadStarter) return null
 
   const mention = new RegExp(`<@!?${context.botUserId}>`, 'g')
@@ -42,6 +42,7 @@ export async function toIncomingMessage(
     attachments: message.attachments,
     addressedToBot: isAddressed,
     receivedAt: message.createdAt,
+    ...(message.isAuthorBot ? { fromBot: true } : {}),
   }
 }
 

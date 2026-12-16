@@ -30,6 +30,8 @@ export interface ScopeRecord {
   readonly scopeKey: string
   readonly enabled: boolean
   readonly requireMention: boolean
+  /** Whether other bots and apps may talk to Claude here, by mention or reply only. */
+  readonly allowBots: boolean
   readonly allowFrom: readonly string[]
   readonly admins: readonly string[]
   readonly cwd: string | null

@@ -5,7 +5,7 @@ Discord adapter（discord.js v14）：把 Discord 的訊息、slash command、�
 ## 職責
 
 - Gateway 連線（intents：Guilds、GuildMessages、MessageContent、DirectMessages；partial：Channel）
-- 訊息 → `IncomingMessage`：計算 `ConversationRef` 與 `addressedToBot`（@bot、回覆 bot 的訊息、私訊），移除訊息中 bot 自己的 mention
+- 訊息 → `IncomingMessage`：計算 `ConversationRef` 與 `addressedToBot`（@bot、回覆 bot 的訊息、私訊），移除訊息中 bot 自己的 mention。其他 bot 的訊息標上 `fromBot` 交給 core 決定，bot 自己的訊息一律忽略
 - 串流回覆的 renderer（節流編輯、切段、typing、完成通知）
 - 權限確認按鈕（`ask`）
 - zod schema → Discord application command options，並註冊 slash command

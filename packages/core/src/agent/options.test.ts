@@ -24,6 +24,7 @@ const scope = (overrides: Partial<ScopeRecord> = {}): ScopeRecord => ({
   scopeKey: 'discord:g1:c1',
   enabled: true,
   requireMention: true,
+  allowBots: false,
   allowFrom: [],
   admins: [],
   cwd: null,

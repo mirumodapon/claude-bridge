@@ -29,6 +29,7 @@ bot 預設只聽 Owner 的。這頁說明怎麼開放頻道、讓其他人使用
 | `/claude channel show` | 顯示這個頻道目前的設定 |
 | `/claude channel mention off` | 不用 @bot，頻道裡每則訊息都交給 Claude |
 | `/claude channel mention on` | 要 @bot（或回覆 bot）才回應（預設） |
+| `/claude channel bots on` | 也回應其他 bot 與 app（見下方） |
 | `/claude member add @某人` | 加入使用者名單 |
 | `/claude member remove @某人` | 從使用者名單移除 |
 | `/claude member admin @某人` | 指定為這個頻道的 Admin |
@@ -51,6 +52,22 @@ bot 預設只聽 Owner 的。這頁說明怎麼開放頻道、讓其他人使用
 **團隊共用的頻道**：開放即可，所有人都能對話；讓信任的人當 Admin。
 
 **專門給 bot 的頻道**：開放後再 `/claude channel mention off`，不用每次 @。
+
+## 其他 bot 與 app
+
+預設 bot 不理會其他 bot、app、webhook 發的訊息。要讓它們也能叫 Claude（例如讓別的 bot 把通知轉給 Claude 處理），在那個頻道執行：
+
+```
+/claude channel bots on
+```
+
+- 其他 bot **一定要 @bot 或回覆 bot** 的訊息才會被回應，即使頻道設了 `channel mention off`。這是為了避免兩個 bot 互相回覆停不下來
+- 連續 5 則 bot 訊息之後，要等有人發言，才會再回應 bot
+- bot 一律以 User 身分處理，不受使用者名單限制，但也不能用管理指令
+- 私訊一律不接受其他 bot
+- 只對開放的頻道有效；`/claude channel bots off` 關閉
+- **Telegram**：Telegram 不會把其他 bot 的訊息送給 bot，所以這個設定在 Telegram 上沒有作用
+- **Slack**：bot 要被邀請進頻道，才收得到其他 app 的訊息
 
 ## 私訊
 

@@ -106,6 +106,7 @@ Claude 修改檔案、執行指令之前要不要先問你。
 | `/claude channel on` | Owner | 開放這個頻道 |
 | `/claude channel off` | Owner | 關閉這個頻道 |
 | `/claude channel mention <on\|off>` | Owner | `on`：要 @bot 才回應（預設）；`off`：頻道裡每則訊息都交給 Claude |
+| `/claude channel bots <on\|off>` | Owner | 是否回應其他 bot 與 app 的訊息（預設 `off`），見[存取控制](./access#其他-bot-與-app) |
 
 ## member：誰能用這個頻道
 
