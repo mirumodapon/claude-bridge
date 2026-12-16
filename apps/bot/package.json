@@ -5,6 +5,9 @@
   "type": "module",
   "scripts": {
     "build": "rolldown -c",
+    "dev": "rolldown -c && pnpm run /^dev:/",
+    "dev:bundle": "rolldown -c --watch",
+    "dev:run": "node --watch --enable-source-maps dist/index.js",
     "start": "node --enable-source-maps dist/index.js"
   },
   "devDependencies": {
