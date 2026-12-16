@@ -2,7 +2,7 @@ const MASS_MENTION = /@(channel|here|everyone)\b/giu
 const ZERO_WIDTH_SPACE = '​'
 const FENCE_LINE = /^ {0,3}```/u
 const INLINE_TOKEN =
-  /(`[^`\n]+`)|\[([^\]\n]+)\]\((https?:\/\/[^\s()<>|]+)\)|\*\*(?=\S)(.+?)(?<=\S)\*\*|~~(?=\S)(.+?)(?<=\S)~~/gu
+  /(`[^`\n]+`)|\[([^\]\n]+)\]\((https?:\/\/[^\s()<>|]+)\)|\*\*(?=\S)(.+?)(?<=\S)\*\*|~~(?=\S)(.+?)(?<=\S)~~|(https?:\/\/[^\s<>|`]*[^\s<>|`.,;:!?)\]'"])/gu
 const HEADING = /^ {0,3}#{1,6}\s+(.+?)\s*#*\s*$/u
 
 /**
@@ -21,7 +21,8 @@ export function escapeSlackText(text: string): string {
 /**
  * Turns Claude's Markdown into safe Slack `mrkdwn`. Everything is escaped; outside code the
  * trivial constructs Slack spells differently are converted: `**bold**`, `~~strike~~`,
- * `[label](https://url)` and `# headings`. Anything else passes through as text.
+ * `[label](https://url)` and `# headings`, and bare URLs become explicit links because blocks are
+ * sent `verbatim` (no Slack auto-parsing). Anything else passes through as text.
  */
 export function toSlackMrkdwn(markdown: string): string {
   let isInFence = false
@@ -55,12 +56,13 @@ function convertInline(text: string): string {
 }
 
 function convertToken(match: RegExpExecArray): string {
-  const [whole, code, label, url, bold, strike] = match
+  const [whole, code, label, url, bold, strike, bare] = match
   if (code !== undefined) return escapeSlackText(code)
   if (label !== undefined && url !== undefined) {
     return `<${url.replaceAll('&', '&amp;')}|${escapeSlackText(label)}>`
   }
   if (bold !== undefined) return `*${convertInline(bold)}*`
   if (strike !== undefined) return `~${convertInline(strike)}~`
+  if (bare !== undefined) return `<${bare.replaceAll('&', '&amp;')}>`
   return escapeSlackText(whole)
 }

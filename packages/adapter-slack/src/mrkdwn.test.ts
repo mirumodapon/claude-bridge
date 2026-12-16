@@ -23,6 +23,12 @@ describe('toSlackMrkdwn', () => {
     )
   })
 
+  it('links bare URLs without swallowing trailing punctuation', () => {
+    expect(toSlackMrkdwn('see https://x.dev/a?b=1&c=2. Or (https://y.dev/p).')).toBe(
+      'see <https://x.dev/a?b=1&amp;c=2>. Or (<https://y.dev/p>).',
+    )
+  })
+
   it('turns headings into bold lines', () => {
     expect(toSlackMrkdwn('## Plan\ntext')).toBe('*Plan*\ntext')
   })
