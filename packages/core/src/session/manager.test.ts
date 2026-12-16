@@ -80,6 +80,7 @@ describe('SessionManager', () => {
       requireMention: true,
       allowBots: false,
       memory: null,
+      showFooter: null,
       allowFrom: [],
       admins: [],
       cwd: null,
@@ -138,6 +139,21 @@ describe('SessionManager', () => {
 
     expect(adapter.renderers[1]?.events.map((e) => e.type)).toEqual(['ack', 'ack', 'done'])
     expect(manager.waitingSessions).toBe(0)
+  })
+
+  it('forgets conversations idle past sessionRetentionDays and frees their channel', async () => {
+    const { manager, clock, db } = setup([[[sdkInit('a'), sdkResult('success')]]])
+    manager.get(channel).enqueue(message(channel), 'hi')
+    await flush()
+    const day = 24 * 60 * 60 * 1000
+
+    clock.advance(3 * day - 1)
+    expect(manager.expireConversations()).toBe(0)
+    clock.advance(2)
+
+    expect(manager.expireConversations()).toBe(1)
+    expect(db.conversations.get('a')).toBeUndefined()
+    expect(manager.get(channel).snapshot().agentSessionId).toBeNull()
   })
 
   it('hibernates sessions idle for idleTimeoutMs', async () => {

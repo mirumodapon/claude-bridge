@@ -220,8 +220,11 @@ class LiveRenderer implements ResponseRenderer {
         if (!this.#isFinished) this.#action = 'stop'
         return
       case 'done':
+        // Without the footer the status line goes, unless it is all the reply has to show.
         this.#finish(
-          MESSAGES.statusDone(formatDuration(event.durationMs), formatCost(event.costUsd)),
+          this.#deps.options.showFooter === false && this.#text !== ''
+            ? ''
+            : MESSAGES.statusDone(formatDuration(event.durationMs), formatCost(event.costUsd)),
         )
         this.#queueDoneMention(event.durationMs)
         return

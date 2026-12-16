@@ -6,6 +6,7 @@
 - 也可以用 `/coffee chat 內容`，效果和 @bot 一樣
 - bot 會在原地回覆，邊產生邊更新同一則訊息。上方的狀態列顯示目前在做什麼，以及最近用了哪些工具
 - 回覆太長時會自動分成多則訊息
+- 完成後狀態列顯示「✅ 完成 · 5 秒 · $0.04」。不想看到可以用 `/coffee channel footer off` 關掉（預設值在 `config.yaml` 的 `defaults.footer`）
 - 回合花超過 30 秒時，完成後 bot 會另外 @ 你，讓你收到通知
 - Claude 還在回覆時送出的新訊息會排隊，狀態列顯示排在第幾位
 
@@ -71,7 +72,7 @@ bot 背後跑的就是 Claude Code，所以聊天室的對話和你在電腦上�
 
 ### 對話（session）
 
-Claude Code 依**執行的目錄**存放對話：純聊天的頻道在 `chatSandboxDir`（沙盒），設了工作目錄的頻道在那個目錄。所以在電腦上直接打 `claude --resume` 看不到聊天室的對話，要先 `cd` 到同一個目錄。
+Claude Code 依**執行的目錄**存放對話：純聊天的頻道在 `chatSandboxDir`（沙盒），設了工作目錄的頻道在那個目錄。在電腦上要先 `cd` 到同一個目錄，`claude --resume` 的清單才會列出聊天室的對話（Claude Code 的清單本來只列出 CLI 開的 session，`config.yaml` 的 `defaults.showInClaudeResume` 讓 bot 的 session 也列進去；開啟前建立的 session 不會出現在清單，但可以用完整 ID 直接開）。
 
 - **聊天室 → 電腦**：`/coffee session show <id>` 會給你完整的 ID 和可以直接複製的指令：
   ```
@@ -79,6 +80,8 @@ Claude Code 依**執行的目錄**存放對話：純聊天的頻道在 `chatSand
   ```
   `/coffee status` 也會顯示目前對話的完整 ID
 - **電腦 → 聊天室**：Owner 可以用 `/coffee session assign <id>` 把電腦上開的 session 接到這個頻道（ID 打前幾碼就好，`claude --resume` 的清單或 `~/.claude/projects/` 裡的檔名就是 ID）。那個 session 的目錄必須在 `workspaceRoots` 底下；在沙盒開的會當成純聊天
+
+閒置超過 3 天（`limits.sessionRetentionDays`）的 session 會自動從清單刪除，佔用它的頻道會從新的對話開始。Claude Code 的紀錄檔不會刪除，用完整 ID 仍可以在電腦上開啟。
 
 ::: warning 不要兩邊同時用
 同一個 session 不要同時在聊天室和電腦上繼續，兩邊會各自寫入同一份紀錄，對話會分岔。
@@ -133,6 +136,7 @@ Owner 設定工作目錄後，Claude 就能在那個目錄裡讀寫檔案、執�
 | `default` | User | 照上面的方式逐一確認（預設） |
 | `plan` | User | Claude 只提出計畫，不動手 |
 | `acceptEdits` | Admin | 修改檔案自動允許，執行指令仍要確認 |
+| `auto` | Admin | Claude Code 的自動模式：Claude 判斷安全的動作直接執行，有風險的才跳出確認 |
 | `bypassPermissions` | Owner | 全部自動允許。設定時要再按一次確認，之後每則回覆都會顯示 ⚠️ 提醒 |
 
 用 `/coffee mode plan` 這樣切換，`/coffee mode` 不帶參數會顯示目前的模式。`bypassPermissions` 等於讓 Claude 在工作目錄裡做任何事，只在你清楚風險時使用。

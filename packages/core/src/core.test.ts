@@ -35,6 +35,7 @@ const enabledScope = (overrides: Partial<ScopeRecord> = {}): ScopeRecord => ({
   requireMention: true,
   allowBots: false,
   memory: null,
+  showFooter: null,
   allowFrom: [],
   admins: [],
   cwd: null,
@@ -148,6 +149,7 @@ describe('createCore message routing', () => {
       'channel mention',
       'channel bots',
       'channel memory',
+      'channel footer',
       'member list',
       'member add',
       'member remove',
@@ -222,6 +224,18 @@ describe('createCore message routing', () => {
     adapter.emitMessage({ ...fromBot, messageId: 'b6' })
     await flush()
     expect(ignoredInARow()).toBe(1)
+  })
+
+  it('hides the done line in channels that turn the footer off', async () => {
+    const { adapter, db } = await setup([[[sdkInit(), sdkResult('success')]]])
+    db.scopes.upsert(enabledScope())
+
+    await run(adapter, 'channel footer', { state: 'off' }, 'discord:owner')
+    adapter.emitMessage(message())
+    await flush()
+
+    expect(db.scopes.get('discord:g1:c1')?.showFooter).toBe(false)
+    expect(adapter.renderers[0]?.options.showFooter).toBe(false)
   })
 
   it('answers in an enabled channel and streams the reply', async () => {

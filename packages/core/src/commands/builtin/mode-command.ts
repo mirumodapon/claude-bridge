@@ -7,12 +7,13 @@ import { defineCommand } from '../define.js'
 import type { CommandSpec, PermissionLevel } from '../spec.js'
 import type { BuiltinCommandDeps } from './deps.js'
 
-type ModeOption = 'default' | 'acceptEdits' | 'plan' | 'bypassPermissions'
+type ModeOption = 'default' | 'acceptEdits' | 'plan' | 'auto' | 'bypassPermissions'
 
 const MODES: readonly [ModeOption, ...ModeOption[]] = [
   'default',
   'acceptEdits',
   'plan',
+  'auto',
   'bypassPermissions',
 ]
 
@@ -21,6 +22,7 @@ export const MODE_LEVELS: Readonly<Record<ModeOption, PermissionLevel>> = {
   default: 'user',
   plan: 'user',
   acceptEdits: 'admin',
+  auto: 'admin',
   bypassPermissions: 'owner',
 }
 
@@ -30,7 +32,7 @@ export const MODE_LABELS: Readonly<Record<PermissionMode, string>> = {
   plan: '規劃',
   bypassPermissions: '全部允許',
   dontAsk: '不詢問（全部拒絕）',
-  auto: '自動',
+  auto: '自動（Claude 判斷安全的動作直接執行）',
 }
 
 export function modeCommand(deps: BuiltinCommandDeps): CommandSpec {
@@ -43,7 +45,7 @@ export function modeCommand(deps: BuiltinCommandDeps): CommandSpec {
         .enum(MODES)
         .optional()
         .describe(
-          'default 逐一確認、plan 只規劃、acceptEdits 自動允許編輯、bypassPermissions 全部允許',
+          'default 逐一確認、plan 只規劃、acceptEdits 自動允許編輯、auto 自動判斷、bypassPermissions 全部允許',
         ),
     }),
     async handler(ctx, args) {

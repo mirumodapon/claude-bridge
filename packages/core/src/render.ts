@@ -43,6 +43,8 @@ export interface RendererOptions {
    * `error` with `retryable: true`. Clicks arrive as `AdapterHandlers.onAction` with this id.
    */
   readonly turnId?: string
+  /** Whether the reply ends with the status line, e.g. `✅ 完成 · 5 秒 · $0.04`. Default true. */
+  readonly showFooter?: boolean
 }
 
 export interface ResponseRenderer {

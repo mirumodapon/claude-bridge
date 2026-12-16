@@ -64,6 +64,15 @@ describe('ConversationRepository', () => {
     expect(conversations.findByPrefix('ab_d')).toEqual([])
   })
 
+  it('finds conversations idle since before a time, oldest first', () => {
+    const conversations = createConversationRepository(openTestConnection().db)
+    conversations.upsert(record({ id: 'a', lastActivityAt: 3_000 }))
+    conversations.upsert(record({ id: 'b', lastActivityAt: 1_000 }))
+    conversations.upsert(record({ id: 'c', lastActivityAt: 9_000 }))
+
+    expect(conversations.idleBefore(5_000).map((c) => c.id)).toEqual(['b', 'a'])
+  })
+
   it('deletes', () => {
     const conversations = createConversationRepository(openTestConnection().db)
     conversations.upsert(record())

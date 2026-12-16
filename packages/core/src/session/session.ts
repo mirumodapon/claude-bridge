@@ -138,6 +138,8 @@ export interface SessionDeps {
   readonly permissionTimeoutMs: number
   /** Users who may answer a permission prompt in a turn started by `initiatorId` (spec F-6.2). */
   readonly approversFor: (initiatorId: string) => readonly string[]
+  /** Whether replies here end with the done line (channel setting or `defaults.footer`). */
+  readonly showFooter: () => boolean
   readonly checkSendable: (path: string) => Promise<Result<string, NotSendable>>
   readonly buildOptions: (session: SessionData) => Options
   readonly onChange: (snapshot: SessionSnapshot) => void
@@ -230,6 +232,7 @@ export class Session {
       turnId: id,
       ...(msg.messageId ? { replyToMessageId: msg.messageId } : {}),
       mentionUserIdOnDone: msg.author.id,
+      showFooter: this.#deps.showFooter(),
       ...(this.#data.permissionMode === 'bypassPermissions'
         ? { banner: MESSAGES.bypassBanner }
         : {}),

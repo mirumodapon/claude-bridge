@@ -56,6 +56,11 @@ describe('loadConfig', () => {
           chatAllowedTools: ['WebSearch', 'WebFetch'],
           loadProjectSettings: false,
           memory: true,
+          footer: true,
+          requireMention: true,
+          allowBots: false,
+          systemPrompt: null,
+          showInClaudeResume: true,
         },
         limits: {
           maxWarmSessions: 8,
@@ -68,6 +73,7 @@ describe('loadConfig', () => {
           maxTurns: 100,
           maxBudgetUsdPerTurn: 5,
           attachmentMaxBytes: 25 * 1024 * 1024,
+          sessionRetentionDays: 3,
         },
         passthrough: { enabled: true, prefix: '!', allow: [] },
         commands: { name: 'coffee' },
@@ -329,7 +335,7 @@ access:
     const result = loadYaml(yaml)
 
     expect(issuesOf(result)).toEqual([
-      'config.yaml: defaults.permissionMode: expected one of default, acceptEdits, plan, bypassPermissions',
+      'config.yaml: defaults.permissionMode: expected one of default, acceptEdits, plan, auto, bypassPermissions',
       'config.yaml: access.dm.policy: expected one of pairing, allowlist, disabled',
     ])
   })

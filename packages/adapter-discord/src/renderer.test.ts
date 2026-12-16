@@ -247,6 +247,21 @@ describe('live renderer', () => {
     expect(sink.sends).toHaveLength(1)
   })
 
+  it('leaves out the done line when the footer is off, unless there is nothing else', async () => {
+    const quiet = setup({ showFooter: false })
+    quiet.renderer.push({ type: 'ack' })
+    quiet.renderer.push({ type: 'text_delta', text: 'answer' })
+    quiet.renderer.push({ type: 'done', durationMs: 12_000, costUsd: 0.1234, model: 'm' })
+    await quiet.renderer.close()
+    expect(quiet.sink.latest('msg-1')).toBe('answer')
+
+    const empty = setup({ showFooter: false })
+    empty.renderer.push({ type: 'ack' })
+    empty.renderer.push({ type: 'done', durationMs: 1_000, model: 'm' })
+    await empty.renderer.close()
+    expect(empty.sink.latest('msg-1')).toBe('✅ 完成 · 1 秒')
+  })
+
   it('sends a new mention message when a long turn finishes', async () => {
     const { sink, renderer } = setup({ mentionUserIdOnDone: 'discord:42' })
     renderer.push({ type: 'ack' })

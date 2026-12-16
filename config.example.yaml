@@ -14,7 +14,7 @@ chatSandboxDir: /home/bot/chat-sandbox
 
 defaults:
   model: claude-sonnet-5-5
-  # default | acceptEdits | plan | bypassPermissions
+  # default | acceptEdits | plan | auto | bypassPermissions
   permissionMode: default
   allowedTools: [Read, Glob, Grep, Edit, Write, Bash, WebSearch, WebFetch]
   # Tools available in chat-only scopes
@@ -24,6 +24,15 @@ defaults:
   # Let Claude read and write Claude Code's memory (~/.claude/projects/<dir>/memory),
   # shared with the claude CLI; per channel: /coffee channel memory
   memory: true
+  # End replies with "✅ 完成 · 5 秒 · $0.04"; per channel: /coffee channel footer
+  footer: true
+  # For channels opened from now on (each channel can change them later)
+  requireMention: true
+  allowBots: false
+  # Instructions for channels without their own /coffee system set (null = none)
+  systemPrompt: null
+  # Let `claude --resume` list the bot's sessions
+  showInClaudeResume: true
 
 limits:
   maxWarmSessions: 8
@@ -36,6 +45,8 @@ limits:
   maxTurns: 100
   maxBudgetUsdPerTurn: 5
   attachmentMaxBytes: 26214400
+  # Sessions idle this many days are removed from /coffee session list (0 = keep)
+  sessionRetentionDays: 3
 
 passthrough:
   enabled: true
