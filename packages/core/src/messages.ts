@@ -54,6 +54,13 @@ export const MESSAGES = {
   actionUnavailable: '這個按鈕已經失效了。',
   turnTimeout: '⏱️ 這個回合超過時間上限，已自動中斷。',
   retrying: '🔁 重新送出了。',
+  pairCodeRequired: '請提供配對驗證碼（code）。',
+  pairCodeInvalid: '驗證碼不存在或已經過期。',
+  pairApproved: (userId: string): string => `已核准 ${userId} 使用私訊。`,
+  paired: '✅ 配對完成，現在可以直接私訊我了。',
+  pairingCode: (code: string): string =>
+    `你還沒有被授權使用這個 bot。請把這組驗證碼交給 bot 的管理者：\`${code}\`（1 小時內有效）`,
+  usageNote: '費用為 Claude Code 回報的估計值。',
   bypassBanner: '⚠️ 全部允許模式：Claude 的所有操作都不會詢問',
 } as const
 

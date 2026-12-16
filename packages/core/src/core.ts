@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import type { Config } from '@repo/config'
 import type { Database } from '@repo/db'
 
-import { type AccessContext, checkMessage, resolveLevel } from './access/policy.js'
+import { issuePairingCode, randomPairingCode } from './access/pairing.js'
+import { type AccessContext, checkMessage, isDirectMessage, resolveLevel } from './access/policy.js'
 import type { AgentFactory } from './agent/factory.js'
 import { parsePassthrough } from './agent/passthrough.js'
 import { createFileAttachmentStore } from './attachments/file-store.js'
@@ -46,6 +47,7 @@ export interface CoreDeps {
   readonly realpath?: RealPath
   readonly fs?: SendableFs
   readonly attachments?: AttachmentStore
+  readonly pairingCode?: () => string
 }
 
 const nodeSendableFs: SendableFs = { realpath, stat }
@@ -168,8 +170,29 @@ export function createCore(deps: CoreDeps): Core {
     submit,
     confirm,
     realpath: deps.realpath ?? realpath,
+    notify: (ref, text) => adapterFor(ref).notify(ref, text),
   })) {
     registry.register(spec)
+  }
+
+  const offerPairing = (msg: IncomingMessage): void => {
+    if (accessContextFor(msg.ref).dm.policy !== 'pairing') return
+    try {
+      const code = issuePairingCode(msg, {
+        db,
+        now: clock.now(),
+        newCode: deps.pairingCode ?? randomPairingCode,
+      })
+      if (!code) return
+      logger.info({ userId: msg.author.id }, 'pairing code issued')
+      adapterFor(msg.ref)
+        .notify(msg.ref, MESSAGES.pairingCode(code))
+        .catch((error: unknown) => {
+          logger.warn({ err: error, userId: msg.author.id }, 'pairing code reply failed')
+        })
+    } catch (error) {
+      logger.error({ err: error, userId: msg.author.id }, 'pairing failed')
+    }
   }
 
   const onMessage = (msg: IncomingMessage): void => {
@@ -179,6 +202,7 @@ export function createCore(deps: CoreDeps): Core {
         { ref: msg.ref, userId: msg.author.id, reason: decision.reason },
         'message ignored',
       )
+      if (decision.reason === 'user_not_allowed' && isDirectMessage(msg.ref)) offerPairing(msg)
       return
     }
     void (async () => {

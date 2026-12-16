@@ -18,5 +18,6 @@ export interface BuiltinCommandDeps {
   readonly submit: (msg: IncomingMessage) => Promise<SubmitResult>
   /** Asks `userId` to confirm in the conversation; false on cancel or timeout. */
   readonly realpath: RealPath
+  readonly notify: (ref: ConversationRef, text: string) => Promise<void>
   readonly confirm: (ref: ConversationRef, userId: string, text: string) => Promise<boolean>
 }

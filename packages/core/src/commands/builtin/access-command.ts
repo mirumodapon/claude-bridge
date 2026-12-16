@@ -1,6 +1,7 @@
 import type { AccessRecord, ScopeRecord } from '@repo/db'
 import { z } from 'zod'
 
+import { approvePairing } from '../../access/pairing.js'
 import { MESSAGES } from '../../messages.js'
 import { type Platform, scopeKey } from '../../platform.js'
 import { defineCommand } from '../define.js'
@@ -21,6 +22,7 @@ const ACTIONS = [
   'dm_policy',
   'dm_allow',
   'dm_disallow',
+  'pair',
 ] as const
 
 const USER_ACTIONS: ReadonlySet<string> = new Set([
@@ -74,8 +76,28 @@ export function accessCommand(deps: BuiltinCommandDeps): CommandSpec {
       action: z.enum(ACTIONS).describe('要執行的動作'),
       user: z.string().min(1).optional().describe('使用者（@提及、ID 或 platform:id）'),
       policy: z.enum(['pairing', 'allowlist', 'disabled']).optional().describe('私訊政策'),
+      code: z.string().min(1).max(20).optional().describe('配對驗證碼'),
     }),
     async handler(ctx, args) {
+      if (args.action === 'pair') {
+        if (!args.code) {
+          await ctx.reply(MESSAGES.pairCodeRequired, { ephemeral: true })
+          return
+        }
+        const paired = approvePairing(args.code, {
+          db: deps.db,
+          now: deps.clock.now(),
+          defaultAccess: currentAccess(),
+        })
+        if (!paired) {
+          await ctx.reply(MESSAGES.pairCodeInvalid, { ephemeral: true })
+          return
+        }
+        await deps.notify(paired.dmRef, MESSAGES.paired).catch(() => undefined)
+        await ctx.reply(MESSAGES.pairApproved(paired.userId), { ephemeral: true })
+        return
+      }
+
       const key = scopeKey(ctx.ref)
       const scope = deps.db.scopes.get(key) ?? defaultScope(key)
       const access = currentAccess()

@@ -61,6 +61,7 @@ async function setup(scripts: readonly FakeAgentScript[] = [], db = openDatabase
     clock: new FakeClock(1_000),
     ids: new SequentialIds('turn'),
     logger: new TestLogger(),
+    pairingCode: () => 'PAIR23',
     realpath: (path) =>
       path.startsWith('/home/bot/projects')
         ? Promise.resolve(path)
@@ -122,6 +123,7 @@ describe('createCore message routing', () => {
       'system',
       'cwd',
       'access',
+      'usage',
     ])
   })
 
@@ -422,5 +424,59 @@ describe('built-in commands', () => {
 
     expect(replies).toEqual(['這個按鈕已經失效了。', '⏹️ 已要求中斷目前的回合。'])
     expect(agent.queries[0]?.interruptCount).toBe(1)
+  })
+
+  it('pairs strangers who DM the bot once the owner approves the code', async () => {
+    const { adapter, db, agent } = await setup([[[sdkInit(), sdkResult('success')]]])
+    db.access.save({ dmPolicy: 'pairing', dmAllowFrom: [] })
+    const stranger = message({ ref: dm, author: { id: 'discord:9', name: 'new' } })
+
+    adapter.emitMessage(stranger)
+    await flush()
+    expect(adapter.notifications.at(-1)).toEqual({
+      ref: dm,
+      text: expect.stringContaining('PAIR23'),
+    })
+    expect(agent.queries).toHaveLength(0)
+
+    const [reply] = await run(
+      adapter,
+      'access',
+      { action: 'pair', code: 'pair23' },
+      'discord:owner',
+    )
+    expect(reply?.text).toContain('discord:9')
+    expect(adapter.notifications.at(-1)?.text).toContain('配對完成')
+
+    adapter.emitMessage(stranger)
+    await flush()
+    expect(agent.queries).toHaveLength(1)
+  })
+
+  it('stays silent to strangers when DMs use an allowlist', async () => {
+    const { adapter } = await setup()
+
+    adapter.emitMessage(message({ ref: dm, author: { id: 'discord:9', name: 'new' } }))
+    await flush()
+
+    expect(adapter.notifications).toHaveLength(0)
+  })
+
+  it('shows usage for today, this week and this month to owners', async () => {
+    const { adapter, db } = await setup()
+    db.turns.insert({
+      sessionKey: 'discord:g1:c1',
+      userId: 'discord:u1',
+      startedAt: 1_000,
+      durationMs: 10,
+      outcome: 'done',
+      costUsd: 1.5,
+      model: 'm',
+    })
+
+    const [reply] = await run(adapter, 'usage', {}, 'discord:owner')
+
+    expect(reply?.text).toContain('$1.50（1 個回合）')
+    expect(reply?.ephemeral).toBe(true)
   })
 })
