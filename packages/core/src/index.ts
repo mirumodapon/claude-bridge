@@ -1,3 +1,6 @@
 export { assertNever } from './shared/assert.js'
+export { type Clock, systemClock } from './shared/clock.js'
 export { AppError, type AppErrorOptions, type ErrorCode } from './shared/errors.js'
 export { err, ok, type Result } from './shared/result.js'
+export { withTimeout, type WithTimeoutOptions } from './shared/timeout.js'
+export { FakeClock } from './testing/fake-clock.js'
