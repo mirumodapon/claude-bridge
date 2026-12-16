@@ -1,0 +1,113 @@
+import { AppError, type AskChoiceStyle } from '@repo/core'
+import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  type Client,
+  type MessageCreateOptions,
+  type SendableChannels,
+} from 'discord.js'
+import type { AskButton, AskMessageHandle, AskSink } from './ask.js'
+import type { RecentIds } from './recent-ids.js'
+import type { MessageSink, OutgoingMessage } from './renderer.js'
+
+export interface DiscordChannel {
+  readonly messages: MessageSink
+  readonly asks: AskSink
+}
+
+const BUTTONS_PER_ROW = 5
+
+const BUTTON_STYLES: Readonly<Record<AskChoiceStyle, ButtonStyle>> = {
+  primary: ButtonStyle.Primary,
+  danger: ButtonStyle.Danger,
+  neutral: ButtonStyle.Secondary,
+}
+
+export function createDiscordChannel(
+  client: Client,
+  channelId: string,
+  recentIds: RecentIds,
+): DiscordChannel {
+  let cached: Promise<SendableChannels> | null = null
+  const resolve = (): Promise<SendableChannels> => {
+    cached ??= fetchSendable(client, channelId).catch((error: unknown) => {
+      cached = null
+      throw error
+    })
+    return cached
+  }
+
+  const messages: MessageSink = {
+    async send(message) {
+      const channel = await resolve()
+      const sent = await channel.send(toCreateOptions(message))
+      recentIds.add(sent.id)
+      return sent.id
+    },
+    async edit(messageId, content) {
+      const channel = await resolve()
+      await channel.messages.edit(messageId, { content })
+    },
+    async sendTyping() {
+      const channel = await resolve()
+      await channel.sendTyping()
+    },
+  }
+
+  const asks: AskSink = {
+    async send(content, buttons): Promise<AskMessageHandle> {
+      const channel = await resolve()
+      const sent = await channel.send({
+        content,
+        components: toButtonRows(buttons),
+        allowedMentions: { parse: [] },
+      })
+      recentIds.add(sent.id)
+      return {
+        async finish(text) {
+          await sent.edit({ content: text, components: [] })
+        },
+      }
+    },
+  }
+
+  return { messages, asks }
+}
+
+async function fetchSendable(client: Client, channelId: string): Promise<SendableChannels> {
+  const channel = await client.channels.fetch(channelId)
+  if (!channel?.isSendable()) {
+    throw new AppError('PLATFORM_API', 'channel is missing or not sendable', { cause: channelId })
+  }
+  return channel
+}
+
+function toCreateOptions(message: OutgoingMessage): MessageCreateOptions {
+  const options: MessageCreateOptions = {
+    content: message.content,
+    allowedMentions: { parse: [], users: [...message.mentionUserIds], repliedUser: false },
+  }
+  if (message.replyToMessageId === undefined) return options
+  return {
+    ...options,
+    reply: { messageReference: message.replyToMessageId, failIfNotExists: false },
+  }
+}
+
+function toButtonRows(buttons: readonly AskButton[]): ActionRowBuilder<ButtonBuilder>[] {
+  const rows: ActionRowBuilder<ButtonBuilder>[] = []
+  for (let start = 0; start < buttons.length; start += BUTTONS_PER_ROW) {
+    const row = new ActionRowBuilder<ButtonBuilder>()
+    for (const button of buttons.slice(start, start + BUTTONS_PER_ROW)) {
+      row.addComponents(
+        new ButtonBuilder()
+          .setCustomId(button.customId)
+          .setLabel(button.label)
+          .setStyle(BUTTON_STYLES[button.style]),
+      )
+    }
+    rows.push(row)
+  }
+  return rows
+}

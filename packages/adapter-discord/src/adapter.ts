@@ -1,0 +1,307 @@
+import {
+  AppError,
+  type AdapterHandlers,
+  type AskAnswer,
+  type AskPrompt,
+  type Clock,
+  type CommandInvocation,
+  type CommandSpec,
+  type ConversationRef,
+  type IdGenerator,
+  type Logger,
+  type PlatformAdapter,
+  type PlatformCapabilities,
+  type RendererOptions,
+  type ResponseRenderer,
+  withTimeout,
+} from '@repo/core'
+import {
+  type ButtonInteraction,
+  type ChatInputCommandInteraction,
+  Client,
+  Events,
+  GatewayIntentBits,
+  type Interaction,
+  type InteractionReplyOptions,
+  type Message,
+  MessageFlags,
+  Partials,
+  REST,
+  Routes,
+} from 'discord.js'
+import { AskRegistry, type ButtonPress } from './ask.js'
+import { chunkMarkdown } from './chunk.js'
+import { toCommandData } from './command-options.js'
+import { createCommandReplier } from './command-reply.js'
+import { targetChannelId, toConversationRef, toCoreUserId } from './conversation.js'
+import { type DiscordChannel, createDiscordChannel } from './discord-io.js'
+import { toChannelLocation, toGateMessage, userDisplayName } from './discord-events.js'
+import { toIncomingMessage } from './gate.js'
+import { RecentIds } from './recent-ids.js'
+import { SAFETY_MARGIN_CHARS, createLiveRenderer } from './renderer.js'
+
+export interface DiscordAdapterOptions {
+  readonly token: string
+  readonly appId: string
+  readonly devGuildId?: string
+  readonly logger: Logger
+  readonly clock: Clock
+  readonly ids: IdGenerator
+  readonly doneMentionThresholdMs: number
+}
+
+export const DISCORD_CAPABILITIES: PlatformCapabilities = {
+  threads: true,
+  buttons: true,
+  editMessages: true,
+  maxMessageLength: 2000,
+  minEditIntervalMs: 1000,
+  typingIndicator: true,
+}
+
+const READY_TIMEOUT_MS = 30_000
+const REST_TIMEOUT_MS = 30_000
+const REFERENCE_FETCH_TIMEOUT_MS = 5000
+const RECENT_SENT_IDS = 200
+const CHUNK_LENGTH = DISCORD_CAPABILITIES.maxMessageLength - SAFETY_MARGIN_CHARS
+
+export function createDiscordAdapter(options: DiscordAdapterOptions): PlatformAdapter {
+  return new DiscordAdapter(options)
+}
+
+class DiscordAdapter implements PlatformAdapter {
+  readonly platform = 'discord'
+  readonly capabilities: PlatformCapabilities = DISCORD_CAPABILITIES
+  readonly #options: DiscordAdapterOptions
+  readonly #logger: Logger
+  readonly #client: Client
+  readonly #recentIds = new RecentIds(RECENT_SENT_IDS)
+  readonly #asks: AskRegistry
+  readonly #commandLevels = new Map<string, CommandSpec['level']>()
+  #handlers: AdapterHandlers | null = null
+
+  constructor(options: DiscordAdapterOptions) {
+    this.#options = options
+    this.#logger = options.logger.child({ adapter: 'discord' })
+    // DMs arrive on partial channels; messageCreate never fires for them without Partials.Channel.
+    this.#client = new Client({
+      intents: [
+        GatewayIntentBits.Guilds,
+        GatewayIntentBits.GuildMessages,
+        GatewayIntentBits.MessageContent,
+        GatewayIntentBits.DirectMessages,
+      ],
+      partials: [Partials.Channel],
+    })
+    this.#asks = new AskRegistry({
+      clock: options.clock,
+      logger: this.#logger,
+      ids: options.ids,
+      maxMessageLength: CHUNK_LENGTH,
+    })
+  }
+
+  async start(handlers: AdapterHandlers): Promise<void> {
+    if (this.#handlers) throw new AppError('INVALID_STATE', 'discord adapter already started')
+    this.#handlers = handlers
+    const client = this.#client
+    client.on(Events.MessageCreate, (message) => {
+      void this.#onMessage(message)
+    })
+    client.on(Events.InteractionCreate, (interaction) => {
+      void this.#onInteraction(interaction)
+    })
+    client.on(Events.Error, (error) => {
+      this.#logger.error({ err: error }, 'discord client error')
+    })
+
+    try {
+      await withTimeout(
+        async (signal) => {
+          const ready = new Promise<void>((resolve, reject) => {
+            client.once(Events.ClientReady, () => resolve())
+            signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+          })
+          await client.login(this.#options.token)
+          await ready
+        },
+        READY_TIMEOUT_MS,
+        { clock: this.#options.clock },
+      )
+    } catch (error) {
+      await this.stop()
+      throw new AppError('PLATFORM_API', 'failed to connect to Discord', { cause: error })
+    }
+    this.#logger.info({ botUserId: client.user?.id }, 'discord adapter ready')
+  }
+
+  async stop(): Promise<void> {
+    try {
+      await this.#client.destroy()
+    } catch (error) {
+      this.#logger.warn({ err: error }, 'discord client destroy failed')
+    }
+  }
+
+  createRenderer(ref: ConversationRef, opts: RendererOptions): ResponseRenderer {
+    return createLiveRenderer({
+      sink: this.#channel(ref).messages,
+      clock: this.#options.clock,
+      logger: this.#logger.child({ channelId: targetChannelId(ref) }),
+      options: opts,
+      maxMessageLength: DISCORD_CAPABILITIES.maxMessageLength,
+      minEditIntervalMs: DISCORD_CAPABILITIES.minEditIntervalMs,
+      doneMentionThresholdMs: this.#options.doneMentionThresholdMs,
+    })
+  }
+
+  ask(ref: ConversationRef, prompt: AskPrompt, signal: AbortSignal): Promise<AskAnswer> {
+    return this.#asks.ask(this.#channel(ref).asks, prompt, signal)
+  }
+
+  async notify(ref: ConversationRef, text: string): Promise<void> {
+    const sink = this.#channel(ref).messages
+    try {
+      for (const chunk of chunkMarkdown(text, { maxLength: CHUNK_LENGTH })) {
+        await sink.send({ content: chunk, mentionUserIds: [] })
+      }
+    } catch (error) {
+      throw new AppError('PLATFORM_API', 'failed to send notification', { cause: error })
+    }
+  }
+
+  async registerCommands(commands: readonly CommandSpec[]): Promise<void> {
+    const body = commands.map(toCommandData)
+    const { appId, devGuildId, token } = this.#options
+    const route =
+      devGuildId === undefined
+        ? Routes.applicationCommands(appId)
+        : Routes.applicationGuildCommands(appId, devGuildId)
+    const rest = new REST({ version: '10' }).setToken(token)
+    try {
+      await withTimeout((signal) => rest.put(route, { body, signal }), REST_TIMEOUT_MS, {
+        clock: this.#options.clock,
+      })
+    } catch (error) {
+      throw new AppError('PLATFORM_API', 'failed to register slash commands', { cause: error })
+    }
+    this.#commandLevels.clear()
+    for (const command of commands) this.#commandLevels.set(command.name, command.level)
+    this.#logger.info({ count: commands.length, guildId: devGuildId }, 'slash commands registered')
+  }
+
+  #channel(ref: ConversationRef): DiscordChannel {
+    return createDiscordChannel(this.#client, targetChannelId(ref), this.#recentIds)
+  }
+
+  async #onMessage(message: Message): Promise<void> {
+    try {
+      const botUserId = this.#client.user?.id
+      const handlers = this.#handlers
+      if (botUserId === undefined || !handlers) return
+      const incoming = await toIncomingMessage(
+        toGateMessage(message, {
+          clock: this.#options.clock,
+          fetch: (url, init) => fetch(url, init),
+        }),
+        {
+          botUserId,
+          recentIds: this.#recentIds,
+          logger: this.#logger,
+          fetchMessageAuthorId: (messageId) => this.#fetchReferencedAuthor(message, messageId),
+        },
+      )
+      if (incoming) handlers.onMessage(incoming)
+    } catch (error) {
+      this.#logger.error({ err: error, messageId: message.id }, 'message handler failed')
+    }
+  }
+
+  async #fetchReferencedAuthor(message: Message, messageId: string): Promise<string | null> {
+    const referenced = await withTimeout(
+      () => message.channel.messages.fetch(messageId),
+      REFERENCE_FETCH_TIMEOUT_MS,
+      { clock: this.#options.clock },
+    )
+    return referenced.author.id
+  }
+
+  async #onInteraction(interaction: Interaction): Promise<void> {
+    try {
+      if (interaction.isChatInputCommand()) {
+        this.#onCommand(interaction)
+      } else if (interaction.isButton()) {
+        await this.#asks.handlePress(toButtonPress(interaction))
+      }
+    } catch (error) {
+      this.#logger.error(
+        { err: error, interactionId: interaction.id },
+        'interaction handler failed',
+      )
+    }
+  }
+
+  #onCommand(interaction: ChatInputCommandInteraction): void {
+    const handlers = this.#handlers
+    if (!handlers) return
+    const level = this.#commandLevels.get(interaction.commandName)
+    const reply = createCommandReplier({
+      target: {
+        reply: async (text, isEphemeral) => {
+          await interaction.reply(replyPayload(text, isEphemeral))
+        },
+        followUp: async (text, isEphemeral) => {
+          await interaction.followUp(replyPayload(text, isEphemeral))
+        },
+        deferReply: async (isEphemeral) => {
+          await interaction.deferReply(isEphemeral ? { flags: MessageFlags.Ephemeral } : {})
+        },
+        editReply: async (text) => {
+          await interaction.editReply({ content: text, allowedMentions: { parse: [] } })
+        },
+      },
+      clock: this.#options.clock,
+      logger: this.#logger.child({ command: interaction.commandName }),
+      isDeferEphemeral: level !== 'user',
+      maxLength: CHUNK_LENGTH,
+    })
+    const invocation: CommandInvocation = {
+      ref: toConversationRef(
+        toChannelLocation(interaction.guildId, interaction.channelId, interaction.channel),
+      ),
+      name: interaction.commandName,
+      rawArgs: Object.fromEntries(interaction.options.data.map((o) => [o.name, o.value])),
+      user: {
+        id: toCoreUserId(interaction.user.id),
+        name: interaction.inCachedGuild()
+          ? interaction.member.displayName
+          : userDisplayName(interaction.user),
+      },
+      reply,
+    }
+    handlers.onCommand(invocation)
+  }
+}
+
+function replyPayload(text: string, isEphemeral: boolean): InteractionReplyOptions {
+  const payload: InteractionReplyOptions = { content: text, allowedMentions: { parse: [] } }
+  return isEphemeral ? { ...payload, flags: MessageFlags.Ephemeral } : payload
+}
+
+function toButtonPress(interaction: ButtonInteraction): ButtonPress {
+  return {
+    customId: interaction.customId,
+    userId: interaction.user.id,
+    userName: interaction.inCachedGuild()
+      ? interaction.member.displayName
+      : userDisplayName(interaction.user),
+    replyEphemeral: async (text: string): Promise<void> => {
+      const [first = '', ...rest] = chunkMarkdown(text, { maxLength: CHUNK_LENGTH })
+      await interaction.reply(replyPayload(first, true))
+      for (const chunk of rest) await interaction.followUp(replyPayload(chunk, true))
+    },
+    update: async (content: string): Promise<void> => {
+      await interaction.update({ content, components: [], allowedMentions: { parse: [] } })
+    },
+  }
+}
