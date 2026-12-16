@@ -1,6 +1,7 @@
 import { type Database, openDatabase, type ScopeRecord } from '@repo/db'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import type { TranscriptInfo } from '../../agent/transcripts.js'
 import { createCore } from '../../core.js'
 import type { ConversationRef, IncomingMessage } from '../../platform.js'
 import { autoTitle } from '../../session/session.js'
@@ -32,6 +33,7 @@ const scope = (ref: ConversationRef, overrides: Partial<ScopeRecord> = {}): Scop
   enabled: true,
   requireMention: false,
   allowBots: false,
+  memory: null,
   allowFrom: [],
   admins: [],
   cwd: null,
@@ -61,7 +63,10 @@ afterEach(() => {
   for (const db of databases.splice(0)) db.close()
 })
 
-async function setup(scripts: readonly FakeAgentScript[] = []) {
+async function setup(
+  scripts: readonly FakeAgentScript[] = [],
+  transcripts: readonly TranscriptInfo[] = [],
+) {
   const db = openDatabase(':memory:')
   databases.push(db)
   const adapter = new FakeAdapter()
@@ -75,6 +80,8 @@ async function setup(scripts: readonly FakeAgentScript[] = []) {
     clock,
     ids: new SequentialIds('turn'),
     logger: new TestLogger(),
+    findTranscripts: (prefix) =>
+      Promise.resolve(transcripts.filter((info) => info.id.startsWith(prefix))),
     realpath: (path) =>
       path.startsWith('/home/bot/projects')
         ? Promise.resolve(path)
@@ -112,6 +119,52 @@ async function setup(scripts: readonly FakeAgentScript[] = []) {
   }
   return { core, db, adapter, agent, clock, say, run }
 }
+
+const CLI = 'dddd4444-0000-4000-8000-000000000004'
+const cliSession = (cwd: string): TranscriptInfo => ({
+  id: CLI,
+  cwd,
+  firstPrompt: '在電腦上開的對話',
+  createdAt: 0,
+  lastActivityAt: 0,
+})
+
+describe('/session show', () => {
+  it('gives the full id and the command to resume it in the CLI', async () => {
+    const { say, run } = await setup([answers(A)])
+    await say(c1, 'hi')
+
+    const reply = await run('session show', { id: 'aaaa' })
+
+    expect(reply).toContain(`\`${A}\``)
+    expect(reply).toContain(`cd '/srv/chat-sandbox' && claude --resume ${A}`)
+  })
+})
+
+describe('/session assign with CLI sessions', () => {
+  it('brings in a session started in the CLI for an owner, in its directory', async () => {
+    const { say, run, agent } = await setup([answers(CLI)], [cliSession('/home/bot/projects/app')])
+
+    expect(await run('session assign', { id: 'dddd' }, USER)).toContain('找不到')
+    const reply = await run('session assign', { id: 'dddd' }, OWNER)
+    await say(c1, 'continue')
+
+    expect(reply).toContain('在電腦上開的對話')
+    expect(agent.queries.at(-1)?.params.options).toMatchObject({
+      resume: CLI,
+      cwd: '/home/bot/projects/app',
+    })
+    expect(await run('session list')).toContain('dddd4444')
+  })
+
+  it('treats a CLI session in the sandbox as chat-only', async () => {
+    const { run, core } = await setup([], [cliSession('/srv/chat-sandbox')])
+
+    await run('session assign', { id: 'dddd' }, OWNER)
+
+    expect(core.sessions.get(c1).snapshot()).toMatchObject({ agentSessionId: CLI, cwd: null })
+  })
+})
 
 describe('/session list', () => {
   it('lists this server’s conversations, newest first, with titles and holders', async () => {

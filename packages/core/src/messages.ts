@@ -24,6 +24,9 @@ export const MESSAGES = {
   botsOn: (limit: number): string =>
     `之後其他 bot 與 app @bot 或回覆 bot 時也會回應（連續 ${limit} 則 bot 訊息後，要等有人發言才會再回應 bot）。`,
   botsOff: '之後不回應其他 bot 與 app 的訊息。',
+  memoryOn:
+    '🧠 之後 Claude 會讀寫 Claude Code 的記憶（和電腦上的 claude 共用），從新的 session 開始。',
+  memoryOff: '之後不使用 Claude Code 的記憶，從新的 session 開始。',
   projectSettingsOn: '之後會讀取專案裡的 CLAUDE.md 與 .claude/ 設定，並從新的 session 開始。',
   projectSettingsOff: '之後不讀取專案設定，並從新的 session 開始。',
   forbidden: '你沒有使用這個指令的權限。',
@@ -85,7 +88,7 @@ export const MESSAGES = {
       ? `**Session**（最近 ${shown} 個，共 ${total} 個）`
       : `**Session**（${total} 個）`,
   sessionListHint: (root: string): string =>
-    `接回到這個頻道：\`/${root} session assign <ID>\`　刪除：\`/${root} session delete <ID>\``,
+    `接回到這個頻道：\`/${root} session assign <ID>\`　刪除：\`/${root} session delete <ID>\`\n在電腦上接續：\`/${root} session show <ID>\`　電腦上 claude 開的 session 也能用 ID 接回（Owner）`,
   sessionIdTooShort: (min: number): string => `session ID 至少要 ${min} 碼。`,
   sessionNotFound: (id: string): string => `找不到 ID 為 \`${id}\` 的 session。`,
   sessionAmbiguous: (ids: readonly string[]): string =>
@@ -108,6 +111,22 @@ export const MESSAGES = {
     ].join('\n'),
   sessionMovedAway: (to: string): string =>
     `這個頻道的 session 已經移到 ${to}，下一則訊息會開始新的對話。`,
+  sessionShown: (session: {
+    readonly id: string
+    readonly title: string | null
+    readonly dir: string
+    readonly isChatOnly: boolean
+    readonly command: string
+  }): string =>
+    [
+      `**Session** \`${session.id}\`${session.title ? `「${session.title}」` : ''}`,
+      `目錄：\`${session.dir}\`${session.isChatOnly ? '（純聊天的沙盒）' : ''}`,
+      '在電腦上接續：',
+      '```',
+      session.command,
+      '```',
+      '⚠️ 不要同時在聊天室和電腦上使用同一個 session，對話會分岔。',
+    ].join('\n'),
   sessionDeleted: (id: string): string =>
     `已刪除 session \`${id}\`。Claude Code 的對話紀錄檔仍保留在磁碟上。`,
   sessionDeletedNotice: '這個頻道的 session 已被刪除，下一則訊息會開始新的對話。',

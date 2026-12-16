@@ -68,7 +68,8 @@ Claude 修改檔案、執行指令之前要不要先問你。
 | 指令 | 身分 | 用途 |
 |---|---|---|
 | `/coffee session list [all]` | User | 列出這個伺服器最近的對話；`all` 列出所有伺服器與私訊（Owner） |
-| `/coffee session assign <id>` | Admin | 把一段舊對話接回到這個頻道。其他頻道的、或工作目錄不同的對話需要 Owner |
+| `/coffee session show <id>` | User | 顯示完整的 session ID，以及在電腦上用 `claude --resume` 接續的指令 |
+| `/coffee session assign <id>` | Admin | 把一段舊對話接回到這個頻道。其他頻道的、工作目錄不同的，或電腦上用 `claude` 開的 session 需要 Owner |
 | `/coffee session delete <id>` | Admin | 從清單刪除一段對話。其他頻道的需要 Owner |
 
 `id` 是清單上的 8 碼，只打前 4 碼以上也可以。
@@ -106,6 +107,7 @@ Claude 修改檔案、執行指令之前要不要先問你。
 | `/coffee channel on` | Owner | 開放這個頻道 |
 | `/coffee channel off` | Owner | 關閉這個頻道 |
 | `/coffee channel mention <on\|off>` | Owner | `on`：要 @bot 才回應（預設）；`off`：頻道裡每則訊息都交給 Claude |
+| `/coffee channel memory <on\|off\|default>` | Owner | 是否讓 Claude 讀寫 Claude Code 的記憶；`default` 照 `config.yaml` 的 `defaults.memory`（預設開） |
 | `/coffee channel bots <on\|off>` | Owner | 是否回應其他 bot 與 app 的訊息（預設 `off`），見[存取控制](./access#其他-bot-與-app) |
 
 ## member：誰能用這個頻道

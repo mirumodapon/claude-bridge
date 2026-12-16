@@ -101,6 +101,10 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE scopes ADD COLUMN allow_bots INTEGER NOT NULL DEFAULT 0;
   `,
+  // 4: whether Claude may use Claude Code's auto-memory here; null follows defaults.memory.
+  `
+  ALTER TABLE scopes ADD COLUMN memory INTEGER;
+  `,
 ]
 
 /** Applies pending migrations in one transaction; a no-op when the schema is current. */

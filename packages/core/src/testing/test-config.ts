@@ -11,7 +11,10 @@ adapters:
 `
 
 export function testConfig(extraYaml = ''): Config {
-  const result = loadConfig({ env: {}, readFile: () => `${BASE_YAML}${extraYaml}` })
+  const result = loadConfig({
+    env: { HOME: '/home/bot' },
+    readFile: () => `${BASE_YAML}${extraYaml}`,
+  })
   if (!result.ok) {
     throw new AppError('CONFIG_INVALID', `invalid test config: ${result.issues.join('; ')}`)
   }

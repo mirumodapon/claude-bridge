@@ -3,6 +3,7 @@ import type { Config } from '@repo/config'
 import type { ScopeRecord } from '@repo/db'
 
 import type { SessionData } from '../session/session.js'
+import { MEMORY_TOOLS, memoryAccess, memoryDirFor } from './claude-home.js'
 import { buildSystemPrompt } from './prompt.js'
 
 /** Tools that never need confirmation; everything else goes through canUseTool. */
@@ -34,11 +35,47 @@ export function workingDirectoryOf(
   return session.cwd ?? scope?.cwd ?? null
 }
 
+/** The auto-memory directory Claude may use here, or null when memory is off. */
+export function memoryDirOf(
+  config: Config,
+  scope: ScopeRecord | undefined,
+  session: SessionData,
+): string | null {
+  if (!(scope?.memory ?? config.defaults.memory)) return null
+  return memoryDirFor(config.claudeDir, workingDirectoryOf(session, scope) ?? config.chatSandboxDir)
+}
+
+const CHAT_ONLY_FILE_DENIED =
+  'This channel is in chat-only mode: files outside your memory directory are not available.'
+
+/**
+ * Memory files never need confirmation; in chat-only mode every other path is refused outright,
+ * since the file tools are only there for memory.
+ */
+function withMemoryAccess(
+  canUseTool: CanUseTool,
+  memoryDir: string,
+  isChatOnly: boolean,
+): CanUseTool {
+  return (toolName, toolInput, options) => {
+    const access = memoryAccess(toolName, toolInput, memoryDir)
+    if (access === 'memory') return Promise.resolve({ behavior: 'allow', updatedInput: toolInput })
+    if (isChatOnly && access === 'elsewhere') {
+      return Promise.resolve({ behavior: 'deny', message: CHAT_ONLY_FILE_DENIED })
+    }
+    return canUseTool(toolName, toolInput, options)
+  }
+}
+
 export function buildQueryOptions(input: QueryOptionsInput): Options {
   const { config, scope, session } = input
   const cwd = workingDirectoryOf(session, scope)
   const isChatOnly = cwd === null
+  const memoryDir = memoryDirOf(config, scope, session)
   const chatTools = [...config.defaults.chatAllowedTools]
+  // The file tools are offered for memory only: they stay out of allowedTools so each call is
+  // checked against the memory directory.
+  const chatOffered = memoryDir === null ? chatTools : [...new Set([...chatTools, ...MEMORY_TOOLS])]
   const workspaceTools = [...(scope?.allowedTools ?? config.defaults.allowedTools)]
   const autoAllowed = workspaceTools.filter((tool) => READ_ONLY_TOOLS.has(tool))
   const loadProjectSettings = scope?.loadProjectSettings ?? config.defaults.loadProjectSettings
@@ -47,7 +84,7 @@ export function buildQueryOptions(input: QueryOptionsInput): Options {
     cwd: cwd ?? config.chatSandboxDir,
     model: session.model,
     permissionMode: session.permissionMode,
-    tools: isChatOnly ? chatTools : workspaceTools,
+    tools: isChatOnly ? chatOffered : workspaceTools,
     allowedTools: isChatOnly
       ? chatTools
       : [...autoAllowed, ...(input.bridgeServer ? [SEND_FILE_TOOL] : [])],
@@ -58,9 +95,17 @@ export function buildQueryOptions(input: QueryOptionsInput): Options {
       platform: session.ref.platform,
       isChatOnly,
       scopeInstructions: scope?.systemPrompt ?? null,
+      hasMemory: memoryDir !== null,
     }),
+    settings:
+      memoryDir === null
+        ? { autoMemoryEnabled: false }
+        : { autoMemoryEnabled: true, autoMemoryDirectory: memoryDir },
     settingSources: !isChatOnly && loadProjectSettings ? ['project'] : [],
-    canUseTool: input.canUseTool,
+    canUseTool:
+      memoryDir === null
+        ? input.canUseTool
+        : withMemoryAccess(input.canUseTool, memoryDir, isChatOnly),
     includePartialMessages: true,
     maxTurns: config.limits.maxTurns,
     maxBudgetUsd: config.limits.maxBudgetUsdPerTurn,

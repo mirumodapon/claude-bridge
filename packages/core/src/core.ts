@@ -14,6 +14,7 @@ import {
 } from './access/policy.js'
 import type { AgentFactory } from './agent/factory.js'
 import { parsePassthrough } from './agent/passthrough.js'
+import { findTranscripts, type TranscriptInfo } from './agent/transcripts.js'
 import { createFileAttachmentStore } from './attachments/file-store.js'
 import { type AttachmentStore, prepareContent } from './attachments/prepare.js'
 import { builtinCommands } from './commands/builtin/index.js'
@@ -56,6 +57,8 @@ export interface CoreDeps {
   readonly fs?: SendableFs
   readonly attachments?: AttachmentStore
   readonly pairingCode?: () => string
+  /** Looks up Claude Code transcripts by id prefix; defaults to scanning `config.claudeDir`. */
+  readonly findTranscripts?: (prefix: string) => Promise<readonly TranscriptInfo[]>
 }
 
 const nodeSendableFs: SendableFs = { realpath, stat }
@@ -198,6 +201,8 @@ export function createCore(deps: CoreDeps): Core {
     submit,
     confirm,
     realpath: deps.realpath ?? realpath,
+    findTranscripts:
+      deps.findTranscripts ?? ((prefix) => findTranscripts(config.claudeDir, prefix)),
     notify: (ref, text) => adapterFor(ref).notify(ref, text),
     commandSet: () => registry.set(),
   })) {

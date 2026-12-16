@@ -87,6 +87,11 @@ export function sessionCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
         `**權限模式**：${MODE_LABELS[snapshot.permissionMode]}`,
         `**排隊**：${snapshot.queueLength}`,
         `**累計費用**：${formatUsd(snapshot.totalCostUsd)}`,
+        ...(snapshot.agentSessionId
+          ? [
+              `**Session ID**：\`${snapshot.agentSessionId}\`（\`/${deps.config.commands.name} session show\` 看怎麼在電腦上接續）`,
+            ]
+          : []),
       ]
       if (snapshot.title) lines.unshift(`**標題**：${snapshot.title}`)
       await ctx.reply(lines.join('\n'), { ephemeral: true })

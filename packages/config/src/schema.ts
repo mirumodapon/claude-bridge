@@ -43,6 +43,9 @@ export interface Env {
   readonly LOG_LEVEL: LogLevel
   /** Port for the HTTP health check; unset disables it. */
   readonly BRIDGE_HEALTH_PORT?: number | undefined
+  /** Where Claude Code keeps its sessions and memory; defaults to ~/.claude. */
+  readonly CLAUDE_CONFIG_DIR?: string | undefined
+  readonly HOME?: string | undefined
 }
 
 export interface FileConfig {
@@ -55,6 +58,7 @@ export interface FileConfig {
     readonly allowedTools: readonly string[]
     readonly chatAllowedTools: readonly string[]
     readonly loadProjectSettings: boolean
+    readonly memory: boolean
   }
   readonly limits: {
     readonly maxWarmSessions: number
@@ -114,6 +118,8 @@ export const EnvSchema: z.ZodType<Env> = z.object({
     emptyToUndefined,
     z.coerce.number().int().min(1).max(65_535).optional(),
   ),
+  CLAUDE_CONFIG_DIR: optionalEnvString,
+  HOME: optionalEnvString,
 })
 
 const nonEmptyString = z.string().min(1, 'must not be empty')
@@ -133,6 +139,7 @@ export const FileConfigSchema: z.ZodType<FileConfig> = z.strictObject({
       allowedTools: stringList(DEFAULT_ALLOWED_TOOLS),
       chatAllowedTools: stringList(DEFAULT_CHAT_ALLOWED_TOOLS),
       loadProjectSettings: z.boolean().default(false),
+      memory: z.boolean().default(true),
     })
     .prefault({}),
   limits: z

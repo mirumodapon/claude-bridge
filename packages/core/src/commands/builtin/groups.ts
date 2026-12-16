@@ -14,3 +14,4 @@ export const MEMBER_GROUP: CommandGroup = {
 export const DM_GROUP: CommandGroup = { name: 'dm', description: '私訊的權限' }
 
 export const ON_OFF = ['on', 'off'] as const
+export const ON_OFF_DEFAULT = ['on', 'off', 'default'] as const
