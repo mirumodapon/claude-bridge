@@ -144,6 +144,12 @@ export interface SessionDeps {
   readonly buildOptions: (session: SessionData) => Options
   readonly onChange: (snapshot: SessionSnapshot) => void
   readonly onTurnFinished: (turn: FinishedTurn) => void
+  /**
+   * The last conversation entry in this session's transcript. When it moves between turns,
+   * someone else continued the session (e.g. `claude --resume`), and the next turn resumes from
+   * the transcript instead of the process's own memory.
+   */
+  readonly transcriptMark?: () => string | null
   readonly onPermissionDecision?: (record: PermissionDecisionRecord) => void
 }
 
@@ -193,6 +199,8 @@ export class Session {
   #queue: QueuedMessage[] = []
   #costBaselineUsd: number
   #pendingPermissions = 0
+  /** transcriptMark() when the running process last finished a turn; undefined when cold. */
+  #seenMark: string | null | undefined = undefined
   readonly #retryable = new Map<string, RetryableTurn>()
 
   constructor(data: SessionData, deps: SessionDeps) {
@@ -459,6 +467,16 @@ export class Session {
     )
 
     let run = this.#run
+    if (run && this.#isContinuedElsewhere()) {
+      turn.log.info({}, 'transcript continued elsewhere, resuming from it')
+      this.#discardRun(run)
+      run = null
+      void this.#deps.platform
+        .notify(this.ref, MESSAGES.continuedElsewhere)
+        .catch((error: unknown) => {
+          this.#log.warn({ err: error }, 'continued elsewhere notice failed')
+        })
+    }
     if (run) {
       this.#transition('running')
     } else {
@@ -526,6 +544,7 @@ export class Session {
       turn.log.warn({ kind: event.kind, errors: result.errors }, 'turn failed')
     }
     this.#closeTurn(turn, event, costUsd)
+    this.#seenMark = this.#deps.transcriptMark?.()
     if (this.#state === 'running' || this.#state === 'starting') this.#transition('idle')
     this.#emitChange()
     this.#startNextTurn()
@@ -562,8 +581,25 @@ export class Session {
     return cost
   }
 
+  #isContinuedElsewhere(): boolean {
+    if (this.#seenMark === undefined || this.#deps.transcriptMark === undefined) return false
+    return this.#deps.transcriptMark() !== this.#seenMark
+  }
+
+  /** Closes an idle process so the next start resumes from the transcript. */
+  #discardRun(run: Run): void {
+    this.#run = null
+    this.#seenMark = undefined
+    this.#pendingPermissions = 0
+    run.input.close()
+    closeQuietly(run.query, this.#log)
+    this.#costBaselineUsd = 0
+    this.#transition('cold')
+  }
+
   #endRun(run: Run, error: unknown, kind: 'process_crash' | 'interrupted'): void {
     this.#run = null
+    this.#seenMark = undefined
     this.#pendingPermissions = 0
     run.input.close()
     closeQuietly(run.query, this.#log)

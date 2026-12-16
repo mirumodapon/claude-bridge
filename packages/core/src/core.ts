@@ -15,6 +15,7 @@ import {
 import type { AgentFactory } from './agent/factory.js'
 import { parsePassthrough } from './agent/passthrough.js'
 import { markForResume } from './agent/resume-listing.js'
+import { lastCliEntryId } from './agent/transcript-mark.js'
 import { findTranscripts, type TranscriptInfo } from './agent/transcripts.js'
 import { createFileAttachmentStore } from './attachments/file-store.js'
 import { type AttachmentStore, prepareContent } from './attachments/prepare.js'
@@ -62,6 +63,8 @@ export interface CoreDeps {
   readonly findTranscripts?: (prefix: string) => Promise<readonly TranscriptInfo[]>
   /** Defaults to patching the transcript on disk (see agent/resume-listing.ts). */
   readonly markForResume?: (transcriptPath: string) => Promise<boolean>
+  /** Defaults to reading the transcript's tail (see agent/transcript-mark.ts). */
+  readonly readTranscriptMark?: (transcriptPath: string) => string | null
 }
 
 const nodeSendableFs: SendableFs = { realpath, stat }
@@ -120,6 +123,7 @@ export function createCore(deps: CoreDeps): Core {
     logger,
     platformFor: adapterFor,
     markForResume: deps.markForResume ?? markForResume,
+    readTranscriptMark: deps.readTranscriptMark ?? lastCliEntryId,
     checkSendable: (path) =>
       assertSendable(
         path,

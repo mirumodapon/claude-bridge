@@ -46,6 +46,8 @@ export interface SessionManagerDeps {
   readonly platformFor: (ref: ConversationRef) => RendererFactory
   /** Lets `claude --resume` list a transcript (defaults.showInClaudeResume). */
   readonly markForResume?: (transcriptPath: string) => Promise<boolean>
+  /** Reads the last conversation entry of a transcript (see Session's transcriptMark). */
+  readonly readTranscriptMark?: (transcriptPath: string) => string | null
 }
 
 export type AssignResult =
@@ -287,6 +289,7 @@ export class SessionManager {
             rule: record.rule,
           },
         }),
+      transcriptMark: () => this.#transcriptMark(session),
       onTurnFinished: (turn) => {
         this.#markForResume(session)
         db.turns.insert({
@@ -304,14 +307,26 @@ export class SessionManager {
     return session
   }
 
-  #markForResume(session: Session): void {
-    const { config, db, logger, markForResume } = this.#deps
-    const snapshot = session.snapshot()
-    if (!config.defaults.showInClaudeResume || markForResume === undefined) return
-    if (snapshot.agentSessionId === null) return
+  /** Where Claude Code keeps the transcript of a session, or null before its first turn. */
+  #transcriptPath(snapshot: SessionData): string | null {
+    const { config, db } = this.#deps
+    if (snapshot.agentSessionId === null) return null
     const cwd =
       workingDirectoryOf(snapshot, db.scopes.get(scopeKey(snapshot.ref))) ?? config.chatSandboxDir
-    const path = join(projectDirFor(config.claudeDir, cwd), `${snapshot.agentSessionId}.jsonl`)
+    return join(projectDirFor(config.claudeDir, cwd), `${snapshot.agentSessionId}.jsonl`)
+  }
+
+  #transcriptMark(session: Session): string | null {
+    const read = this.#deps.readTranscriptMark
+    const path = this.#transcriptPath(session.snapshot())
+    return read === undefined || path === null ? null : read(path)
+  }
+
+  #markForResume(session: Session): void {
+    const { config, logger, markForResume } = this.#deps
+    if (!config.defaults.showInClaudeResume || markForResume === undefined) return
+    const path = this.#transcriptPath(session.snapshot())
+    if (path === null) return
     markForResume(path).catch((error: unknown) => {
       logger.warn({ err: error, path }, 'marking the transcript for claude --resume failed')
     })
