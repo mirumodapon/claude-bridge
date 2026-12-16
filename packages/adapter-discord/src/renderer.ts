@@ -6,10 +6,12 @@ import {
   type RenderEvent,
   type RendererOptions,
   type ResponseRenderer,
+  type TurnActionKind,
   assertNever,
   withTimeout,
 } from '@repo/core'
 import { toDiscordUserId } from './conversation.js'
+import { formatTurnCustomId } from './custom-id.js'
 import {
   type LayoutLimits,
   MAX_VISIBLE_TOOLS,
@@ -54,8 +56,11 @@ export interface LiveRendererDeps {
 interface LiveMessage {
   readonly id: string | null
   rendered: string
+  renderedButtons: string
   lastWriteAt: number
 }
+
+type TurnButtons = Readonly<Record<TurnActionKind, MessageButton>>
 
 export const SAFETY_MARGIN_CHARS = 100
 export const HEADER_MAX_LENGTH = 600
@@ -72,9 +77,30 @@ function runningTool(id: string, summary: string): ToolLine {
   return { id, summary, state: 'running' }
 }
 
+function buttonsKey(buttons: readonly MessageButton[] | undefined): string {
+  return buttons?.map((button) => button.customId).join(' ') ?? ''
+}
+
+function toTurnButtons(turnId: string): TurnButtons {
+  return {
+    stop: {
+      customId: formatTurnCustomId('stop', turnId),
+      label: MESSAGES.turnStopButton,
+      style: 'danger',
+    },
+    retry: {
+      customId: formatTurnCustomId('retry', turnId),
+      label: MESSAGES.turnRetryButton,
+      style: 'primary',
+    },
+  }
+}
+
 class LiveRenderer implements ResponseRenderer {
   readonly #deps: LiveRendererDeps
   readonly #limits: LayoutLimits
+  readonly #turnButtons: TurnButtons | null
+  #action: TurnActionKind | null = null
   #status: string = MESSAGES.statusThinking
   #tools: readonly ToolLine[] = []
   #text = ''
@@ -95,6 +121,18 @@ class LiveRenderer implements ResponseRenderer {
     this.#limits = {
       maxLength,
       headerMaxLength: Math.min(HEADER_MAX_LENGTH, Math.floor(maxLength / HEADER_SHARE_DIVISOR)),
+    }
+    this.#turnButtons = this.#createTurnButtons()
+  }
+
+  #createTurnButtons(): TurnButtons | null {
+    const { turnId } = this.#deps.options
+    if (turnId === undefined) return null
+    try {
+      return toTurnButtons(turnId)
+    } catch (error) {
+      this.#deps.logger.warn({ err: error, turnId }, 'turn buttons disabled for this turn')
+      return null
     }
   }
 
@@ -130,6 +168,8 @@ class LiveRenderer implements ResponseRenderer {
   }
 
   #apply(event: RenderEvent): void {
+    // Any progress ends a stall, so the stop button only lives until the next event.
+    if (!this.#isFinished) this.#action = null
     switch (event.type) {
       case 'ack':
         this.#status =
@@ -164,6 +204,7 @@ class LiveRenderer implements ResponseRenderer {
         return
       case 'stalled':
         this.#status = MESSAGES.statusStalled(Math.round(event.sinceMs / MS_PER_SECOND))
+        if (!this.#isFinished) this.#action = 'stop'
         return
       case 'done':
         this.#finish(
@@ -173,6 +214,7 @@ class LiveRenderer implements ResponseRenderer {
         return
       case 'error':
         this.#finish(MESSAGES.statusError(event.message))
+        this.#action = event.retryable ? 'retry' : null
         this.#outbox.push({ content: MESSAGES.statusError(event.message), mentionUserIds: [] })
         return
       default:
@@ -230,11 +272,12 @@ class LiveRenderer implements ResponseRenderer {
     const layout = this.#layout()
     for (const [index, desired] of layout.entries()) {
       const existing = this.#messages[index]
+      const buttons = this.#buttonsFor(index)
       if (!existing) {
-        await this.#sendLive(index, desired)
-      } else if (existing.id !== null && existing.rendered !== desired) {
+        await this.#sendLive(index, desired, buttons)
+      } else if (existing.id !== null && this.#isStale(existing, desired, buttons)) {
         if (isForced || this.#isEditDue(existing))
-          await this.#editLive(existing.id, existing, desired)
+          await this.#editLive(existing.id, existing, desired, buttons)
       }
     }
     for (let next = this.#outbox.shift(); next; next = this.#outbox.shift()) {
@@ -255,25 +298,56 @@ class LiveRenderer implements ResponseRenderer {
     )
   }
 
+  /** Buttons for the live message at `index`; `undefined` means the renderer never manages them. */
+  #buttonsFor(index: number): readonly MessageButton[] | undefined {
+    if (index !== 0 || this.#turnButtons === null) return undefined
+    return this.#action === null ? [] : [this.#turnButtons[this.#action]]
+  }
+
+  #isStale(
+    message: LiveMessage,
+    content: string | undefined,
+    buttons: readonly MessageButton[] | undefined,
+  ): boolean {
+    return message.rendered !== content || message.renderedButtons !== buttonsKey(buttons)
+  }
+
   #isEditDue(message: LiveMessage): boolean {
     return this.#deps.clock.now() - message.lastWriteAt >= this.#deps.minEditIntervalMs
   }
 
-  async #sendLive(index: number, content: string): Promise<void> {
+  async #sendLive(
+    index: number,
+    content: string,
+    buttons: readonly MessageButton[] | undefined,
+  ): Promise<void> {
     const replyTo = index === 0 ? this.#deps.options.replyToMessageId : undefined
-    const id = await this.#send(
-      replyTo === undefined
-        ? { content, mentionUserIds: [] }
-        : { content, replyToMessageId: replyTo, mentionUserIds: [] },
-    )
-    this.#messages[index] = { id, rendered: content, lastWriteAt: this.#deps.clock.now() }
+    const message: OutgoingMessage = {
+      content,
+      mentionUserIds: [],
+      ...(replyTo === undefined ? {} : { replyToMessageId: replyTo }),
+      ...(buttons && buttons.length > 0 ? { buttons } : {}),
+    }
+    const id = await this.#send(message)
+    this.#messages[index] = {
+      id,
+      rendered: content,
+      renderedButtons: buttonsKey(buttons),
+      lastWriteAt: this.#deps.clock.now(),
+    }
   }
 
-  async #editLive(id: string, message: LiveMessage, content: string): Promise<void> {
+  async #editLive(
+    id: string,
+    message: LiveMessage,
+    content: string,
+    buttons: readonly MessageButton[] | undefined,
+  ): Promise<void> {
     message.rendered = content
+    message.renderedButtons = buttonsKey(buttons)
     message.lastWriteAt = this.#deps.clock.now()
     try {
-      await this.#deps.sink.edit(id, content)
+      await this.#deps.sink.edit(id, content, buttons)
     } catch (error) {
       this.#deps.logger.warn({ err: error, messageId: id }, 'failed to edit live message')
     }
@@ -296,7 +370,8 @@ class LiveRenderer implements ResponseRenderer {
     const layout = this.#layout()
     let dueAt = Number.POSITIVE_INFINITY
     for (const [index, message] of this.#messages.entries()) {
-      if (message.id === null || message.rendered === layout[index]) continue
+      if (message.id === null || !this.#isStale(message, layout[index], this.#buttonsFor(index)))
+        continue
       dueAt = Math.min(dueAt, message.lastWriteAt + this.#deps.minEditIntervalMs)
     }
     if (dueAt === Number.POSITIVE_INFINITY) return

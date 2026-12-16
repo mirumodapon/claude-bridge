@@ -1,6 +1,11 @@
 import { FakeClock, type RendererOptions, TestLogger } from '@repo/core'
 import { describe, expect, it } from 'vitest'
-import { type MessageSink, type OutgoingMessage, createLiveRenderer } from './renderer.js'
+import {
+  type MessageButton,
+  type MessageSink,
+  type OutgoingMessage,
+  createLiveRenderer,
+} from './renderer.js'
 
 interface SinkCall {
   readonly kind: 'send' | 'edit'
@@ -8,6 +13,7 @@ interface SinkCall {
   readonly id: string
   readonly content: string
   readonly message?: OutgoingMessage
+  readonly buttons?: readonly MessageButton[]
 }
 
 class FakeSink implements MessageSink {
@@ -15,6 +21,8 @@ class FakeSink implements MessageSink {
   typingCount = 0
   isFailing = false
   readonly #clock: FakeClock
+  /** What Discord would show: the buttons currently attached to each message. */
+  readonly #buttons = new Map<string, readonly MessageButton[]>()
   #nextId = 1
 
   constructor(clock: FakeClock) {
@@ -33,17 +41,29 @@ class FakeSink implements MessageSink {
     return this.calls.findLast((call) => call.id === id)?.content
   }
 
+  buttonsOf(id: string): readonly MessageButton[] {
+    return this.#buttons.get(id) ?? []
+  }
+
   send(message: OutgoingMessage): Promise<string> {
     if (this.isFailing) throw new Error('discord down')
     const id = `msg-${this.#nextId}`
     this.#nextId += 1
     this.calls.push({ kind: 'send', at: this.#clock.now(), id, content: message.content, message })
+    this.#buttons.set(id, message.buttons ?? [])
     return Promise.resolve(id)
   }
 
-  edit(id: string, content: string): Promise<void> {
+  edit(id: string, content: string, buttons?: readonly MessageButton[]): Promise<void> {
     if (this.isFailing) return Promise.reject(new Error('discord down'))
-    this.calls.push({ kind: 'edit', at: this.#clock.now(), id, content })
+    this.calls.push({
+      kind: 'edit',
+      at: this.#clock.now(),
+      id,
+      content,
+      ...(buttons ? { buttons } : {}),
+    })
+    if (buttons) this.#buttons.set(id, buttons)
     return Promise.resolve()
   }
 
@@ -310,5 +330,170 @@ describe('live renderer', () => {
     await settle()
 
     expect(sink.calls).toHaveLength(1)
+  })
+})
+
+describe('live renderer turn buttons', () => {
+  const STOP: MessageButton = { customId: 'turn:stop:t1', label: '中斷', style: 'danger' }
+  const RETRY: MessageButton = { customId: 'turn:retry:t1', label: '重試', style: 'primary' }
+
+  it('shows a stop button while stalled and removes it on progress', async () => {
+    const { sink, renderer, advance } = setup({ turnId: 't1' })
+    renderer.push({ type: 'ack' })
+    await settle()
+
+    expect(sink.sends[0]?.message?.buttons).toBeUndefined()
+
+    renderer.push({ type: 'stalled', sinceMs: 120_000 })
+    await advance(1000)
+
+    expect(sink.buttonsOf('msg-1')).toEqual([STOP])
+
+    renderer.push({ type: 'text_delta', text: 'back' })
+    await advance(1000)
+
+    expect(sink.latest('msg-1')).toBe('⏳ 思考中…\n\nback')
+    expect(sink.buttonsOf('msg-1')).toEqual([])
+  })
+
+  it.each([
+    { type: 'tool_start', id: 'x', name: 'Read', summary: '📖 a' },
+    { type: 'tool_end', id: 'x', ok: true },
+    { type: 'permission_wait', tool: 'Bash' },
+  ] as const)('ends the stall on $type', async (event) => {
+    const { sink, renderer, advance } = setup({ turnId: 't1' })
+    renderer.push({ type: 'ack' })
+    renderer.push({ type: 'stalled', sinceMs: 60_000 })
+    await advance(1000)
+
+    expect(sink.buttonsOf('msg-1')).toEqual([STOP])
+
+    renderer.push(event)
+    await advance(1000)
+
+    expect(sink.buttonsOf('msg-1')).toEqual([])
+  })
+
+  it('puts the stop button on the first message only', async () => {
+    const { sink, renderer, advance } = setup({ turnId: 't1' }, 400)
+    renderer.push({ type: 'ack' })
+    renderer.push({ type: 'text_delta', text: 'word '.repeat(200) })
+    await settle()
+    renderer.push({ type: 'stalled', sinceMs: 60_000 })
+    await advance(1000)
+
+    expect(sink.sends.length).toBeGreaterThan(1)
+    expect(sink.buttonsOf('msg-1')).toEqual([STOP])
+    for (const send of sink.sends.slice(1)) expect(sink.buttonsOf(send.id)).toEqual([])
+  })
+
+  it('throttles button changes with the content edits', async () => {
+    const { sink, renderer, advance } = setup({ turnId: 't1' })
+    renderer.push({ type: 'ack' })
+    await settle()
+
+    renderer.push({ type: 'stalled', sinceMs: 60_000 })
+    await advance(999)
+
+    expect(sink.edits).toHaveLength(0)
+
+    await advance(1)
+
+    expect(sink.edits).toHaveLength(1)
+    expect(sink.edits[0]?.buttons).toEqual([STOP])
+  })
+
+  it('removes the stop button when the turn finishes while stalled', async () => {
+    const { sink, renderer, advance } = setup({ turnId: 't1' })
+    renderer.push({ type: 'ack' })
+    renderer.push({ type: 'stalled', sinceMs: 60_000 })
+    await advance(1000)
+    renderer.push({ type: 'done', durationMs: 70_000, model: 'm' })
+
+    await renderer.close()
+
+    expect(sink.latest('msg-1')).toBe('✅ 完成 · 1 分 10 秒')
+    expect(sink.buttonsOf('msg-1')).toEqual([])
+  })
+
+  it('shows a retry button on a retryable error that survives close', async () => {
+    const { sink, renderer, clock } = setup({ turnId: 't1' })
+    renderer.push({ type: 'ack' })
+    await settle()
+    renderer.push({ type: 'text_delta', text: 'partial' })
+    await settle()
+    renderer.push({ type: 'error', kind: 'overloaded', message: '服務忙碌', retryable: true })
+
+    await renderer.close()
+
+    expect(sink.latest('msg-1')).toBe('❌ 服務忙碌\n\npartial')
+    expect(sink.buttonsOf('msg-1')).toEqual([RETRY])
+    expect(sink.sends[1]?.message?.buttons).toBeUndefined()
+    expect(clock.pendingTimers).toBe(0)
+  })
+
+  it('sends the retry button with the first message when the turn fails immediately', async () => {
+    const { sink, renderer } = setup({ turnId: 't1' })
+    renderer.push({ type: 'error', kind: 'overloaded', message: '服務忙碌', retryable: true })
+
+    await renderer.close()
+
+    expect(sink.sends[0]?.message?.buttons).toEqual([RETRY])
+  })
+
+  it('replaces the stop button with retry on a retryable error', async () => {
+    const { sink, renderer, advance } = setup({ turnId: 't1' })
+    renderer.push({ type: 'ack' })
+    renderer.push({ type: 'stalled', sinceMs: 60_000 })
+    await advance(1000)
+    renderer.push({ type: 'error', kind: 'timeout', message: '超過時間上限', retryable: true })
+    renderer.push({ type: 'stalled', sinceMs: 90_000 })
+
+    await renderer.close()
+
+    expect(sink.buttonsOf('msg-1')).toEqual([RETRY])
+  })
+
+  it('leaves no buttons on a non-retryable error or done', async () => {
+    for (const final of [
+      { type: 'error', kind: 'budget', message: '超過預算', retryable: false },
+      { type: 'done', durationMs: 1000, model: 'm' },
+    ] as const) {
+      const { sink, renderer, advance } = setup({ turnId: 't1' })
+      renderer.push({ type: 'ack' })
+      renderer.push({ type: 'stalled', sinceMs: 60_000 })
+      await advance(1000)
+      renderer.push(final)
+
+      await renderer.close()
+
+      expect(sink.buttonsOf('msg-1')).toEqual([])
+    }
+  })
+
+  it('never touches buttons without a turn id', async () => {
+    const { sink, renderer, advance } = setup()
+    renderer.push({ type: 'ack' })
+    renderer.push({ type: 'stalled', sinceMs: 60_000 })
+    await advance(1000)
+    renderer.push({ type: 'error', kind: 'overloaded', message: '服務忙碌', retryable: true })
+
+    await renderer.close()
+
+    expect(sink.calls.every((call) => call.buttons === undefined)).toBe(true)
+    expect(sink.calls.every((call) => call.message?.buttons === undefined)).toBe(true)
+  })
+
+  it('disables buttons and logs when the turn id cannot be encoded', async () => {
+    const { sink, renderer, logger } = setup({ turnId: 'not valid' })
+    renderer.push({ type: 'ack' })
+    renderer.push({ type: 'error', kind: 'overloaded', message: '服務忙碌', retryable: true })
+
+    await renderer.close()
+
+    expect(sink.buttonsOf('msg-1')).toEqual([])
+    expect(
+      logger.entries.some((entry) => entry.msg === 'turn buttons disabled for this turn'),
+    ).toBe(true)
   })
 })
