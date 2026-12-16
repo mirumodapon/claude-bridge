@@ -1,0 +1,90 @@
+import type { CommandInvocation, CommandSpec } from './commands/spec.js'
+import type { RendererOptions, ResponseRenderer } from './render.js'
+
+export type Platform = 'discord' | 'slack' | 'telegram'
+
+export interface ConversationRef {
+  readonly platform: Platform
+  readonly spaceId: string
+  readonly channelId: string
+  readonly threadId?: string
+}
+
+export const sessionKey = (ref: ConversationRef): string =>
+  [ref.platform, ref.spaceId, ref.channelId, ref.threadId ?? '-'].join(':')
+
+export const scopeKey = (ref: ConversationRef): string =>
+  [ref.platform, ref.spaceId, ref.channelId].join(':')
+
+export interface UserRef {
+  readonly id: string
+  readonly name: string
+}
+
+export interface AttachmentRef {
+  readonly id: string
+  readonly name: string
+  readonly contentType?: string
+  readonly sizeBytes: number
+  fetch(): Promise<Buffer>
+}
+
+export interface IncomingMessage {
+  readonly ref: ConversationRef
+  readonly messageId: string
+  readonly author: UserRef
+  readonly text: string
+  readonly attachments: readonly AttachmentRef[]
+  readonly addressedToBot: boolean
+  readonly receivedAt: Date
+}
+
+export interface PlatformCapabilities {
+  readonly threads: boolean
+  readonly buttons: boolean
+  readonly editMessages: boolean
+  readonly maxMessageLength: number
+  readonly minEditIntervalMs: number
+  readonly typingIndicator: boolean
+}
+
+export interface AdapterHandlers {
+  onMessage(msg: IncomingMessage): void
+  onCommand(inv: CommandInvocation): void
+}
+
+export type AskChoiceStyle = 'primary' | 'danger' | 'neutral'
+
+export interface AskChoice {
+  readonly id: string
+  readonly label: string
+  readonly style: AskChoiceStyle
+}
+
+export interface AskPrompt {
+  readonly title: string
+  readonly body: string
+  readonly detail?: string
+  readonly choices: readonly AskChoice[]
+  readonly allowedUserIds?: readonly string[]
+}
+
+export interface AskAnswer {
+  readonly choiceId: string
+  readonly userId: string
+}
+
+export interface PlatformAdapter {
+  readonly platform: Platform
+  readonly capabilities: PlatformCapabilities
+
+  start(handlers: AdapterHandlers): Promise<void>
+  stop(): Promise<void>
+  /** Returns `from.ref` unchanged when the platform has no threads. */
+  openThread(from: IncomingMessage, title: string): Promise<ConversationRef>
+  createRenderer(ref: ConversationRef, opts: RendererOptions): ResponseRenderer
+  /** Rejects when the prompt times out or `signal` aborts. */
+  ask(ref: ConversationRef, prompt: AskPrompt, signal: AbortSignal): Promise<AskAnswer>
+  notify(ref: ConversationRef, text: string): Promise<void>
+  registerCommands(commands: readonly CommandSpec[]): Promise<void>
+}

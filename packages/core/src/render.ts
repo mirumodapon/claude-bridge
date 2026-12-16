@@ -1,0 +1,46 @@
+export type ErrorKind =
+  | 'interrupted'
+  | 'timeout'
+  | 'overloaded'
+  | 'max_turns'
+  | 'budget'
+  | 'process_crash'
+  | 'internal'
+
+export type RenderEvent =
+  | { readonly type: 'ack'; readonly queuePosition?: number }
+  | { readonly type: 'text_delta'; readonly text: string }
+  | { readonly type: 'text_block_end' }
+  | {
+      readonly type: 'tool_start'
+      readonly id: string
+      readonly name: string
+      readonly summary: string
+    }
+  | { readonly type: 'tool_end'; readonly id: string; readonly ok: boolean }
+  | { readonly type: 'permission_wait'; readonly tool: string }
+  | { readonly type: 'stalled'; readonly sinceMs: number }
+  | {
+      readonly type: 'done'
+      readonly durationMs: number
+      readonly costUsd?: number
+      readonly model: string
+    }
+  | {
+      readonly type: 'error'
+      readonly kind: ErrorKind
+      readonly message: string
+      readonly retryable: boolean
+    }
+
+export interface RendererOptions {
+  readonly replyToMessageId?: string
+  readonly mentionUserIdOnDone?: string
+}
+
+export interface ResponseRenderer {
+  /** Never blocks; the renderer queues and throttles platform calls itself. */
+  push(event: RenderEvent): void
+  /** Always resolves; platform errors are logged, never thrown. */
+  close(): Promise<void>
+}

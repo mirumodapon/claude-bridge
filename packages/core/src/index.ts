@@ -1,3 +1,28 @@
+export type { AgentFactory, AgentQuery, AgentStartParams } from './agent/factory.js'
+export type {
+  CommandContext,
+  CommandInvocation,
+  CommandSpec,
+  PermissionLevel,
+  ReplyOptions,
+} from './commands/spec.js'
+export {
+  type AdapterHandlers,
+  type AskAnswer,
+  type AskChoice,
+  type AskChoiceStyle,
+  type AskPrompt,
+  type AttachmentRef,
+  type ConversationRef,
+  type IncomingMessage,
+  type Platform,
+  type PlatformAdapter,
+  type PlatformCapabilities,
+  type UserRef,
+  scopeKey,
+  sessionKey,
+} from './platform.js'
+export type { ErrorKind, RenderEvent, RendererOptions, ResponseRenderer } from './render.js'
 export { assertNever } from './shared/assert.js'
 export { type Clock, systemClock } from './shared/clock.js'
 export { AppError, type AppErrorOptions, type ErrorCode } from './shared/errors.js'
