@@ -1,13 +1,17 @@
-import type { CanUseTool } from '@anthropic-ai/claude-agent-sdk'
+import { realpath, stat } from 'node:fs/promises'
+import { join } from 'node:path'
+
 import type { Config } from '@repo/config'
 import type { Database } from '@repo/db'
 
 import { type AccessContext, checkMessage } from './access/policy.js'
 import type { AgentFactory } from './agent/factory.js'
-import { denyUnconfirmedTools } from './agent/options.js'
-import { formatMessageText } from './agent/prompt.js'
+import { parsePassthrough } from './agent/passthrough.js'
+import { createFileAttachmentStore } from './attachments/file-store.js'
+import { type AttachmentStore, prepareContent } from './attachments/prepare.js'
 import { builtinCommands } from './commands/builtin/index.js'
 import { CommandRegistry } from './commands/registry.js'
+import type { SubmitResult } from './commands/builtin/deps.js'
 import type { CommandSpec } from './commands/spec.js'
 import { MESSAGES } from './messages.js'
 import {
@@ -16,12 +20,18 @@ import {
   type Platform,
   type PlatformAdapter,
   scopeKey,
+  sessionKey,
 } from './platform.js'
 import { SessionManager } from './session/manager.js'
 import type { Clock } from './shared/clock.js'
 import { AppError } from './shared/errors.js'
 import type { IdGenerator } from './shared/ids.js'
 import type { Logger } from './shared/logger.js'
+import { withTimeout } from './shared/timeout.js'
+import type { RealPath } from './workspace/paths.js'
+import { assertSendable, type SendableFs } from './workspace/sendable.js'
+
+const CONFIRM_TIMEOUT_MS = 60_000
 
 export interface CoreDeps {
   readonly config: Config
@@ -31,8 +41,12 @@ export interface CoreDeps {
   readonly clock: Clock
   readonly ids: IdGenerator
   readonly logger: Logger
-  readonly canUseTool?: CanUseTool
+  readonly realpath?: RealPath
+  readonly fs?: SendableFs
+  readonly attachments?: AttachmentStore
 }
+
+const nodeSendableFs: SendableFs = { realpath, stat }
 
 export interface Core {
   start(): Promise<void>
@@ -43,6 +57,8 @@ export interface Core {
 
 export function createCore(deps: CoreDeps): Core {
   const { config, db, clock, logger } = deps
+  const inboxDir = join(config.dataDir, 'inbox')
+  const attachments = deps.attachments ?? createFileAttachmentStore(inboxDir, clock)
   const adapters = new Map<Platform, PlatformAdapter>(deps.adapters.map((a) => [a.platform, a]))
 
   const adapterFor = (ref: ConversationRef): PlatformAdapter => {
@@ -70,16 +86,89 @@ export function createCore(deps: CoreDeps): Core {
     clock,
     ids: deps.ids,
     logger,
-    canUseTool: deps.canUseTool ?? denyUnconfirmedTools,
     platformFor: adapterFor,
+    checkSendable: (path) =>
+      assertSendable(
+        path,
+        {
+          dataDir: config.dataDir,
+          inboxDir,
+          configPath: config.configPath,
+          maxBytes: config.limits.attachmentMaxBytes,
+        },
+        deps.fs ?? nodeSendableFs,
+      ),
   })
 
-  const submit = (msg: IncomingMessage): number =>
-    sessions.get(msg.ref).enqueue(msg, formatMessageText(msg))
+  const submitNow = async (msg: IncomingMessage): Promise<SubmitResult> => {
+    const passthrough = parsePassthrough(msg.text, config.passthrough)
+    if (passthrough.kind === 'blocked') return passthrough
+    const session = sessions.get(msg.ref)
+    const content =
+      passthrough.kind === 'command'
+        ? passthrough.text
+        : await prepareContent(msg, {
+            sessionKey: session.key,
+            store: attachments,
+            maxBytes: config.limits.attachmentMaxBytes,
+            logger,
+          })
+    return { kind: 'queued', position: session.enqueue(msg, content) }
+  }
+
+  // Attachments download asynchronously; chain per session so messages keep their order.
+  const chains = new Map<string, Promise<unknown>>()
+  const submit = (msg: IncomingMessage): Promise<SubmitResult> => {
+    const key = sessionKey(msg.ref)
+    const result = (chains.get(key) ?? Promise.resolve()).then(() => submitNow(msg))
+    const settled = result
+      .catch(() => undefined)
+      .finally(() => {
+        if (chains.get(key) === settled) chains.delete(key)
+      })
+    chains.set(key, settled)
+    return result
+  }
+
+  const confirm = async (ref: ConversationRef, userId: string, text: string): Promise<boolean> => {
+    try {
+      const answer = await withTimeout(
+        (signal) =>
+          adapterFor(ref).ask(
+            ref,
+            {
+              title: text,
+              body: '',
+              choices: [
+                { id: 'yes', label: MESSAGES.confirmYes, style: 'danger' },
+                { id: 'no', label: MESSAGES.confirmNo, style: 'neutral' },
+              ],
+              allowedUserIds: [userId],
+            },
+            signal,
+          ),
+        CONFIRM_TIMEOUT_MS,
+        { clock },
+      )
+      return answer.choiceId === 'yes'
+    } catch (error) {
+      logger.info({ err: error, userId }, 'confirmation not given')
+      return false
+    }
+  }
 
   const registry = new CommandRegistry({ db, clock, logger, accessContextFor })
-  for (const spec of builtinCommands({ config, db, clock, sessions, submit }))
+  for (const spec of builtinCommands({
+    config,
+    db,
+    clock,
+    sessions,
+    submit,
+    confirm,
+    realpath: deps.realpath ?? realpath,
+  })) {
     registry.register(spec)
+  }
 
   const onMessage = (msg: IncomingMessage): void => {
     const decision = checkMessage(msg, accessContextFor(msg.ref))
@@ -90,11 +179,16 @@ export function createCore(deps: CoreDeps): Core {
       )
       return
     }
-    try {
-      submit(msg)
-    } catch (error) {
-      logger.error({ err: error, ref: msg.ref }, 'failed to submit message')
-    }
+    void (async () => {
+      try {
+        const result = await submit(msg)
+        if (result.kind === 'blocked') {
+          await adapterFor(msg.ref).notify(msg.ref, MESSAGES.passthroughBlocked(result.name))
+        }
+      } catch (error) {
+        logger.error({ err: error, ref: msg.ref }, 'failed to submit message')
+      }
+    })()
   }
 
   return {

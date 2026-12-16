@@ -8,9 +8,11 @@ import { FakeAgent, type FakeAgentScript } from '../testing/fake-agent.js'
 import { FakeClock } from '../testing/fake-clock.js'
 import { sdkInit, sdkResult, sdkTextDelta } from '../testing/sdk-messages.js'
 import { SequentialIds, TestLogger } from '../testing/test-logger.js'
+import { err, ok } from '../shared/result.js'
 import { type FinishedTurn, Session, type SessionData, type SessionSnapshot } from './session.js'
 
 const INTERRUPT_GRACE_MS = 10_000
+const PERMISSION_TIMEOUT_MS = 300_000
 
 const flush = async (): Promise<void> => {
   for (let i = 0; i < 50; i += 1) await Promise.resolve()
@@ -75,6 +77,10 @@ function setupWith<A extends AgentFactory>(agent: A, data: Partial<SessionData> 
       ids: new SequentialIds('turn'),
       logger,
       interruptGraceMs: INTERRUPT_GRACE_MS,
+      permissionTimeoutMs: PERMISSION_TIMEOUT_MS,
+      approversFor: (initiatorId) => [initiatorId, 'discord:admin'],
+      checkSendable: (path) =>
+        Promise.resolve(path.startsWith('/work/') ? ok(path) : err('forbidden' as const)),
       buildOptions: (current) => {
         const built: Options = current.agentSessionId ? { resume: current.agentSessionId } : {}
         options.push(built)
@@ -86,6 +92,15 @@ function setupWith<A extends AgentFactory>(agent: A, data: Partial<SessionData> 
   )
   return { session, agent, adapter, clock, logger, changes, turns, options }
 }
+
+async function running() {
+  const ctx = setup([[[sdkInit('agent-1')]]])
+  ctx.session.enqueue(message('hi'), 'hi')
+  await flush()
+  return ctx
+}
+
+const signal = (): AbortSignal => new AbortController().signal
 
 const eventTypes = (adapter: FakeAdapter, index: number): string[] =>
   adapter.renderers[index]?.events.map((e) => e.type) ?? []
@@ -336,5 +351,138 @@ describe('Session', () => {
       .filter((e) => e.msg === 'session state transition')
       .map((e) => `${String(e.fields['from'])}->${String(e.fields['to'])}`)
     expect(transitions).toEqual(['cold->starting', 'starting->running', 'running->idle'])
+  })
+
+  describe('permission requests', () => {
+    it('asks the turn initiator and admins, waiting in waiting_permission', async () => {
+      const { session, adapter } = await running()
+
+      const result = session.requestPermission('Bash', { command: 'npm test' }, signal())
+      await flush()
+
+      expect(session.state).toBe('waiting_permission')
+      expect(adapter.asks[0]?.prompt.allowedUserIds).toEqual(['discord:u1', 'discord:admin'])
+      expect(adapter.asks[0]?.ref.threadId).toBe('t1')
+      expect(adapter.renderers[0]?.events).toContainEqual({ type: 'permission_wait', tool: 'Bash' })
+
+      adapter.asks[0]?.answer('allow', 'discord:u1')
+
+      expect(await result).toEqual({ behavior: 'allow', updatedInput: { command: 'npm test' } })
+      expect(session.state).toBe('running')
+    })
+
+    it('remembers "allow for this session" by command word until /new', async () => {
+      const { session, adapter } = await running()
+
+      const first = session.requestPermission('Bash', { command: 'npm test' }, signal())
+      await flush()
+      adapter.asks[0]?.answer('allow_session', 'discord:u1')
+      await first
+
+      const second = await session.requestPermission('Bash', { command: 'npm run build' }, signal())
+
+      expect(second.behavior).toBe('allow')
+      expect(adapter.asks).toHaveLength(1)
+      expect(session.snapshot().allowRules).toEqual(['Bash(npm:*)'])
+
+      session.reset()
+      expect(session.snapshot().allowRules).toEqual([])
+    })
+
+    it('denies when the user refuses', async () => {
+      const { session, adapter } = await running()
+
+      const result = session.requestPermission('Edit', { file_path: 'a.ts' }, signal())
+      await flush()
+      adapter.asks[0]?.answer('deny', 'discord:admin')
+
+      expect(await result).toMatchObject({ behavior: 'deny' })
+    })
+
+    it('denies after the permission timeout', async () => {
+      const { session, clock } = await running()
+
+      const result = session.requestPermission('Edit', { file_path: 'a.ts' }, signal())
+      await flush()
+      clock.advance(PERMISSION_TIMEOUT_MS)
+
+      expect(await result).toEqual({
+        behavior: 'deny',
+        message: expect.stringContaining('in time'),
+      })
+      expect(session.state).toBe('running')
+    })
+
+    it('denies when the SDK aborts the request', async () => {
+      const { session } = await running()
+      const controller = new AbortController()
+
+      const result = session.requestPermission('Edit', { file_path: 'a.ts' }, controller.signal)
+      await flush()
+      controller.abort()
+
+      expect(await result).toMatchObject({ behavior: 'deny' })
+    })
+
+    it('denies outside of a turn', async () => {
+      const { session } = setup([])
+
+      expect(await session.requestPermission('Edit', {}, signal())).toMatchObject({
+        behavior: 'deny',
+      })
+    })
+  })
+
+  describe('permission modes', () => {
+    it('forwards mode changes to a running query', async () => {
+      const { session, agent } = setup([[[sdkInit('agent-1')]]])
+      session.enqueue(message('hi'), 'hi')
+      await flush()
+
+      await session.setPermissionMode('acceptEdits')
+
+      expect(agent.queries[0]?.permissionMode).toBe('acceptEdits')
+      expect(session.snapshot().permissionMode).toBe('acceptEdits')
+    })
+
+    it('shows a warning banner on every reply in bypass mode', () => {
+      const { session, adapter } = setup([[[sdkInit()]]], { permissionMode: 'bypassPermissions' })
+
+      session.enqueue(message('hi'), 'hi')
+
+      expect(adapter.renderers[0]?.options.banner).toContain('全部允許')
+    })
+  })
+
+  describe('sending files', () => {
+    it('sends checked files to where the turn was asked', async () => {
+      const { session, adapter } = await running()
+
+      expect(await session.sendFile('/work/report.pdf', 'done')).toEqual({
+        ok: true,
+        path: '/work/report.pdf',
+      })
+      expect(adapter.files).toEqual([
+        {
+          ref: { platform: 'discord', spaceId: 'g1', channelId: 'c1', threadId: 't1' },
+          file: { path: '/work/report.pdf', name: 'report.pdf' },
+          caption: 'done',
+        },
+      ])
+    })
+
+    it('refuses files the policy forbids and files outside a turn', async () => {
+      const { session, adapter } = await running()
+
+      expect(await session.sendFile('/srv/bot/.env', undefined)).toEqual({
+        ok: false,
+        reason: 'forbidden',
+      })
+      expect(adapter.files).toHaveLength(0)
+      expect(await setup([]).session.sendFile('/work/a', undefined)).toEqual({
+        ok: false,
+        reason: 'no_turn',
+      })
+    })
   })
 })

@@ -1,15 +1,22 @@
-import type { CanUseTool, PermissionMode } from '@anthropic-ai/claude-agent-sdk'
+import { createSdkMcpServer, type PermissionMode, tool } from '@anthropic-ai/claude-agent-sdk'
 import type { Config } from '@repo/config'
 import type { Database, SessionRecord } from '@repo/db'
 import { z } from 'zod'
 
 import type { AgentFactory } from '../agent/factory.js'
-import { buildQueryOptions } from '../agent/options.js'
+import { BRIDGE_SERVER_NAME, buildQueryOptions } from '../agent/options.js'
+import { DENIED_NO_TURN } from '../agent/permission.js'
 import { type ConversationRef, scopeKey, sessionKey } from '../platform.js'
 import type { Clock } from '../shared/clock.js'
 import type { IdGenerator } from '../shared/ids.js'
 import type { Logger } from '../shared/logger.js'
-import { type RendererFactory, Session, type SessionData, type SessionSnapshot } from './session.js'
+import {
+  type RendererFactory,
+  Session,
+  type SessionData,
+  type SessionDeps,
+  type SessionSnapshot,
+} from './session.js'
 
 const INTERRUPT_GRACE_MS = 10_000
 
@@ -29,7 +36,7 @@ export interface SessionManagerDeps {
   readonly clock: Clock
   readonly ids: IdGenerator
   readonly logger: Logger
-  readonly canUseTool: CanUseTool
+  readonly checkSendable: SessionDeps['checkSendable']
   readonly platformFor: (ref: ConversationRef) => RendererFactory
 }
 
@@ -38,6 +45,34 @@ export const channelRef = (ref: ConversationRef): ConversationRef => ({
   spaceId: ref.spaceId,
   channelId: ref.channelId,
 })
+
+const SEND_FILE_DESCRIPTION =
+  'Send a file from the working directory to the chat as an attachment, for example a generated report, image or patch. The bot refuses its own configuration, database and secret files.'
+
+function bridgeServerFor(holder: { session?: Session }): ReturnType<typeof createSdkMcpServer> {
+  return createSdkMcpServer({
+    name: BRIDGE_SERVER_NAME,
+    version: '1.0.0',
+    tools: [
+      tool(
+        'send_file',
+        SEND_FILE_DESCRIPTION,
+        {
+          path: z.string().min(1).describe('Absolute path of the file to send'),
+          caption: z.string().max(1000).optional().describe('Short message shown with the file'),
+        },
+        async (args) => {
+          const result = holder.session
+            ? await holder.session.sendFile(args.path, args.caption)
+            : ({ ok: false, reason: 'no_turn' } as const)
+          return result.ok
+            ? { content: [{ type: 'text', text: `Sent ${result.path} to the chat.` }] }
+            : { content: [{ type: 'text', text: `Not sent: ${result.reason}.` }], isError: true }
+        },
+      ),
+    ],
+  })
+}
 
 export class SessionManager {
   readonly #deps: SessionManagerDeps
@@ -77,20 +112,31 @@ export class SessionManager {
   }
 
   #create(data: SessionData): Session {
-    const { config, db, agent, clock, ids, logger, canUseTool, platformFor } = this.#deps
-    return new Session(data, {
+    const { config, db, agent, clock, ids, logger, platformFor } = this.#deps
+    const holder: { session?: Session } = {}
+    const session = new Session(data, {
       agent,
       platform: platformFor(data.ref),
       clock,
       ids,
       logger,
       interruptGraceMs: INTERRUPT_GRACE_MS,
+      permissionTimeoutMs: config.limits.permissionTimeoutMs,
+      checkSendable: this.#deps.checkSendable,
+      approversFor: (initiatorId) => {
+        const admins = db.scopes.get(scopeKey(data.ref))?.admins ?? []
+        return [...new Set([initiatorId, ...admins, ...config.owners])]
+      },
       buildOptions: (current) =>
         buildQueryOptions({
           config,
           scope: db.scopes.get(scopeKey(current.ref)),
           session: current,
-          canUseTool,
+          canUseTool: (toolName, input, options) =>
+            holder.session
+              ? holder.session.requestPermission(toolName, input, options.signal)
+              : Promise.resolve({ behavior: 'deny', message: DENIED_NO_TURN }),
+          bridgeServer: bridgeServerFor(holder),
         }),
       onChange: (snapshot) => this.#persist(snapshot),
       onTurnFinished: (turn) =>
@@ -104,6 +150,8 @@ export class SessionManager {
           model: turn.model,
         }),
     })
+    holder.session = session
+    return session
   }
 
   #newData(ref: ConversationRef): SessionData {

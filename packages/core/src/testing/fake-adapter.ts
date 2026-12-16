@@ -5,6 +5,7 @@ import type {
   AskPrompt,
   ConversationRef,
   IncomingMessage,
+  OutgoingFile,
   Platform,
   PlatformAdapter,
   PlatformCapabilities,
@@ -56,6 +57,12 @@ export interface FakeAsk {
   answer(choiceId: string, userId: string): void
 }
 
+export interface FakeSentFile {
+  readonly ref: ConversationRef
+  readonly file: OutgoingFile
+  readonly caption: string | undefined
+}
+
 export interface FakeNotification {
   readonly ref: ConversationRef
   readonly text: string
@@ -72,6 +79,7 @@ export class FakeAdapter implements PlatformAdapter {
   readonly #renderers: FakeRenderer[] = []
   readonly #asks: FakeAsk[] = []
   readonly #notifications: FakeNotification[] = []
+  readonly #files: FakeSentFile[] = []
   #commands: readonly CommandSpec[] = []
   #handlers: AdapterHandlers | null = null
 
@@ -94,6 +102,10 @@ export class FakeAdapter implements PlatformAdapter {
 
   get notifications(): readonly FakeNotification[] {
     return this.#notifications
+  }
+
+  get files(): readonly FakeSentFile[] {
+    return this.#files
   }
 
   get commands(): readonly CommandSpec[] {
@@ -134,6 +146,11 @@ export class FakeAdapter implements PlatformAdapter {
         },
       })
     })
+  }
+
+  sendFile(ref: ConversationRef, file: OutgoingFile, caption?: string): Promise<void> {
+    this.#files.push({ ref, file, caption })
+    return Promise.resolve()
   }
 
   notify(ref: ConversationRef, text: string): Promise<void> {

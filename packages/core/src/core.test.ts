@@ -61,6 +61,10 @@ async function setup(scripts: readonly FakeAgentScript[] = [], db = openDatabase
     clock: new FakeClock(1_000),
     ids: new SequentialIds('turn'),
     logger: new TestLogger(),
+    realpath: (path) =>
+      path.startsWith('/home/bot/projects')
+        ? Promise.resolve(path)
+        : Promise.reject(new Error('ENOENT')),
   })
   await core.start()
   return { core, db, adapter, agent }
@@ -114,7 +118,9 @@ describe('createCore message routing', () => {
       'status',
       'model',
       'sessions',
+      'mode',
       'system',
+      'cwd',
       'access',
     ])
   })
@@ -260,5 +266,109 @@ describe('built-in commands', () => {
     await run(adapter, 'system', { content: '用英文回答' }, 'discord:admin')
 
     expect(db.scopes.get('discord:g1:c1')?.systemPrompt).toBe('用英文回答')
+  })
+
+  it('switches to plan mode for any user but acceptEdits only for admins', async () => {
+    const { adapter, db, core } = await setup()
+    db.scopes.upsert(enabledScope({ admins: ['discord:admin'] }))
+
+    await run(adapter, 'mode', { mode: 'plan' })
+    expect(core.sessions.get(channel).snapshot().permissionMode).toBe('plan')
+
+    const [denied] = await run(adapter, 'mode', { mode: 'acceptEdits' })
+    expect(denied?.text).toContain('沒有權限')
+
+    await run(adapter, 'mode', { mode: 'acceptEdits' }, 'discord:admin')
+    expect(core.sessions.get(channel).snapshot().permissionMode).toBe('acceptEdits')
+  })
+
+  it('needs the owner to confirm bypass mode', async () => {
+    const { adapter, db, core } = await setup()
+    db.scopes.upsert(enabledScope())
+
+    const { inv, replies } = invoke('mode', { mode: 'bypassPermissions' }, 'discord:owner')
+    adapter.emitCommand(inv)
+    await flush()
+    expect(adapter.asks[0]?.prompt.allowedUserIds).toEqual(['discord:owner'])
+    adapter.asks[0]?.answer('yes', 'discord:owner')
+    await flush()
+
+    expect(core.sessions.get(channel).snapshot().permissionMode).toBe('bypassPermissions')
+    expect(replies[0]?.text).toContain('全部允許')
+  })
+
+  it('keeps the mode when the bypass confirmation is cancelled', async () => {
+    const { adapter, db, core } = await setup()
+    db.scopes.upsert(enabledScope())
+
+    const { inv, replies } = invoke('mode', { mode: 'bypassPermissions' }, 'discord:owner')
+    adapter.emitCommand(inv)
+    await flush()
+    adapter.asks[0]?.answer('no', 'discord:owner')
+    await flush()
+
+    expect(core.sessions.get(channel).snapshot().permissionMode).toBe('default')
+    expect(replies[0]?.text).toContain('已取消')
+  })
+
+  it('sets the working directory inside the workspace roots and starts a new session', async () => {
+    const { adapter, db, core } = await setup([[[sdkInit('agent-1'), sdkResult('success')]]])
+    db.scopes.upsert(enabledScope())
+    adapter.emitMessage(message())
+    await flush()
+
+    const [reply] = await run(adapter, 'cwd', { path: '/home/bot/projects/app' }, 'discord:owner')
+
+    expect(reply?.text).toContain('/home/bot/projects/app')
+    expect(db.scopes.get('discord:g1:c1')?.cwd).toBe('/home/bot/projects/app')
+    expect(core.sessions.get(channel).snapshot().agentSessionId).toBeNull()
+  })
+
+  it('refuses working directories outside the roots', async () => {
+    const { adapter, db } = await setup()
+    db.scopes.upsert(enabledScope())
+
+    const [reply] = await run(adapter, 'cwd', { path: '/etc' }, 'discord:owner')
+
+    expect(reply?.text).toContain('找不到')
+    expect(db.scopes.get('discord:g1:c1')?.cwd).toBeNull()
+  })
+
+  it('passes !commands through to Claude Code as slash commands', async () => {
+    const { adapter, db, agent } = await setup([[[sdkInit(), sdkResult('success')]]])
+    db.scopes.upsert(enabledScope())
+
+    adapter.emitMessage(message({ text: '!compact keep tests' }))
+    await flush()
+
+    expect(agent.queries[0]?.received[0]?.message.content).toBe('/compact keep tests')
+  })
+
+  it('keeps messages in arrival order while attachments download', async () => {
+    const { adapter, db, agent } = await setup([
+      [[sdkInit(), sdkResult('success')], [sdkResult('success')]],
+    ])
+    db.scopes.upsert(enabledScope({ requireMention: false }))
+    const download = Promise.withResolvers<Buffer>()
+    const attachments = [
+      {
+        id: 'f',
+        name: 'a.png',
+        contentType: 'image/png',
+        sizeBytes: 1,
+        fetch: () => download.promise,
+      },
+    ]
+
+    adapter.emitMessage(message({ messageId: 'm1', text: 'first', attachments }))
+    adapter.emitMessage(message({ messageId: 'm2', text: 'second' }))
+    await flush()
+    expect(agent.queries).toHaveLength(0)
+    download.resolve(Buffer.from('x'))
+    await flush()
+
+    const texts = agent.queries[0]?.received.map((m) => JSON.stringify(m.message.content)) ?? []
+    expect(texts[0]).toContain('first')
+    expect(texts[1]).toContain('second')
   })
 })

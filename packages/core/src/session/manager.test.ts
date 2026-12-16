@@ -1,7 +1,6 @@
 import { type Database, openDatabase } from '@repo/db'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { denyUnconfirmedTools } from '../agent/options.js'
 import type { ConversationRef, IncomingMessage } from '../platform.js'
 import { FakeAdapter } from '../testing/fake-adapter.js'
 import { FakeAgent, type FakeAgentScript } from '../testing/fake-agent.js'
@@ -9,6 +8,7 @@ import { FakeClock } from '../testing/fake-clock.js'
 import { sdkInit, sdkResult } from '../testing/sdk-messages.js'
 import { testConfig } from '../testing/test-config.js'
 import { SequentialIds, TestLogger } from '../testing/test-logger.js'
+import { ok } from '../shared/result.js'
 import { SessionManager } from './manager.js'
 
 const flush = async (): Promise<void> => {
@@ -45,8 +45,8 @@ function setup(scripts: readonly FakeAgentScript[] = [], db = openDatabase(':mem
     clock,
     ids: new SequentialIds('turn'),
     logger: new TestLogger(),
-    canUseTool: denyUnconfirmedTools,
     platformFor: () => adapter,
+    checkSendable: (path) => Promise.resolve(ok(path)),
   })
   return { manager, db, adapter, clock }
 }

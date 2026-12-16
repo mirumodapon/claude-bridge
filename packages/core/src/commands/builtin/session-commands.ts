@@ -6,6 +6,7 @@ import { scopeKey } from '../../platform.js'
 import { defineCommand } from '../define.js'
 import type { CommandSpec } from '../spec.js'
 import type { BuiltinCommandDeps } from './deps.js'
+import { MODE_LABELS } from './mode-command.js'
 
 const MAX_TITLE_LENGTH = 100
 const MAX_MODEL_LENGTH = 100
@@ -19,7 +20,7 @@ export function sessionCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
     level: 'user',
     args: z.object({ content: z.string().min(1).describe('要送給 Claude 的內容') }),
     async handler(ctx, args) {
-      const position = deps.submit({
+      const result = await deps.submit({
         ref: ctx.ref,
         messageId: '',
         author: ctx.user,
@@ -28,9 +29,14 @@ export function sessionCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
         addressedToBot: true,
         receivedAt: new Date(deps.clock.now()),
       })
-      await ctx.reply(position > 0 ? MESSAGES.chatQueued(position) : MESSAGES.chatSubmitted, {
-        ephemeral: true,
-      })
+      if (result.kind === 'blocked') {
+        await ctx.reply(MESSAGES.passthroughBlocked(result.name), { ephemeral: true })
+        return
+      }
+      await ctx.reply(
+        result.position > 0 ? MESSAGES.chatQueued(result.position) : MESSAGES.chatSubmitted,
+        { ephemeral: true },
+      )
     },
   })
 
@@ -78,7 +84,7 @@ export function sessionCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
         `**狀態**：${STATE_LABELS[snapshot.state]}`,
         `**模型**：\`${snapshot.model}\``,
         `**工作目錄**：${cwd ? `\`${cwd}\`` : MESSAGES.chatOnly}`,
-        `**權限模式**：${snapshot.permissionMode}`,
+        `**權限模式**：${MODE_LABELS[snapshot.permissionMode]}`,
         `**排隊**：${snapshot.queueLength}`,
         `**累計費用**：${formatUsd(snapshot.totalCostUsd)}`,
       ]
