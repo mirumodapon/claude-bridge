@@ -1,5 +1,10 @@
 import type { CommandSpec } from '@repo/core'
-import { ApplicationCommandOptionType, ApplicationCommandType } from 'discord.js'
+import {
+  ApplicationCommandOptionType,
+  ApplicationCommandType,
+  ApplicationIntegrationType,
+  InteractionContextType,
+} from 'discord.js'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { toCommandData, toCommandOptions } from './command-options.js'
@@ -106,6 +111,8 @@ describe('toCommandData', () => {
           required: false,
         },
       ],
+      integration_types: [ApplicationIntegrationType.GuildInstall],
+      contexts: [InteractionContextType.Guild, InteractionContextType.BotDM],
     })
   })
 })

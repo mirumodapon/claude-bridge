@@ -10,7 +10,8 @@
    - **Reset Token** → `.env` 的 `DISCORD_BOT_TOKEN`。token 等同 bot 的密碼，外流時立刻重設
    - **Privileged Gateway Intents** → 開啟 **Message Content Intent**（必要）
    - 不想讓別人把 bot 加進他們的伺服器：關閉 **Public Bot**
-4. **OAuth2 → OAuth2 URL Generator**：產生邀請網址（見下表），打開後選擇伺服器
+4. **Installation**：**Installation Contexts** 勾選 **Guild Install**。bot 是加進伺服器使用的，User Install 用不到
+5. **OAuth2 → OAuth2 URL Generator**：產生邀請網址（見下表），打開後選擇伺服器
 
 | 設定 | 值 | 用途 |
 |---|---|---|

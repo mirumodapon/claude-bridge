@@ -1,5 +1,10 @@
 import { AppError, type CommandSpec } from '@repo/core'
-import { ApplicationCommandOptionType, ApplicationCommandType } from 'discord.js'
+import {
+  ApplicationCommandOptionType,
+  ApplicationCommandType,
+  ApplicationIntegrationType,
+  InteractionContextType,
+} from 'discord.js'
 import { z } from 'zod'
 
 export interface CommandOptionChoice {
@@ -24,6 +29,9 @@ export interface CommandData {
   readonly name: string
   readonly description: string
   readonly options: readonly CommandOptionData[]
+  /** Sent as-is to the REST API, hence the snake_case names. */
+  readonly integration_types: readonly ApplicationIntegrationType[]
+  readonly contexts: readonly InteractionContextType[]
 }
 
 const MAX_DESCRIPTION_LENGTH = 100
@@ -46,6 +54,10 @@ export function toCommandData(spec: CommandSpec): CommandData {
     name: spec.name,
     description: toDescription(spec.description, spec.name),
     options: toCommandOptions(spec.name, spec.args),
+    // Without these Discord derives both from the app's install settings, and an app set to
+    // User Install only gets user commands that fail in servers with "Unknown Integration".
+    integration_types: [ApplicationIntegrationType.GuildInstall],
+    contexts: [InteractionContextType.Guild, InteractionContextType.BotDM],
   }
 }
 
