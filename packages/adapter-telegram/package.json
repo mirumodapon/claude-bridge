@@ -1,0 +1,18 @@
+{
+  "name": "@repo/adapter-telegram",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "development": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@repo/core": "workspace:*",
+    "grammy": "catalog:",
+    "zod": "catalog:"
+  }
+}

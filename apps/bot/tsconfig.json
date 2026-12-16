@@ -18,6 +18,12 @@
     },
     {
       "path": "../../packages/adapter-discord"
+    },
+    {
+      "path": "../../packages/adapter-telegram"
+    },
+    {
+      "path": "../../packages/adapter-slack"
     }
   ]
 }

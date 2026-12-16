@@ -68,7 +68,11 @@ describe('loadConfig', () => {
         },
         passthrough: { enabled: true, prefix: '!', allow: [] },
         access: { dm: { policy: 'allowlist', allowFrom: [] } },
-        adapters: { discord: { enabled: true } },
+        adapters: {
+          discord: { enabled: true },
+          telegram: { enabled: false },
+          slack: { enabled: false },
+        },
       },
     })
   })
@@ -144,6 +148,19 @@ access:
     expect(result).toMatchObject({
       ok: true,
       config: { configPath: './config.yaml', dataDir: './data', logLevel: 'info' },
+    })
+  })
+
+  it('requires the tokens of every enabled adapter', () => {
+    const yaml = `${MINIMAL_YAML}\nadapters:\n  discord:\n    enabled: false\n  telegram:\n    enabled: true\n  slack:\n    enabled: true\n`
+    const result = loadYaml(yaml, { ...BASE_ENV, SLACK_BOT_TOKEN: 'xoxb-1' })
+
+    expect(result).toEqual({
+      ok: false,
+      issues: [
+        expect.stringContaining('TELEGRAM_BOT_TOKEN is required when adapters.telegram.enabled'),
+        expect.stringContaining('SLACK_APP_TOKEN is required when adapters.slack.enabled'),
+      ],
     })
   })
 
