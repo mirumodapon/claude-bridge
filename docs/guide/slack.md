@@ -19,7 +19,7 @@ features:
     messages_tab_enabled: true
     messages_tab_read_only_enabled: false
   slash_commands:
-    - command: /claude
+    - command: /coffee
       description: 和 Claude 對話，以及管理這個 bot
       usage_hint: "help | chat | new | stop | status | model | mode | session | system | cwd | channel | member | dm | usage"
       should_escape: true
@@ -51,7 +51,7 @@ settings:
 ```
 
 ::: warning 指令名稱要和 config.yaml 一致
-manifest 裡的 `/claude` 必須和 `config.yaml` 的 `commands.name` 相同（預設 `claude`）。例如改成 `coffee` 時，manifest 也要寫 `command: /coffee`。
+manifest 裡的 `/coffee` 必須和 `config.yaml` 的 `commands.name` 相同（預設 `coffee`）。例如改成 `claude` 時，manifest 也要寫 `command: /claude`。
 :::
 
 ## 2. 取得兩組 token
@@ -93,23 +93,23 @@ adapters:
 ## 5. 開始使用
 
 1. 在要用的頻道輸入 `/invite @Claude`（你的 bot 名稱），把 bot 加進頻道
-2. Owner 執行 `/claude channel on`
+2. Owner 執行 `/coffee channel on`
 3. `@Claude 你好`
 
 也可以在側邊欄的 **Apps** 找到 bot，直接傳私訊。
 
 ## 指令的寫法
 
-Slack 只有 `/claude` 一個指令，子指令和參數直接寫在後面，規則和 Telegram 相同：
+Slack 只有 `/coffee` 一個指令，子指令和參數直接寫在後面，規則和 Telegram 相同：
 
 | 寫法 | 例子 |
 |---|---|
-| 整段文字當主要參數 | `/claude chat 幫我看這個錯誤`、`/claude mode plan`、`/claude cwd set /home/you/projects/app` |
-| `名稱:值`，有空白時加引號 | `/claude new title:"週報 bot"` |
-| 開關：寫名稱就是開 | `/claude stop all`、`/claude session list all` |
-| 指定使用者可以直接 @ | `/claude member add @小明` |
+| 整段文字當主要參數 | `/coffee chat 幫我看這個錯誤`、`/coffee mode plan`、`/coffee cwd set /home/you/projects/app` |
+| `名稱:值`，有空白時加引號 | `/coffee new title:"週報 bot"` |
+| 開關：寫名稱就是開 | `/coffee stop all`、`/coffee session list all` |
+| 指定使用者可以直接 @ | `/coffee member add @小明` |
 
-寫錯時 bot 會回覆用法說明，不會執行。`/claude help` 列出所有能用的指令，見[指令一覽](./commands)。
+寫錯時 bot 會回覆用法說明，不會執行。`/coffee help` 列出所有能用的指令，見[指令一覽](./commands)。
 
 ## 和 Discord 不同的地方
 

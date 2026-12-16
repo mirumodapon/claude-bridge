@@ -1,27 +1,27 @@
 # 指令一覽
 
-所有指令都在同一個指令底下：預設是 `/claude`，可以用 `config.yaml` 的 `commands.name` 改成別的名字，例如改成 `coffee` 之後就是 `/coffee new`、`/coffee session list`。這頁的範例都用 `/claude`。
+所有指令都在同一個指令底下：預設是 `/coffee`，可以用 `config.yaml` 的 `commands.name` 改成別的名字，例如改成 `claude` 之後就是 `/claude new`、`/claude session list`。這頁的範例都用 `/coffee`。
 
 忘記指令時：
 
-- `/claude help` 列出**你在這裡能用的**指令
-- 只打 `/claude` 或 `/claude session` 這種一半的指令，也會列出可以接什麼
+- `/coffee help` 列出**你在這裡能用的**指令
+- 只打 `/coffee` 或 `/coffee session` 這種一半的指令，也會列出可以接什麼
 - 打錯字時 bot 會告訴你找不到，並附上清單
 
 ## 怎麼輸入
 
-這頁的寫法是 `/claude 指令 <必填> [選填]`。
+這頁的寫法是 `/coffee 指令 <必填> [選填]`。
 
 | 平台 | 輸入方式 |
 |---|---|
-| Discord | 打 `/claude`，從選單選子指令（例如 `session` → `assign`），再填參數欄位 |
-| Telegram、Slack | 直接打完整的一行：`/claude session assign aaaa1111`、`/claude stop all` |
+| Discord | 打 `/coffee`，從選單選子指令（例如 `session` → `assign`），再填參數欄位 |
+| Telegram、Slack | 直接打完整的一行：`/coffee session assign aaaa1111`、`/coffee stop all` |
 
 Telegram、Slack 的參數規則：
 
-- 最主要的參數直接寫：`/claude model claude-opus-5-5`、`/claude system set 用英文回答`
-- 開關類參數寫名字就是開啟：`/claude stop all`、`/claude session list all`
-- 其他參數寫成 `名稱:值`：`/claude new title:重構登入`
+- 最主要的參數直接寫：`/coffee model claude-opus-5-5`、`/coffee system set 用英文回答`
+- 開關類參數寫名字就是開啟：`/coffee stop all`、`/coffee session list all`
+- 其他參數寫成 `名稱:值`：`/coffee new title:重構登入`
 
 ## 身分
 
@@ -30,7 +30,7 @@ Telegram、Slack 的參數規則：
 | 身分 | 是誰 |
 |---|---|
 | Owner | `config.yaml` 的 `owners` |
-| Admin | 被 Owner 用 `/claude member admin` 指定的人，只在那個頻道 |
+| Admin | 被 Owner 用 `/coffee member admin` 指定的人，只在那個頻道 |
 | User | 頻道開放後，能在那個頻道使用 bot 的人 |
 
 詳見[存取控制](./access)。
@@ -41,14 +41,14 @@ Telegram、Slack 的參數規則：
 
 | 指令 | 身分 | 用途 |
 |---|---|---|
-| `/claude chat <content>` | User | 和 Claude 說話，效果和 @bot 一樣 |
-| `/claude new [title]` | User | 開始新的對話，可以順便取名。舊的對話可以用 `session list` 找回 |
-| `/claude stop [all]` | User | 中斷 Claude 目前的回覆；加 `all` 一併清空排隊中的訊息 |
-| `/claude status` | User | 這個頻道目前的模型、權限模式、工作目錄與費用 |
-| `/claude model [name]` | User | 切換模型，例如 `claude-opus-5-5`；不帶參數時顯示目前的模型 |
-| `/claude mode [mode]` | User | 切換權限模式；不帶參數時顯示目前的模式（見下方） |
-| `/claude usage` | Owner | 今天、本週（週一起算）、本月花了多少錢 |
-| `/claude help` | User | 列出你能用的指令 |
+| `/coffee chat <content>` | User | 和 Claude 說話，效果和 @bot 一樣 |
+| `/coffee new [title]` | User | 開始新的對話，可以順便取名。舊的對話可以用 `session list` 找回 |
+| `/coffee stop [all]` | User | 中斷 Claude 目前的回覆；加 `all` 一併清空排隊中的訊息 |
+| `/coffee status` | User | 這個頻道目前的模型、權限模式、工作目錄與費用 |
+| `/coffee model [name]` | User | 切換模型，例如 `claude-opus-5-5`；不帶參數時顯示目前的模型 |
+| `/coffee mode [mode]` | User | 切換權限模式；不帶參數時顯示目前的模式（見下方） |
+| `/coffee usage` | Owner | 今天、本週（週一起算）、本月花了多少錢 |
+| `/coffee help` | User | 列出你能用的指令 |
 
 ### 權限模式（`mode`）
 
@@ -67,9 +67,9 @@ Claude 修改檔案、執行指令之前要不要先問你。
 
 | 指令 | 身分 | 用途 |
 |---|---|---|
-| `/claude session list [all]` | User | 列出這個伺服器最近的對話；`all` 列出所有伺服器與私訊（Owner） |
-| `/claude session assign <id>` | Admin | 把一段舊對話接回到這個頻道。其他頻道的、或工作目錄不同的對話需要 Owner |
-| `/claude session delete <id>` | Admin | 從清單刪除一段對話。其他頻道的需要 Owner |
+| `/coffee session list [all]` | User | 列出這個伺服器最近的對話；`all` 列出所有伺服器與私訊（Owner） |
+| `/coffee session assign <id>` | Admin | 把一段舊對話接回到這個頻道。其他頻道的、或工作目錄不同的對話需要 Owner |
+| `/coffee session delete <id>` | Admin | 從清單刪除一段對話。其他頻道的需要 Owner |
 
 `id` 是清單上的 8 碼，只打前 4 碼以上也可以。
 
@@ -79,9 +79,9 @@ Claude 修改檔案、執行指令之前要不要先問你。
 
 | 指令 | 身分 | 用途 |
 |---|---|---|
-| `/claude system show` | Admin | 查看這個頻道的固定指示 |
-| `/claude system set <content>` | Admin | 設定固定指示，下一段新對話開始生效 |
-| `/claude system clear` | Admin | 清除固定指示 |
+| `/coffee system show` | Admin | 查看這個頻道的固定指示 |
+| `/coffee system set <content>` | Admin | 設定固定指示，下一段新對話開始生效 |
+| `/coffee system clear` | Admin | 清除固定指示 |
 
 ## cwd：工作目錄
 
@@ -89,10 +89,10 @@ Claude 修改檔案、執行指令之前要不要先問你。
 
 | 指令 | 身分 | 用途 |
 |---|---|---|
-| `/claude cwd show` | Owner | 查看這個頻道的工作目錄 |
-| `/claude cwd set <path>` | Owner | 設定工作目錄（絕對路徑，必須在 `workspaceRoots` 底下） |
-| `/claude cwd clear` | Owner | 清除，回到純聊天模式 |
-| `/claude cwd project <on\|off>` | Owner | 是否讀取專案的 `CLAUDE.md` 與 `.claude/` 設定。只對信任的專案開啟 |
+| `/coffee cwd show` | Owner | 查看這個頻道的工作目錄 |
+| `/coffee cwd set <path>` | Owner | 設定工作目錄（絕對路徑，必須在 `workspaceRoots` 底下） |
+| `/coffee cwd clear` | Owner | 清除，回到純聊天模式 |
+| `/coffee cwd project <on\|off>` | Owner | 是否讀取專案的 `CLAUDE.md` 與 `.claude/` 設定。只對信任的專案開啟 |
 
 這三個會改變 Claude 看到的環境，所以執行後這個頻道會從新的對話開始。
 
@@ -102,11 +102,11 @@ Claude 修改檔案、執行指令之前要不要先問你。
 
 | 指令 | 身分 | 用途 |
 |---|---|---|
-| `/claude channel show` | Owner | 查看這個頻道的設定、使用者與 Admin |
-| `/claude channel on` | Owner | 開放這個頻道 |
-| `/claude channel off` | Owner | 關閉這個頻道 |
-| `/claude channel mention <on\|off>` | Owner | `on`：要 @bot 才回應（預設）；`off`：頻道裡每則訊息都交給 Claude |
-| `/claude channel bots <on\|off>` | Owner | 是否回應其他 bot 與 app 的訊息（預設 `off`），見[存取控制](./access#其他-bot-與-app) |
+| `/coffee channel show` | Owner | 查看這個頻道的設定、使用者與 Admin |
+| `/coffee channel on` | Owner | 開放這個頻道 |
+| `/coffee channel off` | Owner | 關閉這個頻道 |
+| `/coffee channel mention <on\|off>` | Owner | `on`：要 @bot 才回應（預設）；`off`：頻道裡每則訊息都交給 Claude |
+| `/coffee channel bots <on\|off>` | Owner | 是否回應其他 bot 與 app 的訊息（預設 `off`），見[存取控制](./access#其他-bot-與-app) |
 
 ## member：誰能用這個頻道
 
@@ -114,11 +114,11 @@ Claude 修改檔案、執行指令之前要不要先問你。
 
 | 指令 | 身分 | 用途 |
 |---|---|---|
-| `/claude member list` | Owner | 查看使用者名單與 Admin |
-| `/claude member add <user>` | Owner | 加入使用者名單 |
-| `/claude member remove <user>` | Owner | 從使用者名單移除 |
-| `/claude member admin <user>` | Owner | 指定為這個頻道的 Admin |
-| `/claude member unadmin <user>` | Owner | 取消 Admin |
+| `/coffee member list` | Owner | 查看使用者名單與 Admin |
+| `/coffee member add <user>` | Owner | 加入使用者名單 |
+| `/coffee member remove <user>` | Owner | 從使用者名單移除 |
+| `/coffee member admin <user>` | Owner | 指定為這個頻道的 Admin |
+| `/coffee member unadmin <user>` | Owner | 取消 Admin |
 
 **名單是空的時候，頻道裡任何人都能用**；加入第一個人之後，就只有名單上的人（以及 Admin、Owner）可以用。
 
@@ -128,11 +128,11 @@ Claude 修改檔案、執行指令之前要不要先問你。
 
 | 指令 | 身分 | 用途 |
 |---|---|---|
-| `/claude dm show` | Owner | 查看私訊政策與名單 |
-| `/claude dm policy <pairing\|allowlist\|off>` | Owner | `allowlist`：只限名單（預設）；`pairing`：陌生人可以用驗證碼申請；`off`：只有 Owner |
-| `/claude dm allow <user>` | Owner | 允許某人私訊 bot |
-| `/claude dm remove <user>` | Owner | 取消某人的私訊權限 |
-| `/claude dm pair <code>` | Owner | 核准陌生人私訊時收到的 6 碼驗證碼 |
+| `/coffee dm show` | Owner | 查看私訊政策與名單 |
+| `/coffee dm policy <pairing\|allowlist\|off>` | Owner | `allowlist`：只限名單（預設）；`pairing`：陌生人可以用驗證碼申請；`off`：只有 Owner |
+| `/coffee dm allow <user>` | Owner | 允許某人私訊 bot |
+| `/coffee dm remove <user>` | Owner | 取消某人的私訊權限 |
+| `/coffee dm pair <code>` | Owner | 核准陌生人私訊時收到的 6 碼驗證碼 |
 
 ## 不是 bot 指令的東西
 

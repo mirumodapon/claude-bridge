@@ -67,7 +67,7 @@ describe('loadConfig', () => {
           attachmentMaxBytes: 25 * 1024 * 1024,
         },
         passthrough: { enabled: true, prefix: '!', allow: [] },
-        commands: { name: 'claude' },
+        commands: { name: 'coffee' },
         access: { dm: { policy: 'allowlist', allowFrom: [] } },
         adapters: {
           discord: { enabled: true },
