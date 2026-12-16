@@ -24,8 +24,10 @@ cp .env.example .env && chmod 600 .env
 cp config.example.yaml config.yaml
 ```
 
-- `.env`：填入 `DISCORD_BOT_TOKEN`、`DISCORD_APP_ID`、`ANTHROPIC_API_KEY`。開發時填 `DISCORD_DEV_GUILD_ID`，slash command 會只註冊到該伺服器，更新立即生效
-- `config.yaml`：至少填 `owners`（例如 `discord:123456789012345678`）與 `chatSandboxDir`。未知的 key 會被拒絕，啟動時會列出所有錯誤
+- `.env`：填入 `DISCORD_BOT_TOKEN`、`DISCORD_APP_ID`。`ANTHROPIC_API_KEY` 可不填，不填時沿用這台機器上 Claude Code 的登入。開發時填 `DISCORD_DEV_GUILD_ID`，slash command 會只註冊到該伺服器，更新立即生效
+- `config.yaml`：至少填 `owners`（例如 `discord:123456789012345678`）、`workspaceRoots` 與 `chatSandboxDir`。未知的 key 會被拒絕，啟動時會列出所有錯誤
+
+每個欄位的意思、預設值和怎麼找使用者 ID，見[設定說明](./configuration)。
 
 `.env` 與 `config.yaml` 都在 `.gitignore` 裡，不要 commit。
 
@@ -34,7 +36,7 @@ cp config.example.yaml config.yaml
 ```sh
 pnpm install
 pnpm build
-pnpm --filter @repo/bot start   # 讀 repo 根目錄的 .env
+pnpm start   # 讀 repo 根目錄的 .env 與 config.yaml
 ```
 
 開發時用 `pnpm dev`，修改原始碼會自動重新打包並重啟。

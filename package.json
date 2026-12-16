@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm --filter @repo/bot dev",
+    "start": "pnpm --filter @repo/bot start",
     "docs:dev": "pnpm --filter @repo/docs dev",
     "docs:build": "pnpm --filter @repo/docs build",
     "build": "pnpm --filter @repo/bot build",

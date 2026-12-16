@@ -17,6 +17,7 @@ export default defineConfig({
         items: [
           { text: '開發環境與指令', link: '/guide/development' },
           { text: '部署與執行', link: '/guide/running' },
+          { text: '設定說明', link: '/guide/configuration' },
         ],
       },
       {

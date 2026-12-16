@@ -10,8 +10,8 @@
     "build": "rolldown -c",
     "dev": "rolldown -c && pnpm run /^dev:/",
     "dev:bundle": "rolldown -c --watch",
-    "dev:run": "node --env-file-if-exists=../../.env --watch --enable-source-maps dist/index.js",
-    "start": "node --env-file-if-exists=.env --enable-source-maps dist/index.js"
+    "dev:run": "cd ../.. && node --env-file-if-exists=.env --watch --enable-source-maps apps/bot/dist/index.js",
+    "start": "cd ../.. && node --env-file-if-exists=.env --enable-source-maps apps/bot/dist/index.js"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "catalog:",
