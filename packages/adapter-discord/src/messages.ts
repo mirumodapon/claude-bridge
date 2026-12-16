@@ -19,4 +19,6 @@ export const MESSAGES = {
   askAnswered: (name: string, label: string): string => `✅ ${name} 選擇了「${label}」`,
   askExpired: '⌛ 已逾時或已取消',
   askNoDetail: '沒有更多內容。',
+  turnStopButton: '中斷',
+  turnRetryButton: '重試',
 } as const
