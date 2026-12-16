@@ -72,7 +72,6 @@ export class FakeAdapter implements PlatformAdapter {
   readonly #renderers: FakeRenderer[] = []
   readonly #asks: FakeAsk[] = []
   readonly #notifications: FakeNotification[] = []
-  readonly #threadTitles: string[] = []
   #commands: readonly CommandSpec[] = []
   #handlers: AdapterHandlers | null = null
 
@@ -97,10 +96,6 @@ export class FakeAdapter implements PlatformAdapter {
     return this.#notifications
   }
 
-  get threadTitles(): readonly string[] {
-    return this.#threadTitles
-  }
-
   get commands(): readonly CommandSpec[] {
     return this.#commands
   }
@@ -113,14 +108,6 @@ export class FakeAdapter implements PlatformAdapter {
   stop(): Promise<void> {
     this.#handlers = null
     return Promise.resolve()
-  }
-
-  openThread(from: IncomingMessage, title: string): Promise<ConversationRef> {
-    this.#threadTitles.push(title)
-    if (!this.capabilities.threads || from.ref.threadId !== undefined) {
-      return Promise.resolve(from.ref)
-    }
-    return Promise.resolve({ ...from.ref, threadId: `thread-${from.messageId}` })
   }
 
   createRenderer(ref: ConversationRef, opts: RendererOptions): ResponseRenderer {

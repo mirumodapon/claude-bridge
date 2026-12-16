@@ -11,7 +11,7 @@ export interface ConversationRef {
 }
 
 export const sessionKey = (ref: ConversationRef): string =>
-  [ref.platform, ref.spaceId, ref.channelId, ref.threadId ?? '-'].join(':')
+  [ref.platform, ref.spaceId, ref.channelId].join(':')
 
 export const scopeKey = (ref: ConversationRef): string =>
   [ref.platform, ref.spaceId, ref.channelId].join(':')
@@ -80,8 +80,6 @@ export interface PlatformAdapter {
 
   start(handlers: AdapterHandlers): Promise<void>
   stop(): Promise<void>
-  /** Returns `from.ref` unchanged when the platform has no threads. */
-  openThread(from: IncomingMessage, title: string): Promise<ConversationRef>
   createRenderer(ref: ConversationRef, opts: RendererOptions): ResponseRenderer
   /** Rejects when the prompt times out or `signal` aborts. */
   ask(ref: ConversationRef, prompt: AskPrompt, signal: AbortSignal): Promise<AskAnswer>

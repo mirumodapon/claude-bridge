@@ -1,0 +1,264 @@
+import { type Database, openDatabase, type ScopeRecord } from '@repo/db'
+import { afterEach, describe, expect, it } from 'vitest'
+
+import type { CommandInvocation } from './commands/spec.js'
+import { createCore } from './core.js'
+import type { ConversationRef, IncomingMessage } from './platform.js'
+import { FakeAdapter } from './testing/fake-adapter.js'
+import { FakeAgent, type FakeAgentScript } from './testing/fake-agent.js'
+import { FakeClock } from './testing/fake-clock.js'
+import { sdkInit, sdkResult, sdkTextDelta } from './testing/sdk-messages.js'
+import { testConfig } from './testing/test-config.js'
+import { SequentialIds, TestLogger } from './testing/test-logger.js'
+
+const flush = async (): Promise<void> => {
+  for (let i = 0; i < 50; i += 1) await Promise.resolve()
+}
+
+const channel: ConversationRef = { platform: 'discord', spaceId: 'g1', channelId: 'c1' }
+const dm: ConversationRef = { platform: 'discord', spaceId: 'dm', channelId: 'd1' }
+
+const message = (overrides: Partial<IncomingMessage> = {}): IncomingMessage => ({
+  ref: channel,
+  messageId: 'm1',
+  author: { id: 'discord:u1', name: 'miru' },
+  text: 'hello',
+  attachments: [],
+  addressedToBot: true,
+  receivedAt: new Date(0),
+  ...overrides,
+})
+
+const enabledScope = (overrides: Partial<ScopeRecord> = {}): ScopeRecord => ({
+  scopeKey: 'discord:g1:c1',
+  enabled: true,
+  requireMention: true,
+  allowFrom: [],
+  admins: [],
+  cwd: null,
+  allowedTools: null,
+  systemPrompt: null,
+  defaultModel: null,
+  loadProjectSettings: null,
+  ...overrides,
+})
+
+const databases: Database[] = []
+
+afterEach(() => {
+  for (const db of databases.splice(0)) db.close()
+})
+
+async function setup(scripts: readonly FakeAgentScript[] = [], db = openDatabase(':memory:')) {
+  databases.push(db)
+  const adapter = new FakeAdapter()
+  const agent = new FakeAgent(scripts)
+  const core = createCore({
+    config: testConfig(),
+    db,
+    agent,
+    adapters: [adapter],
+    clock: new FakeClock(1_000),
+    ids: new SequentialIds('turn'),
+    logger: new TestLogger(),
+  })
+  await core.start()
+  return { core, db, adapter, agent }
+}
+
+interface Invocation {
+  readonly replies: { text: string; ephemeral: boolean }[]
+  readonly inv: CommandInvocation
+}
+
+const invoke = (
+  name: string,
+  rawArgs: Record<string, unknown> = {},
+  userId = 'discord:u1',
+  ref: ConversationRef = channel,
+): Invocation => {
+  const replies: { text: string; ephemeral: boolean }[] = []
+  return {
+    replies,
+    inv: {
+      ref,
+      name,
+      rawArgs,
+      user: { id: userId, name: userId },
+      reply: (text, opts) => {
+        replies.push({ text, ephemeral: opts?.ephemeral ?? false })
+        return Promise.resolve()
+      },
+    },
+  }
+}
+
+const run = async (
+  adapter: FakeAdapter,
+  ...args: Parameters<typeof invoke>
+): Promise<Invocation['replies']> => {
+  const { inv, replies } = invoke(...args)
+  adapter.emitCommand(inv)
+  await flush()
+  return replies
+}
+
+describe('createCore message routing', () => {
+  it('registers the built-in commands with every adapter', async () => {
+    const { adapter } = await setup()
+
+    expect(adapter.commands.map((c) => c.name)).toEqual([
+      'chat',
+      'new',
+      'stop',
+      'status',
+      'model',
+      'sessions',
+      'system',
+      'access',
+    ])
+  })
+
+  it('ignores messages in channels that are not enabled', async () => {
+    const { adapter, agent } = await setup()
+
+    adapter.emitMessage(message())
+    await flush()
+
+    expect(adapter.renderers).toHaveLength(0)
+    expect(agent.queries.flatMap((q) => q.received)).toHaveLength(0)
+  })
+
+  it('answers in an enabled channel and streams the reply', async () => {
+    const { adapter, db, agent } = await setup([
+      [[sdkInit(), sdkTextDelta('hi!'), sdkResult('success')]],
+    ])
+    db.scopes.upsert(enabledScope())
+
+    adapter.emitMessage(message())
+    await flush()
+
+    expect(agent.queries.flatMap((q) => q.received)).toHaveLength(1)
+    expect(adapter.renderers[0]?.events).toContainEqual({ type: 'text_delta', text: 'hi!' })
+    expect(adapter.renderers[0]?.isClosed).toBe(true)
+  })
+
+  it('accepts DMs from allowlisted users', async () => {
+    const { adapter, db, agent } = await setup([[[sdkInit(), sdkResult('success')]]])
+    db.access.save({ dmPolicy: 'allowlist', dmAllowFrom: ['discord:u1'] })
+
+    adapter.emitMessage(message({ ref: dm }))
+    await flush()
+
+    expect(agent.queries.flatMap((q) => q.received)).toHaveLength(1)
+  })
+
+  it('tells users of interrupted sessions after a restart', async () => {
+    const first = await setup([[[sdkInit()]]])
+    first.db.scopes.upsert(enabledScope())
+    first.adapter.emitMessage(message())
+    await flush()
+
+    const restarted = await setup([], first.db)
+
+    expect(restarted.adapter.notifications).toEqual([
+      { ref: channel, text: expect.stringContaining('重新啟動') },
+    ])
+  })
+})
+
+describe('built-in commands', () => {
+  it('rejects unknown commands and users without the required level', async () => {
+    const { adapter, db } = await setup()
+    db.scopes.upsert(enabledScope())
+
+    expect(await run(adapter, 'nope')).toEqual([{ text: '找不到這個指令。', ephemeral: true }])
+    expect(await run(adapter, 'access', { action: 'show' })).toEqual([
+      { text: '你沒有使用這個指令的權限。', ephemeral: true },
+    ])
+  })
+
+  it('reports invalid arguments', async () => {
+    const { adapter, db } = await setup()
+    db.scopes.upsert(enabledScope())
+
+    const [reply] = await run(adapter, 'model', {})
+
+    expect(reply?.text).toContain('參數不正確')
+  })
+
+  it('lets the owner enable a channel with /access and audits it', async () => {
+    const { adapter, db } = await setup()
+
+    const [reply] = await run(adapter, 'access', { action: 'enable' }, 'discord:owner')
+
+    expect(reply?.text).toContain('已開放')
+    expect(db.scopes.get('discord:g1:c1')?.enabled).toBe(true)
+    expect(db.audit.list(10)[0]).toMatchObject({
+      actorId: 'discord:owner',
+      action: 'command:access',
+    })
+  })
+
+  it('adds users to the channel allowlist from a mention', async () => {
+    const { adapter, db } = await setup()
+
+    await run(adapter, 'access', { action: 'allow', user: '<@42>' }, 'discord:owner')
+
+    expect(db.scopes.get('discord:g1:c1')?.allowFrom).toEqual(['discord:42'])
+  })
+
+  it('sends /chat content to the channel session without a mention', async () => {
+    const { adapter, db, agent } = await setup([[[sdkInit(), sdkResult('success')]]])
+    db.scopes.upsert(enabledScope())
+
+    const replies = await run(adapter, 'chat', { content: 'from slash' })
+
+    expect(replies).toEqual([{ text: '已送出。', ephemeral: true }])
+    expect(JSON.stringify(agent.queries[0]?.received[0])).toContain('from slash')
+    expect(adapter.renderers[0]?.options.replyToMessageId).toBeUndefined()
+  })
+
+  it('starts a new session with /new, dropping the saved context', async () => {
+    const { adapter, db, core } = await setup([[[sdkInit('agent-1'), sdkResult('success')]]])
+    db.scopes.upsert(enabledScope())
+    adapter.emitMessage(message())
+    await flush()
+
+    await run(adapter, 'new', { title: '重構' })
+
+    expect(core.sessions.get(channel).snapshot()).toMatchObject({
+      agentSessionId: null,
+      title: '重構',
+    })
+  })
+
+  it('switches the model and shows it in /status', async () => {
+    const { adapter, db } = await setup()
+    db.scopes.upsert(enabledScope())
+
+    await run(adapter, 'model', { name: 'claude-opus-5-5' })
+    const [status] = await run(adapter, 'status')
+
+    expect(status?.text).toContain('claude-opus-5-5')
+    expect(status?.text).toContain('純聊天模式')
+  })
+
+  it('says there is nothing to stop when idle', async () => {
+    const { adapter, db } = await setup()
+    db.scopes.upsert(enabledScope())
+
+    expect(await run(adapter, 'stop')).toEqual([
+      { text: '目前沒有進行中的回合。', ephemeral: false },
+    ])
+  })
+
+  it('lets admins set channel instructions with /system', async () => {
+    const { adapter, db } = await setup()
+    db.scopes.upsert(enabledScope({ admins: ['discord:admin'] }))
+
+    await run(adapter, 'system', { content: '用英文回答' }, 'discord:admin')
+
+    expect(db.scopes.get('discord:g1:c1')?.systemPrompt).toBe('用英文回答')
+  })
+})

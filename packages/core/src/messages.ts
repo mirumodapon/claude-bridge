@@ -1,0 +1,41 @@
+export const MESSAGES = {
+  interrupted: '已中斷',
+  cancelledInQueue: '已取消（排隊中的訊息已清除）',
+  maxTurns: '已達單一回合的步數上限，已停止。',
+  budget: '已達單一回合的費用上限，已停止。',
+  overloaded: 'Claude 服務暫時忙碌，請稍後再試。',
+  executionError: '執行時發生錯誤，請稍後再試。',
+  processCrash: 'Claude Code 程序意外結束，下一則訊息會自動重新啟動。',
+  startFailed: '無法啟動 Claude Code，請稍後再試。',
+  contextLost: '無法恢復先前的對話內容，下一則訊息會開始新的對話。',
+  restarted: '⚠️ Bot 重新啟動了，先前進行中的回合已中斷，請重新送出訊息。',
+  unknownCommand: '找不到這個指令。',
+  forbidden: '你沒有使用這個指令的權限。',
+  invalidArgs: '參數不正確：',
+  commandFailed: '指令執行失敗，請稍後再試。',
+  chatSubmitted: '已送出。',
+  chatQueued: (position: number): string => `已送出，目前排在第 ${position} 位。`,
+  newSession: (title: string | undefined): string =>
+    title ? `🆕 已開始新的 session：${title}` : '🆕 已開始新的 session，先前的上下文已清除。',
+  stopped: '⏹️ 已要求中斷目前的回合。',
+  stoppedAll: '⏹️ 已要求中斷目前的回合，並清空排隊中的訊息。',
+  nothingToStop: '目前沒有進行中的回合。',
+  modelChanged: (model: string): string => `🧠 模型已切換為 \`${model}\``,
+  noSessions: '這裡還沒有任何 session。',
+  systemShown: (prompt: string | null): string =>
+    prompt ? `目前的自訂指示：\n${prompt}` : '這個頻道沒有自訂指示。',
+  systemSaved: '已更新這個頻道的自訂指示，下一次啟動 session 時生效。',
+  systemCleared: '已清除這個頻道的自訂指示，下一次啟動 session 時生效。',
+  accessUserRequired: '這個動作需要指定 user（@提及、使用者 ID，或 platform:id）。',
+  accessPolicyRequired: '這個動作需要指定 policy。',
+  accessUpdated: '存取設定已更新。',
+  chatOnly: '純聊天模式',
+} as const
+
+export const STATE_LABELS = {
+  cold: '休眠',
+  starting: '啟動中',
+  idle: '待命',
+  running: '執行中',
+  waiting_permission: '等待確認',
+} as const

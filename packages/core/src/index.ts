@@ -1,4 +1,19 @@
+export {
+  type AccessContext,
+  type AccessDecision,
+  checkMessage,
+  DM_SPACE_ID,
+  type DenyReason,
+  hasLevel,
+  isDirectMessage,
+  resolveLevel,
+} from './access/policy.js'
 export type { AgentFactory, AgentQuery, AgentStartParams } from './agent/factory.js'
+export { buildQueryOptions, denyUnconfirmedTools, type QueryOptionsInput } from './agent/options.js'
+export { CommandRegistry } from './commands/registry.js'
+export { type Core, type CoreDeps, createCore } from './core.js'
+export { MESSAGES } from './messages.js'
+export { SessionManager, type SessionManagerDeps } from './session/manager.js'
 export type {
   CommandContext,
   CommandInvocation,
@@ -39,4 +54,5 @@ export {
 } from './testing/fake-adapter.js'
 export { FakeAgent, FakeAgentQuery, type FakeAgentScript } from './testing/fake-agent.js'
 export { FakeClock } from './testing/fake-clock.js'
+export { testConfig } from './testing/test-config.js'
 export { type LogEntry, type LogLevel, SequentialIds, TestLogger } from './testing/test-logger.js'
