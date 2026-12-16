@@ -19,6 +19,7 @@ import {
   type IncomingMessage,
   type Platform,
   type PlatformAdapter,
+  type TurnAction,
   scopeKey,
   sessionKey,
 } from './platform.js'
@@ -191,6 +192,11 @@ export function createCore(deps: CoreDeps): Core {
     })()
   }
 
+  const handleAction = async (action: TurnAction): Promise<void> => {
+    logger.info({ kind: action.kind, turnId: action.turnId }, 'turn action ignored')
+    await action.reply(MESSAGES.actionUnavailable).catch(() => undefined)
+  }
+
   return {
     sessions,
     commands: registry.specs(),
@@ -207,6 +213,7 @@ export function createCore(deps: CoreDeps): Core {
         await adapter.start({
           onMessage,
           onCommand: (inv) => void registry.handle(inv),
+          onAction: (action) => void handleAction(action),
         })
         await adapter.registerCommands(registry.specs())
         logger.info({ platform: adapter.platform }, 'adapter started')

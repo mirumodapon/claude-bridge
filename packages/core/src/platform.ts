@@ -48,9 +48,23 @@ export interface PlatformCapabilities {
   readonly typingIndicator: boolean
 }
 
+export type TurnActionKind = 'retry' | 'stop'
+
+/** A click on a button that a renderer attached to a turn's reply (spec F-2.7, F-2.8). */
+export interface TurnAction {
+  readonly kind: TurnActionKind
+  readonly turnId: string
+  /** Where the button was clicked: the turn's reply location. */
+  readonly ref: ConversationRef
+  readonly user: UserRef
+  /** Answers only the clicking user. */
+  reply(text: string): Promise<void>
+}
+
 export interface AdapterHandlers {
   onMessage(msg: IncomingMessage): void
   onCommand(inv: CommandInvocation): void
+  onAction(action: TurnAction): void
 }
 
 export type AskChoiceStyle = 'primary' | 'danger' | 'neutral'
