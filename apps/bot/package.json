@@ -10,8 +10,20 @@
     "dev:run": "node --watch --enable-source-maps dist/index.js",
     "start": "node --enable-source-maps dist/index.js"
   },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "catalog:",
+    "better-sqlite3": "catalog:",
+    "discord.js": "catalog:",
+    "drizzle-orm": "catalog:",
+    "pino": "catalog:",
+    "yaml": "catalog:",
+    "zod": "catalog:"
+  },
   "devDependencies": {
+    "@repo/adapter-discord": "workspace:*",
+    "@repo/config": "workspace:*",
     "@repo/core": "workspace:*",
+    "@repo/db": "workspace:*",
     "rolldown": "catalog:"
   }
 }

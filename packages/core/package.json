@@ -12,6 +12,8 @@
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "catalog:",
+    "@repo/config": "workspace:*",
+    "@repo/db": "workspace:*",
     "zod": "catalog:"
   }
 }
