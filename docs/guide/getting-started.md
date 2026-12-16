@@ -30,11 +30,12 @@
 3. **Bot** 頁：
    - 按 **Reset Token**，複製 token，先記下來（只會顯示一次）
    - 往下找到 **Privileged Gateway Intents**，開啟 **Message Content Intent**，按 **Save Changes**。沒開的話 bot 看不到訊息內容
-4. **OAuth2** 頁 → **OAuth2 URL Generator**：
+4. **Installation** 頁：**Installation Contexts** 勾選 **Guild Install**（User Install 可以取消），按 **Save Changes**。只勾 User Install 時，指令在伺服器裡會顯示「未知整合」
+5. **OAuth2** 頁 → **OAuth2 URL Generator**：
    - Scopes 勾選 `bot` 和 `applications.commands`
    - Bot Permissions 勾選：View Channels、Send Messages、Send Messages in Threads、Read Message History、Attach Files、Use Application Commands
    - 複製最下方產生的網址，用瀏覽器打開，選擇你的伺服器，按「授權」
-5. 在 Discord 開啟開發者模式（**使用者設定 → 進階 → 開發者模式**），然後：
+6. 在 Discord 開啟開發者模式（**使用者設定 → 進階 → 開發者模式**），然後：
    - 在伺服器名稱上按右鍵 → **複製伺服器 ID**，先記下來
    - 在自己的頭像上按右鍵 → **複製使用者 ID**，先記下來
 

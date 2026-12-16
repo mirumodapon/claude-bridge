@@ -46,6 +46,7 @@
 
 | 狀況 | 原因與解法 |
 |---|---|
+| Discord 執行指令時顯示「未知整合」，或邀請網址顯示 `Install type not supported` | Developer Portal 的 **Installation** 頁沒有勾選 **Guild Install**。勾選後儲存，重新啟動 bot（重新註冊指令），再按 `Ctrl+R` 重新載入 Discord |
 | Discord 看不到 slash command | 沒填 `DISCORD_DEV_GUILD_ID` 時，全域指令可能要等一段時間。填上伺服器 ID 後重新啟動就會立刻出現。另外確認邀請 bot 時有勾 `applications.commands` |
 | Slack 輸入指令後說「找不到指令」 | manifest 裡沒有這個指令。照 [Slack](./slack#_1-用-manifest-建立-slack-app) 的 manifest 更新 app 設定 |
 | 「你沒有使用這個指令的權限。」 | 這個指令需要更高的身分，見[指令一覽](./usage#指令一覽) |
