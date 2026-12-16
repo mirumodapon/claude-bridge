@@ -1,0 +1,76 @@
+# Telegram
+
+可以只用 Telegram，也可以和 Discord、Slack 同時使用。先照[快速開始](./getting-started)準備好環境（第 1、3 步），再回到這頁。
+
+## 1. 建立 bot
+
+1. 在 Telegram 打開 [@BotFather](https://t.me/BotFather)，傳 `/newbot`
+2. 依指示輸入顯示名稱和使用者名稱（必須以 `bot` 結尾）
+3. BotFather 會給你一組 token，像 `123456789:AAH...`，先記下來
+
+### 要在群組使用：關閉 privacy mode
+
+Telegram 的 bot 預設開啟 privacy mode，在群組裡只收得到指令和回覆 bot 的訊息，**看不到一般對話，也收不到 @bot 以外的訊息**。
+
+1. 對 @BotFather 傳 `/setprivacy`，選你的 bot，選 **Disable**
+2. **把 bot 移出群組再加回來**，設定才會生效
+
+另一個做法是把 bot 設成群組管理員，管理員不受 privacy mode 限制。只在私訊使用的話可以跳過這步。
+
+不需要用 `/setcommands` 設定指令，bot 啟動時會自動註冊。
+
+## 2. 找到你的使用者 ID
+
+Telegram 的使用者 ID 是一串數字（不是 @username）。私訊 [@userinfobot](https://t.me/userinfobot)，它會回覆你的 ID。
+
+## 3. 設定
+
+`.env`：
+
+```sh
+TELEGRAM_BOT_TOKEN=123456789:AAH...
+```
+
+`config.yaml`：
+
+```yaml
+owners:
+  - telegram:12345678        # 你的使用者 ID，前面加 telegram:
+  # - discord:...            # 同時使用 Discord 的話一起列上
+
+adapters:
+  discord:
+    enabled: false           # 不用 Discord 就關掉，否則會要求 Discord 的 token
+  telegram:
+    enabled: true
+```
+
+`pnpm build && pnpm start`，log 出現 `"platforms":["telegram"]` 和 `bridge started` 就成功了。
+
+## 4. 開始使用
+
+- **私訊**：Owner 直接私訊 bot 就能用
+- **群組**：把 bot 加進群組，Owner 在群組裡傳 `/access enable`，然後 `@你的bot 你好`
+
+群組裡回覆 bot 的訊息也算是對 bot 說話。論壇型群組的所有主題共用同一個 session，回覆會送到你發言的主題。
+
+## 指令的寫法
+
+Telegram 的指令沒有選項欄位，參數直接寫在指令後面：
+
+| 寫法 | 例子 |
+|---|---|
+| 整段文字當主要參數 | `/chat 幫我看這個錯誤`、`/model claude-opus-5-5`、`/mode plan`、`/cwd /home/you/projects/app` |
+| `名稱:值` | `/cwd path:/home/you/projects/app` |
+| 值有空白時加引號 | `/new title:"週報 bot"` |
+| 開關：寫名稱就是開 | `/stop all`、`/cwd clear`、`/system clear` |
+| 混用 | `/access allow user:12345678` |
+
+`/access` 指定使用者時，請用數字 ID（`user:12345678`）。Telegram 的 @username 無法換成 ID。
+
+## 和 Discord 不同的地方
+
+- **沒有「只有你看得到」的訊息**：在群組執行 `/access`、`/status` 這類指令時，回覆會改成私訊給你。如果你從沒私訊過 bot（Telegram 不允許 bot 主動私訊陌生人），就直接回在群組。建議先私訊 bot 一次
+- **檔案大小**：Telegram 只讓 bot 下載 20 MB 以內的檔案
+- bot 離線期間收到的訊息，啟動時會略過，不會補回
+- bot 重新啟動後，舊訊息上的按鈕會失效

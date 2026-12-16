@@ -144,4 +144,4 @@ workspaceRoots:
 chatSandboxDir: /home/bot/chat-sandbox
 ```
 
-`BRIDGE_CONFIG`、`BRIDGE_DATA_DIR`、`BRIDGE_HEALTH_PORT` 已由映像檔設定，`.env` 裡不用填。詳見[部署與執行](./running#用-docker-執行)。
+`BRIDGE_CONFIG`、`BRIDGE_DATA_DIR`、`BRIDGE_HEALTH_PORT` 已由映像檔設定，`.env` 裡不用填。詳見 [Docker 部署](./docker)。
