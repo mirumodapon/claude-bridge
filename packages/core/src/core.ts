@@ -5,7 +5,13 @@ import type { Config } from '@repo/config'
 import type { Database } from '@repo/db'
 
 import { issuePairingCode, randomPairingCode } from './access/pairing.js'
-import { type AccessContext, checkMessage, isDirectMessage, resolveLevel } from './access/policy.js'
+import {
+  type AccessContext,
+  checkMessage,
+  isDirectMessage,
+  MAX_BOT_MESSAGES_IN_A_ROW,
+  resolveLevel,
+} from './access/policy.js'
 import type { AgentFactory } from './agent/factory.js'
 import { parsePassthrough } from './agent/passthrough.js'
 import { createFileAttachmentStore } from './attachments/file-store.js'
@@ -218,6 +224,7 @@ export function createCore(deps: CoreDeps): Core {
     }
   }
 
+  const botStreaks = new Map<string, number>()
   const onMessage = (msg: IncomingMessage): void => {
     if (!isAccepting) return
     const decision = checkMessage(msg, accessContextFor(msg.ref))
@@ -228,6 +235,20 @@ export function createCore(deps: CoreDeps): Core {
       )
       if (decision.reason === 'user_not_allowed' && isDirectMessage(msg.ref)) offerPairing(msg)
       return
+    }
+    const key = sessionKey(msg.ref)
+    if (msg.fromBot === true) {
+      const streak = (botStreaks.get(key) ?? 0) + 1
+      if (streak > MAX_BOT_MESSAGES_IN_A_ROW) {
+        logger.info(
+          { ref: msg.ref, userId: msg.author.id },
+          'bot message ignored: too many in a row',
+        )
+        return
+      }
+      botStreaks.set(key, streak)
+    } else {
+      botStreaks.delete(key)
     }
     void (async () => {
       try {

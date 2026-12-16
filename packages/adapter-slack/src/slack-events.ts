@@ -32,29 +32,35 @@ const MessageEventSchema = z.object({
   files: z.array(z.unknown()).default([]),
 })
 
-/** Subtypes that are still a person talking to the channel. */
-const USER_SUBTYPES = new Set([undefined, 'file_share'])
+/** Subtypes that are still someone (a person, or another app) talking to the channel. */
+const USER_SUBTYPES = new Set([undefined, 'file_share', 'bot_message'])
 
 export interface EventContext {
   /** The workspace the bot is installed in; every ref uses it so session keys stay stable. */
   readonly teamId: string
   readonly attachments: AttachmentDeps
+  /** This app's own `bot_id`, so its messages are dropped even when they carry no user. */
+  readonly botId?: string
 }
 
 /**
- * Narrows a `message` / `app_mention` event to a plain user message. Returns null for bot
- * messages, edits, deletions, joins and every other subtype.
+ * Narrows a `message` / `app_mention` event to a plain message from a person or another app.
+ * Returns null for this app's own messages, edits, deletions, joins and every other subtype.
  */
 export function toGateMessage(event: unknown, context: EventContext): GateMessage | null {
   const parsed = MessageEventSchema.safeParse(event)
   if (!parsed.success) return null
   const data = parsed.data
-  if (data.bot_id !== undefined || data.user === undefined) return null
+  if (data.bot_id !== undefined && data.bot_id === context.botId) return null
+  // Apps with a bot user post as that user; older integrations only have a bot id.
+  const userId = data.user ?? data.bot_id
+  if (userId === undefined) return null
   if (!USER_SUBTYPES.has(data.subtype)) return null
   return {
     source: data.type,
     ts: data.ts,
-    userId: data.user,
+    userId,
+    isBot: data.bot_id !== undefined,
     text: data.text,
     location: {
       teamId: context.teamId,

@@ -4,6 +4,7 @@ export const defaultScope = (key: string): ScopeRecord => ({
   scopeKey: key,
   enabled: false,
   requireMention: true,
+  allowBots: false,
   allowFrom: [],
   admins: [],
   cwd: null,

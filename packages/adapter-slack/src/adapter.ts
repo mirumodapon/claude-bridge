@@ -343,6 +343,7 @@ class SlackAdapter implements PlatformAdapter {
       if (!handlers) return
       const message = toGateMessage(event, {
         teamId: identity.teamId,
+        ...(identity.botId === undefined ? {} : { botId: identity.botId }),
         attachments: {
           clock: this.#options.clock,
           botToken: this.#options.botToken,

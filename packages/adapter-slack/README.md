@@ -53,7 +53,7 @@ createSlackAdapter(options: SlackAdapterOptions): PlatformAdapter
 - `app_mention` 事件。同一則訊息的 `message` 與 `app_mention` 兩個事件只會送出一次
 - 討論串的父訊息是 bot 發的（事件的 `parent_user_id`，或最近 500 則 bot 訊息的 `ts`）
 
-忽略：bot 訊息、編輯（`message_changed`）、刪除、加入頻道等所有 subtype；只接受一般訊息與 `file_share`。
+忽略：這個 app 自己的訊息（`user` 或 `bot_id` 相符）、編輯（`message_changed`）、刪除、加入頻道等 subtype；接受一般訊息、`file_share` 與 `bot_message`。其他 app 的訊息標上 `fromBot`，沒有 `user` 時以 `bot_id` 當作者 ID，交給 core 決定是否回應。
 
 ## Renderer 版面
 

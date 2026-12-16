@@ -8,6 +8,8 @@ export interface GateMessage {
   readonly source: 'message' | 'app_mention'
   readonly ts: string
   readonly userId: string
+  /** Posted by an app rather than a person. */
+  readonly isBot: boolean
   /** Raw Slack text: escaped, with `<@U…>` mentions. */
   readonly text: string
   readonly location: SlackLocation
@@ -56,6 +58,7 @@ export async function toIncomingMessage(
     attachments: message.attachments,
     addressedToBot: isAddressed,
     receivedAt: message.createdAt,
+    ...(message.isBot ? { fromBot: true } : {}),
   }
 }
 

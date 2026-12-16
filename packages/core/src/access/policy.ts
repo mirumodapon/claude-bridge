@@ -6,13 +6,21 @@ import type { ConversationRef, IncomingMessage } from '../platform.js'
 
 export const DM_SPACE_ID = 'dm'
 
+/** Bot messages a channel takes in a row before a person must speak again: stops bot ping-pong. */
+export const MAX_BOT_MESSAGES_IN_A_ROW = 5
+
 export interface AccessContext {
   readonly owners: readonly string[]
   readonly dm: { readonly policy: DmPolicy; readonly allowFrom: readonly string[] }
   readonly scope: ScopeRecord | undefined
 }
 
-export type DenyReason = 'channel_disabled' | 'not_addressed' | 'user_not_allowed' | 'dm_disabled'
+export type DenyReason =
+  | 'channel_disabled'
+  | 'not_addressed'
+  | 'user_not_allowed'
+  | 'dm_disabled'
+  | 'bots_not_allowed'
 
 export type AccessDecision =
   | { readonly allowed: true; readonly level: PermissionLevel }
@@ -43,7 +51,22 @@ export function resolveLevel(
   return null
 }
 
+/**
+ * Bots get in only where the channel allows them, only by mention or reply even in channels that
+ * need neither (two bots answering every message would talk forever), and only as users.
+ */
+function checkBotMessage(msg: IncomingMessage, ctx: AccessContext): AccessDecision {
+  const { scope } = ctx
+  if (isDirectMessage(msg.ref) || !scope?.enabled) {
+    return { allowed: false, reason: 'bots_not_allowed' }
+  }
+  if (!scope.allowBots) return { allowed: false, reason: 'bots_not_allowed' }
+  if (!msg.addressedToBot) return { allowed: false, reason: 'not_addressed' }
+  return { allowed: true, level: 'user' }
+}
+
 export function checkMessage(msg: IncomingMessage, ctx: AccessContext): AccessDecision {
+  if (msg.fromBot === true) return checkBotMessage(msg, ctx)
   if (isDirectMessage(msg.ref)) {
     const level = resolveLevel(msg.author.id, msg.ref, ctx)
     if (level) return { allowed: true, level }

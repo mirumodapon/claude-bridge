@@ -103,10 +103,10 @@ describe('toIncomingMessage', () => {
     expect(incoming?.ref.threadId).toBe('5')
   })
 
-  it('drops messages from bots, the bot itself, channels and anonymous senders', () => {
+  it('drops the bot itself, channels and anonymous senders, and marks other bots', () => {
     expect(
       toIncomingMessage(message({ author: { id: 1, name: 'b', isBot: true } }), BOT),
-    ).toBeNull()
+    ).toMatchObject({ fromBot: true })
     expect(
       toIncomingMessage(message({ author: { id: 999, name: 'me', isBot: false } }), BOT),
     ).toBeNull()

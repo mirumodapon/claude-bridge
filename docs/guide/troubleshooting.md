@@ -19,12 +19,13 @@
 
 1. **頻道開放了嗎？** 在頻道執行 `/claude channel show`。沒開放就 `/claude channel on`
 2. **有 @bot 嗎？** 預設要 @bot 或回覆 bot 的訊息。不想 @ 就執行 `/claude channel mention off`
-3. **你在使用者名單內嗎？** 名單不是空的時，只有名單上的人能用。`/claude member list` 可以看到名單
-4. **bot 看得到訊息嗎？**
+3. **是其他 bot 在叫它嗎？** 預設不回應其他 bot，要在頻道執行 `/claude channel bots on`，而且對方要 @bot 或回覆 bot
+4. **你在使用者名單內嗎？** 名單不是空的時，只有名單上的人能用。`/claude member list` 可以看到名單
+5. **bot 看得到訊息嗎？**
    - Discord：Developer Portal 的 **Message Content Intent** 要開啟
    - Telegram：群組裡要關閉 privacy mode（然後把 bot 移出再加回群組），或把 bot 設成管理員
    - Slack：bot 要先用 `/invite` 加進頻道
-5. **看 log**：`LOG_LEVEL=debug` 時，被忽略的訊息會記錄 `message ignored` 和原因：
+6. **看 log**：`LOG_LEVEL=debug` 時，被忽略的訊息會記錄 `message ignored` 和原因：
 
 | `reason` | 意思 |
 |---|---|
@@ -32,6 +33,7 @@
 | `not_addressed` | 沒有 @bot |
 | `user_not_allowed` | 不在使用者名單（或私訊名單）內 |
 | `dm_disabled` | 私訊政策是 `disabled` |
+| `bots_not_allowed` | 其他 bot 發的訊息，但頻道沒有 `channel bots on`（或是私訊） |
 
 ## 有回應，但 Claude 出錯
 

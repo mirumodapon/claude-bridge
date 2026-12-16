@@ -31,6 +31,7 @@ const scope = (ref: ConversationRef, overrides: Partial<ScopeRecord> = {}): Scop
   scopeKey: `${ref.platform}:${ref.spaceId}:${ref.channelId}`,
   enabled: true,
   requireMention: false,
+  allowBots: false,
   allowFrom: [],
   admins: [],
   cwd: null,

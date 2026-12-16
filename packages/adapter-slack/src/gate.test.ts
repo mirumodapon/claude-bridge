@@ -9,6 +9,7 @@ function message(overrides: Partial<GateMessage> = {}): GateMessage {
     source: 'message',
     ts: '1700000000.000100',
     userId: 'U1',
+    isBot: false,
     text: 'hello',
     location: { teamId: 'T1', channelId: 'C1', isDirect: false, threadTs: null },
     parentUserId: null,

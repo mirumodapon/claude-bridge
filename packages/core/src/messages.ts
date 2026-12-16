@@ -21,6 +21,9 @@ export const MESSAGES = {
   channelOff: '⛔ 已關閉這個頻道，bot 不會再回應這裡的訊息。',
   mentionOn: '之後要 @bot 才會回應。',
   mentionOff: '之後這個頻道的每則訊息都會交給 Claude，不用 @bot。',
+  botsOn: (limit: number): string =>
+    `之後其他 bot 與 app @bot 或回覆 bot 時也會回應（連續 ${limit} 則 bot 訊息後，要等有人發言才會再回應 bot）。`,
+  botsOff: '之後不回應其他 bot 與 app 的訊息。',
   projectSettingsOn: '之後會讀取專案裡的 CLAUDE.md 與 .claude/ 設定，並從新的 session 開始。',
   projectSettingsOff: '之後不讀取專案設定，並從新的 session 開始。',
   forbidden: '你沒有使用這個指令的權限。',

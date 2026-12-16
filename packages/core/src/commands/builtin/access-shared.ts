@@ -38,6 +38,7 @@ const DM_POLICY_LABELS: Readonly<Record<AccessRecord['dmPolicy'], string>> = {
 export const describeChannel = (scope: ScopeRecord): string =>
   [
     `**頻道**：${scope.enabled ? '✅ 已開放' : '⛔ 未開放'}，${scope.requireMention ? '要 @bot 才回應' : '不用 @bot 也回應'}`,
+    `**其他 bot**：${scope.allowBots ? '@bot 或回覆 bot 時回應' : '不回應'}`,
     `**可使用的人**：${listOr(scope.allowFrom, '頻道裡任何人')}`,
     `**Admin**：${listOr(scope.admins, '無')}`,
   ].join('\n')

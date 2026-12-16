@@ -33,6 +33,7 @@ const enabledScope = (overrides: Partial<ScopeRecord> = {}): ScopeRecord => ({
   scopeKey: 'discord:g1:c1',
   enabled: true,
   requireMention: true,
+  allowBots: false,
   allowFrom: [],
   admins: [],
   cwd: null,
@@ -57,6 +58,7 @@ async function setup(
   databases.push(db)
   const adapter = new FakeAdapter()
   const agent = new FakeAgent(scripts)
+  const logger = new TestLogger()
   const core = createCore({
     config: testConfig(),
     db,
@@ -64,7 +66,7 @@ async function setup(
     adapters: [adapter],
     clock,
     ids: new SequentialIds('turn'),
-    logger: new TestLogger(),
+    logger,
     pairingCode: () => 'PAIR23',
     realpath: (path) =>
       path.startsWith('/home/bot/projects')
@@ -72,7 +74,7 @@ async function setup(
         : Promise.reject(new Error('ENOENT')),
   })
   await core.start()
-  return { core, db, adapter, agent, clock }
+  return { core, db, adapter, agent, clock, logger }
 }
 
 interface Invocation {
@@ -142,6 +144,7 @@ describe('createCore message routing', () => {
       'channel on',
       'channel off',
       'channel mention',
+      'channel bots',
       'member list',
       'member add',
       'member remove',
@@ -190,6 +193,32 @@ describe('createCore message routing', () => {
 
     expect(adapter.renderers).toHaveLength(0)
     expect(agent.queries.flatMap((q) => q.received)).toHaveLength(0)
+  })
+
+  it('answers other bots only where allowed, and stops after a run of them', async () => {
+    const { adapter, db, agent, logger } = await setup([[[sdkInit(), sdkResult('success')]]])
+    db.scopes.upsert(enabledScope())
+    const fromBot = message({ author: { id: 'discord:otherbot', name: 'bot' }, fromBot: true })
+    const ignoredInARow = (): number =>
+      logger.entries.filter((e) => e.msg === 'bot message ignored: too many in a row').length
+
+    adapter.emitMessage(fromBot)
+    await flush()
+    expect(agent.queries).toHaveLength(0)
+
+    const [reply] = await run(adapter, 'channel bots', { state: 'on' }, 'discord:owner')
+    expect(reply?.text).toContain('其他 bot')
+    expect(db.scopes.get('discord:g1:c1')?.allowBots).toBe(true)
+
+    for (let i = 0; i < 6; i += 1) adapter.emitMessage({ ...fromBot, messageId: `b${i}` })
+    await flush()
+    expect(agent.queries).toHaveLength(1)
+    expect(ignoredInARow()).toBe(1)
+
+    adapter.emitMessage(message({ messageId: 'human' }))
+    adapter.emitMessage({ ...fromBot, messageId: 'b6' })
+    await flush()
+    expect(ignoredInARow()).toBe(1)
   })
 
   it('answers in an enabled channel and streams the reply', async () => {
