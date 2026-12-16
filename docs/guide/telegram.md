@@ -50,28 +50,28 @@ adapters:
 ## 4. 開始使用
 
 - **私訊**：Owner 直接私訊 bot 就能用
-- **群組**：把 bot 加進群組，Owner 在群組裡傳 `/claude channel on`，然後 `@你的bot 你好`
+- **群組**：把 bot 加進群組，Owner 在群組裡傳 `/coffee channel on`，然後 `@你的bot 你好`
 
 群組裡回覆 bot 的訊息也算是對 bot 說話。論壇型群組的所有主題共用同一個 session，回覆會送到你發言的主題。
 
 ## 指令的寫法
 
-Telegram 的指令選單只有 `/claude` 一個。子指令和參數直接寫在後面：
+Telegram 的指令選單只有 `/coffee` 一個。子指令和參數直接寫在後面：
 
 | 寫法 | 例子 |
 |---|---|
-| 整段文字當主要參數 | `/claude chat 幫我看這個錯誤`、`/claude model claude-opus-5-5`、`/claude mode plan`、`/claude cwd set /home/you/projects/app` |
-| `名稱:值` | `/claude new title:重構` |
-| 值有空白時加引號 | `/claude new title:"週報 bot"` |
-| 開關：寫名稱就是開 | `/claude stop all`、`/claude session list all` |
+| 整段文字當主要參數 | `/coffee chat 幫我看這個錯誤`、`/coffee model claude-opus-5-5`、`/coffee mode plan`、`/coffee cwd set /home/you/projects/app` |
+| `名稱:值` | `/coffee new title:重構` |
+| 值有空白時加引號 | `/coffee new title:"週報 bot"` |
+| 開關：寫名稱就是開 | `/coffee stop all`、`/coffee session list all` |
 
-群組裡有好幾個 bot 時，可以寫成 `/claude@你的bot new`。
+群組裡有好幾個 bot 時，可以寫成 `/coffee@你的bot new`。
 
-指定使用者時，請用數字 ID（`/claude member add 12345678`）。Telegram 的 @username 無法換成 ID。
+指定使用者時，請用數字 ID（`/coffee member add 12345678`）。Telegram 的 @username 無法換成 ID。
 
 ## 和 Discord 不同的地方
 
-- **沒有「只有你看得到」的訊息**：在群組執行 `/claude channel show`、`/claude status` 這類指令時，回覆會改成私訊給你。如果你從沒私訊過 bot（Telegram 不允許 bot 主動私訊陌生人），就直接回在群組。建議先私訊 bot 一次
+- **沒有「只有你看得到」的訊息**：在群組執行 `/coffee channel show`、`/coffee status` 這類指令時，回覆會改成私訊給你。如果你從沒私訊過 bot（Telegram 不允許 bot 主動私訊陌生人），就直接回在群組。建議先私訊 bot 一次
 - **檔案大小**：Telegram 只讓 bot 下載 20 MB 以內的檔案
 - bot 離線期間收到的訊息，啟動時會略過，不會補回
 - bot 重新啟動後，舊訊息上的按鈕會失效

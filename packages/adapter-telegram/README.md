@@ -78,18 +78,18 @@ Telegram 的指令沒有型別化的選項，參數從指令後面的文字解�
 
 | 寫法 | 說明 | 例子 |
 |---|---|---|
-| 整段文字 | 指令有「主要欄位」（唯一的必填字串欄位；沒有必填字串欄位時，唯一的字串欄位）且沒有 `key:` 時，整段文字（含換行）就是它的值 | `/claude chat 幫我看這個錯誤`、`/claude model claude-opus-5-5`、`/claude mode plan` |
-| `key:value` | 設定欄位 | `/claude cwd set path:/srv/app` |
-| `key:"含空白的值"` | 引號內可用 `\"`、`\\` | `/claude new title:"週報 bot"` |
-| 布林值 | `true/false/yes/no/1/0/on/off` | `/claude stop all:yes` |
-| 布林旗標 | 單獨寫布林欄位的名字等於 `true` | `/claude stop all`、`/claude session list all` |
-| 混用 | 有 `key:` 時，其餘的字填進主要欄位 | `/claude session list all:yes` |
+| 整段文字 | 指令有「主要欄位」（唯一的必填字串欄位；沒有必填字串欄位時，唯一的字串欄位）且沒有 `key:` 時，整段文字（含換行）就是它的值 | `/coffee chat 幫我看這個錯誤`、`/coffee model claude-opus-5-5`、`/coffee mode plan` |
+| `key:value` | 設定欄位 | `/coffee cwd set path:/srv/app` |
+| `key:"含空白的值"` | 引號內可用 `\"`、`\\` | `/coffee new title:"週報 bot"` |
+| 布林值 | `true/false/yes/no/1/0/on/off` | `/coffee stop all:yes` |
+| 布林旗標 | 單獨寫布林欄位的名字等於 `true` | `/coffee stop all`、`/coffee session list all` |
+| 混用 | 有 `key:` 時，其餘的字填進主要欄位 | `/coffee session list all:yes` |
 
-- 列舉值不分大小寫（`/claude mode PLAN` → `plan`）；數字欄位會轉成數字
+- 列舉值不分大小寫（`/coffee mode PLAN` → `plan`）；數字欄位會轉成數字
 - 無法轉換的值原樣傳給 core，由 zod 驗證並回報錯誤
-- 指令有主要欄位時，不認得的 `key:` 會當成一般文字（`/claude chat 看 http://x.dev` 不會被拆開）；沒有主要欄位時，不認得的 key 原樣傳給 core
+- 指令有主要欄位時，不認得的 `key:` 會當成一般文字（`/coffee chat 看 http://x.dev` 不會被拆開）；沒有主要欄位時，不認得的 key 原樣傳給 core
 - 群組裡的 `/指令@別的bot` 會被忽略；沒有 `@` 的指令只有在是根指令時才處理（避免搶答其他 bot 的指令）。私訊中一律處理，不認得的指令回覆指令清單
-- 子指令名稱在 core 統一，不分大小寫（`/claude Session List` 也可以）
+- 子指令名稱在 core 統一，不分大小寫（`/coffee Session List` 也可以）
 
 ## 與 Discord 的行為差異
 

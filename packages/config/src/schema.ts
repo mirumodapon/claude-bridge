@@ -161,7 +161,7 @@ export const FileConfigSchema: z.ZodType<FileConfig> = z.strictObject({
       name: z
         .string()
         .regex(COMMAND_NAME, 'expected 1-32 lowercase letters, digits or _')
-        .default('claude'),
+        .default('coffee'),
     })
     .prefault({}),
   access: z

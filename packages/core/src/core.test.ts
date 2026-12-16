@@ -122,7 +122,7 @@ describe('createCore message routing', () => {
   it('registers the built-in commands with every adapter', async () => {
     const { adapter } = await setup()
 
-    expect(adapter.root).toBe('claude')
+    expect(adapter.root).toBe('coffee')
     expect(adapter.commands.map(commandPath)).toEqual([
       'chat',
       'new',
@@ -165,16 +165,16 @@ describe('createCore message routing', () => {
     db.scopes.upsert(enabledScope())
 
     const [root] = await run(adapter, '')
-    expect(root?.text).toContain('**/claude 指令**')
-    expect(root?.text).toContain('`/claude session assign <id>`')
+    expect(root?.text).toContain('**/coffee 指令**')
+    expect(root?.text).toContain('`/coffee session assign <id>`')
     expect(root?.text).not.toContain('channel on')
 
     const [owner] = await run(adapter, 'help', {}, 'discord:owner')
-    expect(owner?.text).toContain('`/claude channel mention <state>`')
+    expect(owner?.text).toContain('`/coffee channel mention <state>`')
 
     const [group] = await run(adapter, 'session ')
     expect(group?.text).toContain('session list')
-    expect(group?.text).not.toContain('/claude new')
+    expect(group?.text).not.toContain('/coffee new')
   })
 
   it('shows the current model and mode when given no argument', async () => {
@@ -266,7 +266,7 @@ describe('built-in commands', () => {
 
     const [unknown] = await run(adapter, 'nope')
     expect(unknown?.text).toContain('找不到 `nope` 這個指令。')
-    expect(unknown?.text).toContain('`/claude new [title]`')
+    expect(unknown?.text).toContain('`/coffee new [title]`')
     expect(await run(adapter, 'channel show')).toEqual([
       { text: '你沒有使用這個指令的權限。', ephemeral: true },
     ])

@@ -97,22 +97,22 @@ Slack 只會送出在 app 設定中宣告過的 slash command，所以 `register
 
 | 寫法 | 例子 |
 |---|---|
-| `key:value`、`key:"含空白的值"` | `/claude member add user:@小明`、`/claude new title:"週報 bot"` |
-| 布林值：`true/false/yes/no/1/0/on/off`，或直接寫欄位名稱代表 `true` | `/claude stop all`、`/claude stop all:no` |
-| 數字、enum（不分大小寫） | `/claude mode plan` |
-| 只有一個必填字串欄位（或沒有必填、只有一個字串欄位）時，沒有已知的 `key:` 就把整段文字當成那個欄位 | `/claude chat 幫我看 foo:bar 的意思`、`/claude cwd set /srv/app` |
-| 唯一的必填欄位是 enum／數字時，第一個字填入它 | `/claude channel mention off` |
+| `key:value`、`key:"含空白的值"` | `/coffee member add user:@小明`、`/coffee new title:"週報 bot"` |
+| 布林值：`true/false/yes/no/1/0/on/off`，或直接寫欄位名稱代表 `true` | `/coffee stop all`、`/coffee stop all:no` |
+| 數字、enum（不分大小寫） | `/coffee mode plan` |
+| 只有一個必填字串欄位（或沒有必填、只有一個字串欄位）時，沒有已知的 `key:` 就把整段文字當成那個欄位 | `/coffee chat 幫我看 foo:bar 的意思`、`/coffee cwd set /srv/app` |
+| 唯一的必填欄位是 enum／數字時，第一個字填入它 | `/coffee channel mention off` |
 
-未知的 `key:` 會原樣交給 core 驗證。沒有欄位能接收的多餘文字會回覆 ephemeral 的用法說明，不會執行指令。manifest 設定 `should_escape: true`，所以 `@某人` 會以 user ID 送達，`/claude member add @某人` 可以直接使用。
+未知的 `key:` 會原樣交給 core 驗證。沒有欄位能接收的多餘文字會回覆 ephemeral 的用法說明，不會執行指令。manifest 設定 `should_escape: true`，所以 `@某人` 會以 user ID 送達，`/coffee member add @某人` 可以直接使用。
 
 ### App manifest 的指令清單
 
-`slackManifestCommands(set)` 產生的內容（`commands.name` 為預設的 `claude` 時）：
+`slackManifestCommands(set)` 產生的內容（`commands.name` 為預設的 `coffee` 時）：
 
 ```yaml
 features:
   slash_commands:
-    - command: /claude
+    - command: /coffee
       description: 和 Claude 對話，以及管理這個 bot
       usage_hint: "help | chat | new | stop | status | model | mode | session | system | cwd | channel | member | dm | usage"
       should_escape: true

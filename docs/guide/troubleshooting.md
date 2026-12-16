@@ -17,10 +17,10 @@
 
 依序檢查：
 
-1. **頻道開放了嗎？** 在頻道執行 `/claude channel show`。沒開放就 `/claude channel on`
-2. **有 @bot 嗎？** 預設要 @bot 或回覆 bot 的訊息。不想 @ 就執行 `/claude channel mention off`
-3. **是其他 bot 在叫它嗎？** 預設不回應其他 bot，要在頻道執行 `/claude channel bots on`，而且對方要 @bot 或回覆 bot
-4. **你在使用者名單內嗎？** 名單不是空的時，只有名單上的人能用。`/claude member list` 可以看到名單
+1. **頻道開放了嗎？** 在頻道執行 `/coffee channel show`。沒開放就 `/coffee channel on`
+2. **有 @bot 嗎？** 預設要 @bot 或回覆 bot 的訊息。不想 @ 就執行 `/coffee channel mention off`
+3. **是其他 bot 在叫它嗎？** 預設不回應其他 bot，要在頻道執行 `/coffee channel bots on`，而且對方要 @bot 或回覆 bot
+4. **你在使用者名單內嗎？** 名單不是空的時，只有名單上的人能用。`/coffee member list` 可以看到名單
 5. **bot 看得到訊息嗎？**
    - Discord：Developer Portal 的 **Message Content Intent** 要開啟
    - Telegram：群組裡要關閉 privacy mode（然後把 bot 移出再加回群組），或把 bot 設成管理員
@@ -42,7 +42,7 @@
 | 每次都失敗，log 提到登入、認證、401 | Claude Code 沒有登入方式。本機執行時先執行 `claude` 登入，或在 `.env` 填 `ANTHROPIC_API_KEY`；Docker 見[登入方式](./docker#_3-claude-的登入方式) |
 | 改完 `.env` 還是一樣 | 要重新啟動 bot |
 | 「已達單一回合的費用上限，已停止。」 | 單一回合超過 `limits.maxBudgetUsdPerTurn`，視需要調高 |
-| 「似乎卡住了」 | Claude 長時間沒有進展，按 **中斷** 或 `/claude stop`，再換個方式提問 |
+| 「似乎卡住了」 | Claude 長時間沒有進展，按 **中斷** 或 `/coffee stop`，再換個方式提問 |
 
 ## 指令相關
 
@@ -51,10 +51,10 @@
 | Discord 執行指令時顯示「未知整合」，或邀請網址顯示 `Install type not supported` | Developer Portal 的 **Installation** 頁沒有勾選 **Guild Install**。勾選後儲存，重新啟動 bot（重新註冊指令），再按 `Ctrl+R` 重新載入 Discord |
 | Discord 看不到 slash command | 沒填 `DISCORD_DEV_GUILD_ID` 時，全域指令可能要等一段時間。填上伺服器 ID 後重新啟動就會立刻出現。另外確認邀請 bot 時有勾 `applications.commands` |
 | Slack 輸入指令後說「找不到指令」 | manifest 裡沒有這個指令。照 [Slack](./slack#_1-用-manifest-建立-slack-app) 的 manifest 更新 app 設定 |
-| 更新後 Discord 選單還是舊的 `/new`、`/access` | 指令現在都在 `/claude`（或 `commands.name` 設定的名字）底下。重新啟動 bot 後按 `Ctrl+R` 重新載入 Discord，舊的指令就會消失 |
+| 更新後 Discord 選單還是舊的 `/new`、`/access` | 指令現在都在 `/coffee`（或 `commands.name` 設定的名字）底下。重新啟動 bot 後按 `Ctrl+R` 重新載入 Discord，舊的指令就會消失 |
 | 「你沒有使用這個指令的權限。」 | 這個指令需要更高的身分，見[指令一覽](./commands) |
-| `/claude cwd set` 被拒絕 | 路徑不是絕對路徑、不存在，或不在 `workspaceRoots` 底下（symlink 會先解析）。修改 `config.yaml` 的 `workspaceRoots` 後重新啟動 |
-| Telegram 的 `/claude member add @名字` 沒用 | Telegram 無法用 @username 找到使用者，改用數字 ID，或用[驗證碼配對](./access#用驗證碼核准-pairing) |
+| `/coffee cwd set` 被拒絕 | 路徑不是絕對路徑、不存在，或不在 `workspaceRoots` 底下（symlink 會先解析）。修改 `config.yaml` 的 `workspaceRoots` 後重新啟動 |
+| Telegram 的 `/coffee member add @名字` 沒用 | Telegram 無法用 @username 找到使用者，改用數字 ID，或用[驗證碼配對](./access#用驗證碼核准-pairing) |
 
 ## 按鈕相關
 

@@ -14,7 +14,7 @@ cp config.example.yaml config.yaml          # 填入 owners、workspaceRoots、c
 pnpm start
 ```
 
-接著在聊天室執行 `/claude channel on` 開放頻道，然後 @bot。所有指令都在 `/claude` 底下（名字可以用 `commands.name` 改），`/claude help` 會列出你能用的指令。
+接著在聊天室執行 `/coffee channel on` 開放頻道，然後 @bot。所有指令都在 `/coffee` 底下（名字可以用 `commands.name` 改），`/coffee help` 會列出你能用的指令。
 
 完整的步驟（建立 Discord bot、填設定、開放頻道）見文件的[快速開始](docs/guide/getting-started.md)。
 
