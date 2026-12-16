@@ -1,0 +1,51 @@
+# Copy to config.yaml. Unknown keys are rejected.
+# Only owners and chatSandboxDir are required; every other value below is the default.
+
+# Users with full control, as <platform>:<userId> (platform: discord, slack, telegram)
+owners:
+  - discord:123456789012345678
+
+# /cwd may only point inside one of these directories
+workspaceRoots:
+  - /home/bot/projects
+
+# Working directory for chat-only scopes
+chatSandboxDir: /home/bot/chat-sandbox
+
+defaults:
+  model: claude-sonnet-5-5
+  # default | acceptEdits | plan | bypassPermissions
+  permissionMode: default
+  allowedTools: [Read, Glob, Grep, Edit, Write, Bash, WebSearch, WebFetch]
+  # Tools available in chat-only scopes
+  chatAllowedTools: [WebSearch, WebFetch]
+  # Load CLAUDE.md and other project settings from the working directory
+  loadProjectSettings: false
+
+limits:
+  maxWarmSessions: 8
+  maxConcurrentTurns: 4
+  idleTimeoutMs: 900000
+  stallWarningMs: 90000
+  turnTimeoutMs: 1800000
+  permissionTimeoutMs: 300000
+  doneMentionThresholdMs: 30000
+  maxTurns: 100
+  maxBudgetUsdPerTurn: 5
+  attachmentMaxBytes: 26214400
+
+passthrough:
+  enabled: true
+  prefix: '!'
+  allow: [] # empty = allow every command
+
+# Initial values; after the first start, access is managed with /access
+access:
+  dm:
+    # pairing | allowlist | disabled
+    policy: allowlist
+    allowFrom: []
+
+adapters:
+  discord:
+    enabled: true
