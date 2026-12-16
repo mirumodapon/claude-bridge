@@ -8,13 +8,14 @@ function spec(name: string, args: z.ZodObject, description = `${name} command`):
 }
 
 describe('slackManifestCommands', () => {
-  it('declares only the root, with help first in the hint and escaping on', () => {
+  it('declares only the root, hinting help and the first words, with escaping on', () => {
     expect(
       slackManifestCommands({
         root: { name: 'coffee', description: '和 Claude 對話' },
         commands: [
           spec('chat', z.object({ content: z.string() })),
           { ...spec('list', z.object({})), group: { name: 'session', description: '對話' } },
+          { ...spec('assign', z.object({})), group: { name: 'session', description: '對話' } },
           spec('help', z.object({})),
         ],
       }),
@@ -22,7 +23,7 @@ describe('slackManifestCommands', () => {
       {
         command: '/coffee',
         description: '和 Claude 對話',
-        usage_hint: 'help | chat | session list',
+        usage_hint: 'help | chat | session',
         should_escape: true,
       },
     ])

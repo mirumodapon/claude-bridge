@@ -8,7 +8,7 @@ Slack adapter（`@slack/bolt` v5，Socket Mode）：把 Slack 的訊息、slash 
 - 訊息 → `IncomingMessage`：計算 `ConversationRef` 與 `addressedToBot`（私訊、@bot、`app_mention`、在 bot 訊息底下的討論串回覆），移除 bot 自己的 mention，並把 Slack 的跳脫字元還原給 Claude
 - 串流回覆的 renderer（節流 `chat.update`、切段、完成通知、卡住／可重試錯誤時的按鈕）
 - 權限確認按鈕（`ask`）
-- slash command：依 zod schema 解析 `command.text`，並產生 app manifest 用的指令清單
+- slash command：只有一個根指令（`/<commands.name>`），從 `command.text` 拆出子指令路徑，再依 zod schema 解析參數；並產生 app manifest 用的指令項目
 - 附件下載（帶 bot token）、檔案上傳（`files.uploadV2`）
 
 所有使用者看得到的文字集中在 `src/messages.ts`（繁體中文）。
@@ -28,7 +28,7 @@ createSlackAdapter(options: SlackAdapterOptions): PlatformAdapter
 
 另外匯出可重複使用的純函式：
 
-- `slackManifestCommands(specs)`：`CommandSpec[]` → app manifest 的 `features.slash_commands` 項目（見下方）
+- `slackManifestCommands(set)`：`CommandSet` → app manifest 的 `features.slash_commands` 項目（只有根指令，見下方）
 - `usageHint(spec)`：指令的用法提示，和解析器的規則一致
 - `parseCommandText(text, shape)` / `describeCommandArgs(name, schema)`：slash command 文字 → `rawArgs`
 - `toSlackMrkdwn(markdown)` / `escapeSlackText(text)` / `decodeSlackText(text)`：Markdown → 安全的 mrkdwn；Slack 文字 → 純文字
@@ -91,68 +91,30 @@ Claude 的 Markdown 以 mrkdwn 送出（section 設定 `verbatim: true`，Slack 
 
 ## Slash command
 
-Slack 只會送出在 app 設定中宣告過的 slash command，所以 `registerCommands(specs)` 只在本地記錄指令與參數 schema；指令本身要由 owner 寫進 app manifest（見下方）。所有指令都由同一個 listener 接收，收到後立刻 `ack()`（Slack 要求 3 秒內），回覆一律透過 `response_url`：`respond({ response_type: ephemeral ? 'ephemeral' : 'in_channel', text })`。每個 `response_url` 最多回覆 5 次，超過的會記 log 並丟棄。
+Slack 只會送出在 app 設定中宣告過的 slash command，所以 `registerCommands(set)` 只在本地記錄根指令名稱、每個子指令與參數 schema；指令本身要由 owner 寫進 app manifest（見下方）。所有指令都由同一個 listener 接收，收到後立刻 `ack()`（Slack 要求 3 秒內），回覆一律透過 `response_url`：`respond({ response_type: ephemeral ? 'ephemeral' : 'in_channel', text })`。每個 `response_url` 最多回覆 5 次，超過的會記 log 並丟棄。
 
 ### 參數寫法
 
 | 寫法 | 例子 |
 |---|---|
-| `key:value`、`key:"含空白的值"` | `/access allow user:@小明`、`/new title:"週報 bot"` |
-| 布林值：`true/false/yes/no/1/0/on/off`，或直接寫欄位名稱代表 `true` | `/cwd clear`、`/cwd path:/srv/app project_settings:no` |
-| 數字、enum（不分大小寫） | `/mode plan` |
-| 只有一個必填字串欄位（或沒有必填、只有一個字串欄位）時，沒有已知的 `key:` 就把整段文字當成那個欄位 | `/chat 幫我看 foo:bar 的意思`、`/cwd /srv/app` |
-| 唯一的必填欄位是 enum／數字時，第一個字填入它 | `/access allow user:@小明` |
+| `key:value`、`key:"含空白的值"` | `/claude member add user:@小明`、`/claude new title:"週報 bot"` |
+| 布林值：`true/false/yes/no/1/0/on/off`，或直接寫欄位名稱代表 `true` | `/claude stop all`、`/claude stop all:no` |
+| 數字、enum（不分大小寫） | `/claude mode plan` |
+| 只有一個必填字串欄位（或沒有必填、只有一個字串欄位）時，沒有已知的 `key:` 就把整段文字當成那個欄位 | `/claude chat 幫我看 foo:bar 的意思`、`/claude cwd set /srv/app` |
+| 唯一的必填欄位是 enum／數字時，第一個字填入它 | `/claude channel mention off` |
 
-未知的 `key:` 會原樣交給 core 驗證。沒有欄位能接收的多餘文字會回覆 ephemeral 的用法說明，不會執行指令。manifest 設定 `should_escape: true`，所以 `@某人` 會以 user ID 送達，`/access user:@某人` 可以直接使用。
+未知的 `key:` 會原樣交給 core 驗證。沒有欄位能接收的多餘文字會回覆 ephemeral 的用法說明，不會執行指令。manifest 設定 `should_escape: true`，所以 `@某人` 會以 user ID 送達，`/claude member add @某人` 可以直接使用。
 
 ### App manifest 的指令清單
 
-`slackManifestCommands(specs)` 產生的內容（內建指令）：
+`slackManifestCommands(set)` 產生的內容（`commands.name` 為預設的 `claude` 時）：
 
 ```yaml
 features:
   slash_commands:
-    - command: /chat
-      description: 把內容送進這個頻道的 session（不需要 @bot）
-      usage_hint: "<content>"
-      should_escape: true
-    - command: /new
-      description: 清除上下文，在這個頻道開始新的 session
-      usage_hint: "[<title>]"
-      should_escape: true
-    - command: /stop
-      description: 中斷目前的回合
-      usage_hint: "[all]"
-      should_escape: true
-    - command: /status
-      description: 顯示這個頻道 session 的狀態
-      should_escape: true
-    - command: /model
-      description: 切換這個頻道 session 使用的模型
-      usage_hint: "<name>"
-      should_escape: true
-    - command: /session
-      description: 列出、接回或刪除 Claude Code 的 session
-      usage_hint: "[action:<list|assign|delete>] [all] [<id>]"
-      should_escape: true
-    - command: /mode
-      description: 切換這個頻道 session 的權限模式
-      usage_hint: "<default|acceptEdits|plan|bypassPermissions>"
-      should_escape: true
-    - command: /system
-      description: 設定或查看這個頻道的自訂指示
-      usage_hint: "[clear] [<content>]"
-      should_escape: true
-    - command: /cwd
-      description: 設定這個頻道的工作目錄
-      usage_hint: "[clear] [project_settings] [<path>]"
-      should_escape: true
-    - command: /access
-      description: 管理這個頻道的開放設定、使用者與私訊政策
-      usage_hint: "<action> [user:<user>] [policy:<pairing|allowlist|disabled>] [code:<code>]"
-      should_escape: true
-    - command: /usage
-      description: 查看今天、本週、本月的費用
+    - command: /claude
+      description: 和 Claude 對話，以及管理這個 bot
+      usage_hint: "help | chat | new | stop | status | model | mode | session | system | cwd | channel | member | dm | usage"
       should_escape: true
 ```
 

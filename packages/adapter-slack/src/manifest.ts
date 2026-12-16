@@ -1,4 +1,4 @@
-import { type CommandSet, type CommandSpec, commandPath } from '@repo/core'
+import type { CommandSet, CommandSpec } from '@repo/core'
 import { type CommandField, describeCommandArgs } from './command-schema.js'
 
 /** One `features.slash_commands` entry of a Slack app manifest. */
@@ -21,12 +21,12 @@ const MAX_INLINE_CHOICES_LENGTH = 60
  * that `member add @someone` can use.
  */
 export function slackManifestCommands(set: CommandSet): readonly SlackManifestCommand[] {
-  const paths = ['help', ...set.commands.map(commandPath).filter((path) => path !== 'help')]
+  const words = new Set(['help', ...set.commands.map((spec) => spec.group?.name ?? spec.name)])
   return [
     {
       command: `/${set.root.name}`,
       description: truncate(set.root.description.trim() || set.root.name, MAX_DESCRIPTION_LENGTH),
-      usage_hint: truncate(paths.join(' | '), MAX_USAGE_HINT_LENGTH),
+      usage_hint: truncate([...words].join(' | '), MAX_USAGE_HINT_LENGTH),
       should_escape: true,
     },
   ]

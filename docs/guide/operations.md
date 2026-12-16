@@ -55,7 +55,7 @@
 
 重新啟動後，原本被中斷的回合會在對應的頻道通知。各頻道的對話會自動接續，不用重新開始。
 
-改了 `config.yaml` 或 `.env` 都要重新啟動才會生效。用 `/access`、`/cwd`、`/model` 這類指令改的設定則立即生效。
+改了 `config.yaml` 或 `.env` 都要重新啟動才會生效。用指令（`/claude channel`、`/claude cwd`、`/claude model` 等）改的設定則立即生效。
 
 ## 更新到新版
 
@@ -106,6 +106,6 @@ pnpm start | npx pino-pretty
 
 ## 費用與稽核
 
-- `/usage`（Owner）：今天、本週、本月的費用
-- `/status`：這個頻道 session 的累計費用
+- `/claude usage`（Owner）：今天、本週、本月的費用
+- `/claude status`：這個頻道 session 的累計費用
 - 每個回合的費用、存取設定的變更、權限確認的結果，都記錄在資料庫（`turns`、`audit_log` 資料表）

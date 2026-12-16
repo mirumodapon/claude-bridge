@@ -46,8 +46,8 @@ bot 只在一個伺服器使用時，填上 `DISCORD_DEV_GUILD_ID` 最省事。�
 
 - 在已開放的頻道 @bot，或**回覆** bot 的訊息，都算是對 bot 說話
 - 討論串裡 @bot，屬於上層頻道的 session，回覆會留在討論串裡
-- slash command 的參數用 Discord 原生的選項輸入，例如 `/cwd path:/home/you/projects/app`
-- 只有自己看得到的回覆（例如 `/access` 的結果）以「只有你看得到這則訊息」顯示
+- 所有指令都在一個 slash command 底下：打 `/claude`，從選單選子指令（例如 `cwd` → `set`），再填參數欄位
+- 只有自己看得到的回覆（例如 `/claude channel show` 的結果）以「只有你看得到這則訊息」顯示
 
 ## 私訊
 

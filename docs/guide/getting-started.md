@@ -101,13 +101,13 @@ pnpm start
 
 bot 預設不回應任何頻道。到你想用的頻道：
 
-1. 輸入 `/access`，選 `action` → `enable`，送出。bot 會回覆「存取設定已更新。」（只有你看得到）
+1. 輸入 `/claude`，從選單選 `channel` → `on`，送出。bot 會回覆「✅ 已開放這個頻道。」（只有你看得到）
 2. 傳一則 `@你的bot 你好，請自我介紹`
 
 bot 會先顯示「⏳ 思考中…」，接著邊產生邊更新同一則訊息。完成後狀態列會顯示花費的時間和費用。
 
 ::: tip 不想每次都 @bot？
-在那個頻道執行 `/access action:no_mention`，之後頻道裡的每則訊息都會交給 Claude。適合專門給 bot 用的頻道。
+在那個頻道執行 `/claude channel mention`，`state` 選 `off`，之後頻道裡的每則訊息都會交給 Claude。適合專門給 bot 用的頻道。
 :::
 
 ## 7. 讓 Claude 在專案裡工作（選用）
@@ -115,20 +115,21 @@ bot 會先顯示「⏳ 思考中…」，接著邊產生邊更新同一則訊息
 在頻道裡執行：
 
 ```
-/cwd path:/home/you/projects/my-app
+/claude cwd set path:/home/you/projects/my-app
 ```
 
 路徑必須在 `config.yaml` 的 `workspaceRoots` 底下。之後在這個頻道裡，Claude 可以讀程式碼、修改檔案、執行指令。編輯檔案和執行指令前，bot 會先送出確認按鈕：
 
 - **允許**：只允許這一次
-- **這個 session 都允許**：之後同類的動作不再詢問（`/new` 後重新計算）
+- **這個 session 都允許**：之後同類的動作不再詢問（`/claude new` 後重新計算）
 - **拒絕**
 
 試試看：`@你的bot 這個專案是做什麼的？`
 
 ## 完成！接下來
 
-- [使用方式](./usage)：所有指令、權限模式、附件
+- [使用方式](./usage)：對話、舊對話、權限模式、附件
+- [指令一覽](./commands)：所有指令
 - [存取控制](./access)：讓其他人使用、指定 Admin、開放私訊
 - 讓 bot 長期執行：[用 Docker 部署](./docker)，或[用 systemd 常駐](./operations#用-systemd-常駐)
 - 加上 [Telegram](./telegram) 或 [Slack](./slack)

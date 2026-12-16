@@ -15,7 +15,7 @@ hero:
 
 features:
   - title: 一個頻道一個 session
-    details: 在頻道裡 @bot 就能對話，上下文會延續；/new 隨時重新開始。
+    details: 在頻道裡 @bot 就能對話，上下文會延續；/claude new 隨時重新開始。
   - title: 在你的專案裡寫程式
     details: 指定工作目錄後，Claude 可以讀寫檔案、執行指令，每個有風險的動作都會先在聊天室詢問。
   - title: 誰能用由你決定
