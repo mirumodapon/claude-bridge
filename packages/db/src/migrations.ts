@@ -67,6 +67,36 @@ export const MIGRATIONS: readonly string[] = [
     detail_json TEXT NOT NULL
   );
   `,
+  // 2: every Claude Code conversation a channel has had, for /session list, assign and delete.
+  `
+  CREATE TABLE conversations (
+    id TEXT PRIMARY KEY NOT NULL,
+    platform TEXT NOT NULL,
+    space_id TEXT NOT NULL,
+    origin_key TEXT NOT NULL,
+    title TEXT,
+    cwd TEXT,
+    model TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    last_activity_at INTEGER NOT NULL
+  );
+  CREATE INDEX conversations_space_idx ON conversations (platform, space_id);
+
+  INSERT INTO conversations
+  SELECT
+    s.agent_session_id,
+    s.platform,
+    json_extract(s.ref_json, '$.spaceId'),
+    s.key,
+    NULLIF(s.title, ''),
+    COALESCE(s.cwd, sc.cwd),
+    s.model,
+    s.created_at,
+    s.last_activity_at
+  FROM sessions s
+  LEFT JOIN scopes sc ON sc.scope_key = s.scope_key
+  WHERE s.agent_session_id IS NOT NULL;
+  `,
 ]
 
 /** Applies pending migrations in one transaction; a no-op when the schema is current. */

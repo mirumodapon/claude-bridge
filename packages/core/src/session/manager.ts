@@ -1,10 +1,10 @@
 import { createSdkMcpServer, type PermissionMode, tool } from '@anthropic-ai/claude-agent-sdk'
 import type { Config } from '@repo/config'
-import type { Database, SessionRecord } from '@repo/db'
+import type { ConversationRecord, Database, SessionRecord } from '@repo/db'
 import { z } from 'zod'
 
 import type { AgentFactory } from '../agent/factory.js'
-import { BRIDGE_SERVER_NAME, buildQueryOptions } from '../agent/options.js'
+import { BRIDGE_SERVER_NAME, buildQueryOptions, workingDirectoryOf } from '../agent/options.js'
 import { DENIED_NO_TURN } from '../agent/permission.js'
 import { type ConversationRef, scopeKey, sessionKey } from '../platform.js'
 import type { Clock } from '../shared/clock.js'
@@ -41,6 +41,18 @@ export interface SessionManagerDeps {
   readonly checkSendable: SessionDeps['checkSendable']
   readonly platformFor: (ref: ConversationRef) => RendererFactory
 }
+
+export type AssignResult =
+  | { readonly kind: 'assigned'; readonly movedFrom: ConversationRef | null }
+  | { readonly kind: 'already_here' }
+  | { readonly kind: 'busy'; readonly ref: ConversationRef }
+
+export type ReleaseResult =
+  | { readonly kind: 'released'; readonly from: ConversationRef | null }
+  | { readonly kind: 'busy'; readonly ref: ConversationRef }
+
+/** A session running or waiting to run a turn is neither moved nor emptied. */
+const isOccupied = (session: Session): boolean => session.isBusy || session.queueLength > 0
 
 export const channelRef = (ref: ConversationRef): ConversationRef => ({
   platform: ref.platform,
@@ -156,6 +168,46 @@ export class SessionManager {
     return this.#deps.db.sessions.resetActiveStates()
   }
 
+  /** The channel session holding this Claude Code conversation, loading it if needed. */
+  holderOf(agentSessionId: string): Session | undefined {
+    for (const session of this.#sessions.values()) {
+      if (session.snapshot().agentSessionId === agentSessionId) return session
+    }
+    const record = this.#deps.db.sessions.findByAgentSessionId(agentSessionId)
+    // A loaded session is authoritative: its stored row may lag behind only if persisting failed.
+    if (!record || this.#sessions.has(record.key)) return undefined
+    return this.get(record.ref)
+  }
+
+  /**
+   * Moves a conversation into the channel at `ref`; the channel it leaves starts afresh.
+   * `cwd` is the directory override the conversation needs (null when the channel's own fits).
+   */
+  assign(ref: ConversationRef, conversation: ConversationRecord, cwd: string | null): AssignResult {
+    const target = this.get(ref)
+    const holder = this.holderOf(conversation.id)
+    if (holder === target) return { kind: 'already_here' }
+    if (isOccupied(target)) return { kind: 'busy', ref: target.ref }
+    if (holder && isOccupied(holder)) return { kind: 'busy', ref: holder.ref }
+    holder?.reset()
+    target.attach({
+      agentSessionId: conversation.id,
+      cwd,
+      title: conversation.title,
+      model: conversation.model,
+    })
+    return { kind: 'assigned', movedFrom: holder?.ref ?? null }
+  }
+
+  /** Forgets a conversation; the channel holding it starts afresh. */
+  release(agentSessionId: string): ReleaseResult {
+    const holder = this.holderOf(agentSessionId)
+    if (holder && isOccupied(holder)) return { kind: 'busy', ref: holder.ref }
+    holder?.reset()
+    this.#deps.db.conversations.delete(agentSessionId)
+    return { kind: 'released', from: holder?.ref ?? null }
+  }
+
   disposeAll(): void {
     for (const session of this.#sessions.values()) session.dispose()
   }
@@ -263,7 +315,21 @@ export class SessionManager {
   }
 
   #persist(snapshot: SessionSnapshot): void {
-    this.#deps.db.sessions.upsert({
+    const { db, clock } = this.#deps
+    if (snapshot.agentSessionId !== null) {
+      db.conversations.upsert({
+        id: snapshot.agentSessionId,
+        platform: snapshot.ref.platform,
+        spaceId: snapshot.ref.spaceId,
+        originKey: snapshot.key,
+        title: snapshot.title || null,
+        cwd: workingDirectoryOf(snapshot, db.scopes.get(scopeKey(snapshot.ref))),
+        model: snapshot.model,
+        createdAt: clock.now(),
+        lastActivityAt: snapshot.lastActivityAt,
+      })
+    }
+    db.sessions.upsert({
       key: snapshot.key,
       platform: snapshot.ref.platform,
       scopeKey: scopeKey(snapshot.ref),

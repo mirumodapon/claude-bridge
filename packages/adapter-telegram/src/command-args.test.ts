@@ -103,7 +103,29 @@ describe('describeArgs', () => {
   })
 })
 
+const session = describeArgs(
+  'session',
+  z.object({
+    action: z.enum(['list', 'assign', 'delete']).optional(),
+    id: z.string().optional(),
+    all: z.boolean().optional(),
+  }),
+)
+
 describe('parseCommandArgs', () => {
+  it('reads a leading enum value as that field, even when optional', () => {
+    expect(parseCommandArgs('assign id:aaaa1111', session)).toEqual({
+      action: 'assign',
+      id: 'aaaa1111',
+    })
+    expect(parseCommandArgs('Assign aaaa1111', session)).toEqual({
+      action: 'assign',
+      id: 'aaaa1111',
+    })
+    expect(parseCommandArgs('list all', session)).toEqual({ action: 'list', all: true })
+    expect(parseCommandArgs('aaaa1111', session)).toEqual({})
+  })
+
   it('gives the whole text to the only required string field', () => {
     expect(parseCommandArgs('hello world', chat)).toEqual({ content: 'hello world' })
     expect(parseCommandArgs('claude-opus-5-5', model)).toEqual({ name: 'claude-opus-5-5' })

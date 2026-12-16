@@ -61,6 +61,32 @@ export interface SessionData {
   readonly totalCostUsd: number
 }
 
+/** An earlier Claude Code conversation to continue in this channel (/session assign). */
+export interface AttachedConversation {
+  readonly agentSessionId: string
+  /** Overrides the channel's directory while this conversation is attached. */
+  readonly cwd: string | null
+  readonly title: string | null
+  readonly model: string
+}
+
+const AUTO_TITLE_LENGTH = 40
+const GRAPHEMES = new Intl.Segmenter('zh-TW', { granularity: 'grapheme' })
+
+/** A title from the first message of a conversation, so /session list can tell them apart. */
+export function autoTitle(text: string): string | null {
+  const line = text
+    .split('\n')
+    .map((part) => part.trim())
+    .find((part) => part !== '')
+  if (line === undefined) return null
+  const collapsed = line.replaceAll(/\s+/g, ' ')
+  const graphemes = Array.from(GRAPHEMES.segment(collapsed), (part) => part.segment)
+  return graphemes.length > AUTO_TITLE_LENGTH
+    ? `${graphemes.slice(0, AUTO_TITLE_LENGTH).join('')}…`
+    : collapsed
+}
+
 export interface SessionSnapshot extends SessionData {
   readonly state: SessionState
   readonly queueLength: number
@@ -209,6 +235,10 @@ export class Session {
         : {}),
     })
     this.#queue.push({ id, msg, content, renderer })
+    if (this.#data.agentSessionId === null && !this.#data.title) {
+      const title = autoTitle(msg.text)
+      if (title !== null) this.#data = { ...this.#data, title }
+    }
     this.#touch()
     if (position > 0) {
       safePush(renderer, { type: 'ack', queuePosition: position }, this.#log)
@@ -355,8 +385,18 @@ export class Session {
   reset(): void {
     const run = this.#run
     if (run) this.#endRun(run, null, 'interrupted')
-    this.#data = { ...this.#data, agentSessionId: null, allowRules: [] }
+    this.#data = { ...this.#data, agentSessionId: null, cwd: null, allowRules: [] }
     this.#costBaselineUsd = 0
+    this.#emitChange()
+  }
+
+  /** Continues an earlier conversation here; the next message resumes it. */
+  attach(conversation: AttachedConversation): void {
+    const run = this.#run
+    if (run) this.#endRun(run, null, 'interrupted')
+    this.#data = { ...this.#data, ...conversation, allowRules: [] }
+    this.#costBaselineUsd = 0
+    this.#touch()
     this.#emitChange()
   }
 

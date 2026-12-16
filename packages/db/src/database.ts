@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/better-sqlite3'
 
 import { createAccessRepository } from './access.js'
 import { createAuditRepository } from './audit.js'
+import { createConversationRepository } from './conversations.js'
 import { migrate } from './migrations.js'
 import { createPairingRepository } from './pairing-codes.js'
 import { createScopeRepository } from './scopes.js'
@@ -29,6 +30,7 @@ export function openDatabase(path: string): Database {
   const db = drizzle({ client: sqlite })
   return {
     sessions: createSessionRepository(db),
+    conversations: createConversationRepository(db),
     scopes: createScopeRepository(db),
     access: createAccessRepository(db),
     turns: createTurnRepository(db),

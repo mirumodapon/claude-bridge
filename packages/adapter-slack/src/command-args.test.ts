@@ -103,6 +103,18 @@ describe('parseCommandText', () => {
     })
   })
 
+  it('fills an optional enum from a leading word that is one of its values', () => {
+    const SESSION = z.object({
+      action: z.enum(['list', 'assign', 'delete']).optional(),
+      id: z.string().optional(),
+      all: z.boolean().optional(),
+    })
+    expect(parse(SESSION, 'assign id:aaaa1111').args).toEqual({ action: 'assign', id: 'aaaa1111' })
+    expect(parse(SESSION, 'delete aaaa1111').args).toEqual({ action: 'delete', id: 'aaaa1111' })
+    expect(parse(SESSION, 'list all').args).toEqual({ action: 'list', all: true })
+    expect(parse(SESSION, 'aaaa1111').args).toEqual({ id: 'aaaa1111' })
+  })
+
   it('fills a required enum from the leading word', () => {
     expect(parse(ACCESS, 'Allow user:<@U123|ann>')).toEqual({
       args: { action: 'allow', user: 'U123' },
