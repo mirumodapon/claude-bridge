@@ -1,0 +1,19 @@
+packages:
+  - apps/*
+  - packages/*
+  - docs
+
+allowBuilds:
+  esbuild: false
+
+catalog:
+  '@anthropic-ai/claude-agent-sdk': ^0.3.347
+  '@types/node': ^26.6.12
+  oxfmt: ^0.83.0
+  oxlint: ^1.98.0
+  oxlint-tsgolint: ^7.0.2009
+  rolldown: ^1.5.0
+  typescript: ^7.0.2
+  vitepress: ^1.6.4
+  vitest: ^5.1.2
+  zod: ^4.6.7

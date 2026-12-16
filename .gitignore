@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+docs/.vitepress/cache/
+
+.env
+.env.*
+!.env.example
+config.yaml
+data/
+dist-types/

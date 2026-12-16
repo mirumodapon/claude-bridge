@@ -1,0 +1,176 @@
+import type { CommandInvocation, CommandSpec } from '../commands/spec.js'
+import type {
+  AdapterHandlers,
+  AskAnswer,
+  AskPrompt,
+  ConversationRef,
+  IncomingMessage,
+  Platform,
+  PlatformAdapter,
+  PlatformCapabilities,
+} from '../platform.js'
+import type { RenderEvent, RendererOptions, ResponseRenderer } from '../render.js'
+import { AppError } from '../shared/errors.js'
+
+const DEFAULT_CAPABILITIES: PlatformCapabilities = {
+  threads: true,
+  buttons: true,
+  editMessages: true,
+  maxMessageLength: 2000,
+  minEditIntervalMs: 1000,
+  typingIndicator: true,
+}
+
+export class FakeRenderer implements ResponseRenderer {
+  readonly ref: ConversationRef
+  readonly options: RendererOptions
+  readonly #events: RenderEvent[] = []
+  #isClosed = false
+
+  constructor(ref: ConversationRef, options: RendererOptions) {
+    this.ref = ref
+    this.options = options
+  }
+
+  get events(): readonly RenderEvent[] {
+    return this.#events
+  }
+
+  get isClosed(): boolean {
+    return this.#isClosed
+  }
+
+  push(event: RenderEvent): void {
+    this.#events.push(event)
+  }
+
+  close(): Promise<void> {
+    this.#isClosed = true
+    return Promise.resolve()
+  }
+}
+
+export interface FakeAsk {
+  readonly ref: ConversationRef
+  readonly prompt: AskPrompt
+  answer(choiceId: string, userId: string): void
+}
+
+export interface FakeNotification {
+  readonly ref: ConversationRef
+  readonly text: string
+}
+
+export interface FakeAdapterOptions {
+  readonly platform?: Platform
+  readonly capabilities?: Partial<PlatformCapabilities>
+}
+
+export class FakeAdapter implements PlatformAdapter {
+  readonly platform: Platform
+  readonly capabilities: PlatformCapabilities
+  readonly #renderers: FakeRenderer[] = []
+  readonly #asks: FakeAsk[] = []
+  readonly #notifications: FakeNotification[] = []
+  readonly #threadTitles: string[] = []
+  #commands: readonly CommandSpec[] = []
+  #handlers: AdapterHandlers | null = null
+
+  constructor(options: FakeAdapterOptions = {}) {
+    this.platform = options.platform ?? 'discord'
+    this.capabilities = { ...DEFAULT_CAPABILITIES, ...options.capabilities }
+  }
+
+  get isStarted(): boolean {
+    return this.#handlers !== null
+  }
+
+  get renderers(): readonly FakeRenderer[] {
+    return this.#renderers
+  }
+
+  get asks(): readonly FakeAsk[] {
+    return this.#asks
+  }
+
+  get notifications(): readonly FakeNotification[] {
+    return this.#notifications
+  }
+
+  get threadTitles(): readonly string[] {
+    return this.#threadTitles
+  }
+
+  get commands(): readonly CommandSpec[] {
+    return this.#commands
+  }
+
+  start(handlers: AdapterHandlers): Promise<void> {
+    this.#handlers = handlers
+    return Promise.resolve()
+  }
+
+  stop(): Promise<void> {
+    this.#handlers = null
+    return Promise.resolve()
+  }
+
+  openThread(from: IncomingMessage, title: string): Promise<ConversationRef> {
+    this.#threadTitles.push(title)
+    if (!this.capabilities.threads || from.ref.threadId !== undefined) {
+      return Promise.resolve(from.ref)
+    }
+    return Promise.resolve({ ...from.ref, threadId: `thread-${from.messageId}` })
+  }
+
+  createRenderer(ref: ConversationRef, opts: RendererOptions): ResponseRenderer {
+    const renderer = new FakeRenderer(ref, opts)
+    this.#renderers.push(renderer)
+    return renderer
+  }
+
+  ask(ref: ConversationRef, prompt: AskPrompt, signal: AbortSignal): Promise<AskAnswer> {
+    if (signal.aborted) {
+      return Promise.reject(new AppError('ABORTED', 'ask aborted', { cause: signal.reason }))
+    }
+    return new Promise<AskAnswer>((resolve, reject) => {
+      const onAbort = (): void => {
+        reject(new AppError('ABORTED', 'ask aborted', { cause: signal.reason }))
+      }
+      signal.addEventListener('abort', onAbort, { once: true })
+      this.#asks.push({
+        ref,
+        prompt,
+        answer: (choiceId, userId) => {
+          signal.removeEventListener('abort', onAbort)
+          resolve({ choiceId, userId })
+        },
+      })
+    })
+  }
+
+  notify(ref: ConversationRef, text: string): Promise<void> {
+    this.#notifications.push({ ref, text })
+    return Promise.resolve()
+  }
+
+  registerCommands(commands: readonly CommandSpec[]): Promise<void> {
+    this.#commands = commands
+    return Promise.resolve()
+  }
+
+  emitMessage(msg: IncomingMessage): void {
+    this.#requireHandlers().onMessage(msg)
+  }
+
+  emitCommand(inv: CommandInvocation): void {
+    this.#requireHandlers().onCommand(inv)
+  }
+
+  #requireHandlers(): AdapterHandlers {
+    if (!this.#handlers) {
+      throw new AppError('INVALID_STATE', 'FakeAdapter received an event before start()')
+    }
+    return this.#handlers
+  }
+}

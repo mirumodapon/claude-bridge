@@ -1,0 +1,39 @@
+export type { AgentFactory, AgentQuery, AgentStartParams } from './agent/factory.js'
+export type {
+  CommandContext,
+  CommandInvocation,
+  CommandSpec,
+  PermissionLevel,
+  ReplyOptions,
+} from './commands/spec.js'
+export {
+  type AdapterHandlers,
+  type AskAnswer,
+  type AskChoice,
+  type AskChoiceStyle,
+  type AskPrompt,
+  type AttachmentRef,
+  type ConversationRef,
+  type IncomingMessage,
+  type Platform,
+  type PlatformAdapter,
+  type PlatformCapabilities,
+  type UserRef,
+  scopeKey,
+  sessionKey,
+} from './platform.js'
+export type { ErrorKind, RenderEvent, RendererOptions, ResponseRenderer } from './render.js'
+export { assertNever } from './shared/assert.js'
+export { type Clock, systemClock } from './shared/clock.js'
+export { AppError, type AppErrorOptions, type ErrorCode } from './shared/errors.js'
+export { err, ok, type Result } from './shared/result.js'
+export { withTimeout, type WithTimeoutOptions } from './shared/timeout.js'
+export {
+  FakeAdapter,
+  type FakeAdapterOptions,
+  type FakeAsk,
+  type FakeNotification,
+  FakeRenderer,
+} from './testing/fake-adapter.js'
+export { FakeAgent, FakeAgentQuery, type FakeAgentScript } from './testing/fake-agent.js'
+export { FakeClock } from './testing/fake-clock.js'
