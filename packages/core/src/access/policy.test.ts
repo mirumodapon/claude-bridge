@@ -10,6 +10,7 @@ const scope = (overrides: Partial<ScopeRecord> = {}): ScopeRecord => ({
   requireMention: true,
   allowBots: false,
   memory: null,
+  showFooter: null,
   allowFrom: [],
   admins: [],
   cwd: null,

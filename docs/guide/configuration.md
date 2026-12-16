@@ -86,11 +86,18 @@ chatSandboxDir: /home/you/.cache/claude-bridge/sandbox
 | 欄位 | 預設 | 說明 |
 |---|---|---|
 | `model` | `claude-sonnet-5-5` | 預設模型，頻道裡可以用 `/coffee model` 改 |
-| `permissionMode` | `default` | `default`（每次詢問）、`acceptEdits`（自動允許改檔）、`plan`（只規劃不執行）、`bypassPermissions`（全部自動允許，危險） |
+| `permissionMode` | `default` | `default`（每次詢問）、`acceptEdits`（自動允許改檔）、`plan`（只規劃不執行）、`auto`（Claude Code 的自動模式：判斷安全的動作直接執行）、`bypassPermissions`（全部自動允許，危險） |
 | `allowedTools` | Read、Glob、Grep、Edit、Write、Bash、WebSearch、WebFetch | 有工作目錄的頻道能用的工具。讀取類工具自動允許，其他每次詢問 |
 | `chatAllowedTools` | WebSearch、WebFetch | 純聊天頻道能用的工具 |
 | `loadProjectSettings` | `false` | 是否載入工作目錄裡的 `CLAUDE.md` 和 `.claude/` 設定 |
 | `memory` | `true` | 是否讓 Claude 讀寫 Claude Code 的記憶（和電腦上的 `claude` 共用），每個頻道可以用 `/coffee channel memory` 改。見[和電腦上的 claude 互通](./usage#和電腦上的-claude-互通) |
+| `footer` | `true` | 回答最後是否顯示「✅ 完成 · 5 秒 · $0.04」，每個頻道可以用 `/coffee channel footer` 改 |
+| `requireMention` | `true` | **之後開放**的頻道是否要 @bot 才回應。已經設定過的頻道不受影響，用 `/coffee channel mention` 改 |
+| `allowBots` | `false` | **之後開放**的頻道是否回應其他 bot，已設定的頻道用 `/coffee channel bots` 改 |
+| `systemPrompt` | `null` | 沒有用 `/coffee system set` 設定自己指示的頻道，使用這段固定指示 |
+| `showInClaudeResume` | `true` | 讓電腦上的 `claude --resume` 清單也列出 bot 的 session（Claude Code 的清單只列出 CLI 開的 session，開啟後 bot 的 session 會記錄成 CLI 開的） |
+
+每個頻道設定都有預設值：`memory`、`footer`、`systemPrompt`、`model`、`permissionMode`、`loadProjectSettings` 在頻道沒有自己設定時隨時套用這裡的值；`requireMention`、`allowBots` 在頻道第一次被設定時決定。頻道開放與否沒有預設值，一律要 Owner 用 `/coffee channel on` 開放，避免 bot 一啟動就回應所有頻道。
 
 ### `limits`：上限與逾時
 
@@ -108,6 +115,7 @@ chatSandboxDir: /home/you/.cache/claude-bridge/sandbox
 | `maxTurns` | `100` | 單一回合內 Claude 最多的工具呼叫輪數 |
 | `maxBudgetUsdPerTurn` | `5` | 單一回合的費用上限（美元） |
 | `attachmentMaxBytes` | `26214400`（25 MB） | 附件大小上限 |
+| `sessionRetentionDays` | `3` | 閒置超過這麼多天的 session 自動從清單刪除，佔用它的頻道下一則訊息會開始新對話。`0` 表示永不刪除。Claude Code 的對話紀錄檔不會被刪除 |
 
 ### `passthrough`：Claude Code 指令
 

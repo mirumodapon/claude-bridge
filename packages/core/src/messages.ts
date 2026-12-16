@@ -16,7 +16,7 @@ export const MESSAGES = {
   helpBasics: '基本',
   modelShown: (model: string): string => `目前的模型：\`${model}\``,
   modeShown: (label: string): string =>
-    `目前的權限模式：「${label}」\n可選：default（逐一確認）、plan（只規劃）、acceptEdits（自動允許編輯，Admin）、bypassPermissions（全部允許，Owner）`,
+    `目前的權限模式：「${label}」\n可選：default（逐一確認）、plan（只規劃）、acceptEdits（自動允許編輯，Admin）、auto（自動判斷，Admin）、bypassPermissions（全部允許，Owner）`,
   channelOn: '✅ 已開放這個頻道。',
   channelOff: '⛔ 已關閉這個頻道，bot 不會再回應這裡的訊息。',
   mentionOn: '之後要 @bot 才會回應。',
@@ -27,6 +27,8 @@ export const MESSAGES = {
   memoryOn:
     '🧠 之後 Claude 會讀寫 Claude Code 的記憶（和電腦上的 claude 共用），從新的 session 開始。',
   memoryOff: '之後不使用 Claude Code 的記憶，從新的 session 開始。',
+  footerOn: '之後回答最後會顯示「✅ 完成 · 時間 · 費用」。',
+  footerOff: '之後回答最後不顯示完成列（只有回答本身）。',
   projectSettingsOn: '之後會讀取專案裡的 CLAUDE.md 與 .claude/ 設定，並從新的 session 開始。',
   projectSettingsOff: '之後不讀取專案設定，並從新的 session 開始。',
   forbidden: '你沒有使用這個指令的權限。',
@@ -41,8 +43,11 @@ export const MESSAGES = {
   nothingToStop: '目前沒有進行中的回合。',
   modelChanged: (model: string): string => `🧠 模型已切換為 \`${model}\``,
   noSessions: '這裡還沒有任何 session。',
-  systemShown: (prompt: string | null): string =>
-    prompt ? `目前的自訂指示：\n${prompt}` : '這個頻道沒有自訂指示。',
+  systemShown: (prompt: string | null, fallback: string | null): string => {
+    if (prompt) return `目前的自訂指示：\n${prompt}`
+    if (fallback) return `這個頻道沒有自己的指示，使用 config.yaml 的預設：\n${fallback}`
+    return '這個頻道沒有自訂指示。'
+  },
   systemSaved: '已更新這個頻道的自訂指示，下一次啟動 session 時生效。',
   systemCleared: '已清除這個頻道的自訂指示，下一次啟動 session 時生效。',
   accessUserRequired: '看不懂這個使用者，請用 @提及、使用者 ID，或 platform:id。',

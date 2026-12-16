@@ -21,6 +21,7 @@ import { TurnGate } from './turn-gate.js'
 
 const INTERRUPT_GRACE_MS = 10_000
 const SWEEP_INTERVAL_MS = 60_000
+const DAY_MS = 24 * 60 * 60 * 1000
 
 const PermissionModeSchema = z.enum([
   'default',
@@ -122,7 +123,27 @@ export class SessionManager {
         if (session.hibernate()) hibernated += 1
       }
     }
+    this.expireConversations()
     return hibernated + this.#enforceWarmLimit(maxWarmSessions)
+  }
+
+  /**
+   * Forgets conversations idle longer than `limits.sessionRetentionDays`; a channel holding one
+   * starts afresh. Conversations in use are left for a later sweep. Transcripts stay on disk for
+   * Claude Code's own cleanup.
+   */
+  expireConversations(): number {
+    const { config, db, clock, logger } = this.#deps
+    const days = config.limits.sessionRetentionDays
+    if (days === 0) return 0
+    let expired = 0
+    for (const conversation of db.conversations.idleBefore(clock.now() - days * DAY_MS)) {
+      const result = this.release(conversation.id)
+      if (result.kind !== 'released') continue
+      expired += 1
+      logger.info({ conversationId: conversation.id, days }, 'idle conversation expired')
+    }
+    return expired
   }
 
   #enforceWarmLimit(limit: number): number {
@@ -227,6 +248,7 @@ export class SessionManager {
       gate: this.#gate,
       permissionTimeoutMs: config.limits.permissionTimeoutMs,
       checkSendable: this.#deps.checkSendable,
+      showFooter: () => db.scopes.get(scopeKey(data.ref))?.showFooter ?? config.defaults.footer,
       approversFor: (initiatorId) => {
         const admins = db.scopes.get(scopeKey(data.ref))?.admins ?? []
         return [...new Set([initiatorId, ...admins, ...config.owners])]

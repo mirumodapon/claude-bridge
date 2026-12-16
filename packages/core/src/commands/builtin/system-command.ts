@@ -19,7 +19,10 @@ export function systemCommands(deps: BuiltinCommandDeps): readonly CommandSpec[]
     description: '查看這個頻道的固定指示',
     args: z.object({}),
     async handler(ctx) {
-      await ctx.reply(MESSAGES.systemShown(store.scope(ctx).systemPrompt), { ephemeral: true })
+      await ctx.reply(
+        MESSAGES.systemShown(store.scope(ctx).systemPrompt, deps.config.defaults.systemPrompt),
+        { ephemeral: true },
+      )
     },
   })
 

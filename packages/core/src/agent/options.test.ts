@@ -26,6 +26,7 @@ const scope = (overrides: Partial<ScopeRecord> = {}): ScopeRecord => ({
   requireMention: true,
   allowBots: false,
   memory: null,
+  showFooter: null,
   allowFrom: [],
   admins: [],
   cwd: null,
@@ -83,6 +84,20 @@ describe('buildQueryOptions memory', () => {
 
     const channelOn = build(session(), scope({ memory: true }), 'defaults:\n  memory: false\n')
     expect(channelOn.settings).toMatchObject({ autoMemoryEnabled: true })
+  })
+})
+
+describe('buildQueryOptions resume listing', () => {
+  it('records sessions as CLI ones unless turned off', () => {
+    expect(build(session(), scope()).env).toEqual({ CLAUDE_CODE_ENTRYPOINT: 'cli' })
+    expect(
+      build(session(), scope(), 'defaults:\n  showInClaudeResume: false\n').env,
+    ).toBeUndefined()
+  })
+
+  it('falls back to the default system prompt from config.yaml', () => {
+    const options = build(session(), scope(), 'defaults:\n  systemPrompt: 用英文回答\n')
+    expect(JSON.stringify(options.systemPrompt)).toContain('用英文回答')
   })
 })
 

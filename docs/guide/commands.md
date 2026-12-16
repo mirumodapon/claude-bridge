@@ -59,6 +59,7 @@ Claude 修改檔案、執行指令之前要不要先問你。
 | `default` | User | 每次都先問（預設） |
 | `plan` | User | Claude 只提出計畫，不動手 |
 | `acceptEdits` | Admin | 修改檔案不用問，執行指令仍要問 |
+| `auto` | Admin | Claude Code 的自動模式：Claude 判斷安全的動作直接執行，有風險的才問 |
 | `bypassPermissions` | Owner | 什麼都不問。設定時要再按一次確認 |
 
 ## session：舊的對話
@@ -108,6 +109,7 @@ Claude 修改檔案、執行指令之前要不要先問你。
 | `/coffee channel off` | Owner | 關閉這個頻道 |
 | `/coffee channel mention <on\|off>` | Owner | `on`：要 @bot 才回應（預設）；`off`：頻道裡每則訊息都交給 Claude |
 | `/coffee channel memory <on\|off\|default>` | Owner | 是否讓 Claude 讀寫 Claude Code 的記憶；`default` 照 `config.yaml` 的 `defaults.memory`（預設開） |
+| `/coffee channel footer <on\|off\|default>` | Owner | 回答最後是否顯示「✅ 完成 · 5 秒 · $0.04」；`default` 照 `config.yaml` 的 `defaults.footer` |
 | `/coffee channel bots <on\|off>` | Owner | 是否回應其他 bot 與 app 的訊息（預設 `off`），見[存取控制](./access#其他-bot-與-app) |
 
 ## member：誰能用這個頻道

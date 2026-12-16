@@ -105,6 +105,10 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE scopes ADD COLUMN memory INTEGER;
   `,
+  // 5: whether replies end with the done line; null follows defaults.footer.
+  `
+  ALTER TABLE scopes ADD COLUMN show_footer INTEGER;
+  `,
 ]
 
 /** Applies pending migrations in one transaction; a no-op when the schema is current. */

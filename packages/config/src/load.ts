@@ -36,6 +36,8 @@ export interface Limits {
   readonly maxTurns: number
   readonly maxBudgetUsdPerTurn: number
   readonly attachmentMaxBytes: number
+  /** Sessions idle this many days are removed from the list (0 keeps them forever). */
+  readonly sessionRetentionDays: number
 }
 
 export interface Config {
@@ -57,6 +59,16 @@ export interface Config {
     readonly loadProjectSettings: boolean
     /** Let Claude read and write Claude Code's auto-memory of the directory it runs in. */
     readonly memory: boolean
+    /** End replies with `✅ 完成 · 5 秒 · $0.04`. */
+    readonly footer: boolean
+    /** For channels opened from now on: whether they need an @mention. */
+    readonly requireMention: boolean
+    /** For channels opened from now on: whether they answer other bots. */
+    readonly allowBots: boolean
+    /** Instructions for channels without their own `/system set`. */
+    readonly systemPrompt: string | null
+    /** Record the bot's sessions so `claude --resume` lists them, as if started in the CLI. */
+    readonly showInClaudeResume: boolean
   }
   readonly limits: Limits
   readonly passthrough: {

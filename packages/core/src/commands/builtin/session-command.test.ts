@@ -34,6 +34,7 @@ const scope = (ref: ConversationRef, overrides: Partial<ScopeRecord> = {}): Scop
   requireMention: false,
   allowBots: false,
   memory: null,
+  showFooter: null,
   allowFrom: [],
   admins: [],
   cwd: null,

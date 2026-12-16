@@ -85,6 +85,7 @@ function setupWith<A extends AgentFactory>(agent: A, data: Partial<SessionData> 
       turnTimeoutMs: TURN_TIMEOUT_MS,
       gate: new TurnGate(Number.POSITIVE_INFINITY),
       approversFor: (initiatorId) => [initiatorId, 'discord:admin'],
+      showFooter: () => true,
       checkSendable: (path) =>
         Promise.resolve(path.startsWith('/work/') ? ok(path) : err('forbidden' as const)),
       buildOptions: (current) => {
@@ -147,6 +148,7 @@ describe('Session', () => {
       turnId: 'turn-1',
       replyToMessageId: 'm-42',
       mentionUserIdOnDone: 'discord:u1',
+      showFooter: true,
     })
   })
 

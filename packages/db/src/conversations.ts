@@ -1,4 +1,4 @@
-import { and, desc, eq, like, type SQL, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, like, lt, type SQL, sql } from 'drizzle-orm'
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import { index, integer, type SQLiteTable, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 
@@ -86,6 +86,14 @@ export function createConversationRepository(db: BetterSQLite3Database): Convers
         .all()
         .map(toRecord)
     },
+    idleBefore: (time) =>
+      db
+        .select()
+        .from(conversations)
+        .where(lt(conversations.lastActivityAt, time))
+        .orderBy(asc(conversations.lastActivityAt))
+        .all()
+        .map(toRecord),
     delete: (id) => {
       db.delete(conversations).where(eq(conversations.id, id)).run()
     },

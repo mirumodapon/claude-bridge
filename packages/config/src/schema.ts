@@ -3,7 +3,13 @@ import { z } from 'zod'
 export const LOG_LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal'] as const
 export type LogLevel = (typeof LOG_LEVELS)[number]
 
-export const PERMISSION_MODES = ['default', 'acceptEdits', 'plan', 'bypassPermissions'] as const
+export const PERMISSION_MODES = [
+  'default',
+  'acceptEdits',
+  'plan',
+  'auto',
+  'bypassPermissions',
+] as const
 export type PermissionModeSetting = (typeof PERMISSION_MODES)[number]
 
 export const DM_POLICIES = ['pairing', 'allowlist', 'disabled'] as const
@@ -59,6 +65,11 @@ export interface FileConfig {
     readonly chatAllowedTools: readonly string[]
     readonly loadProjectSettings: boolean
     readonly memory: boolean
+    readonly footer: boolean
+    readonly requireMention: boolean
+    readonly allowBots: boolean
+    readonly systemPrompt: string | null
+    readonly showInClaudeResume: boolean
   }
   readonly limits: {
     readonly maxWarmSessions: number
@@ -71,6 +82,7 @@ export interface FileConfig {
     readonly maxTurns: number
     readonly maxBudgetUsdPerTurn: number
     readonly attachmentMaxBytes: number
+    readonly sessionRetentionDays: number
   }
   readonly passthrough: {
     readonly enabled: boolean
@@ -140,6 +152,11 @@ export const FileConfigSchema: z.ZodType<FileConfig> = z.strictObject({
       chatAllowedTools: stringList(DEFAULT_CHAT_ALLOWED_TOOLS),
       loadProjectSettings: z.boolean().default(false),
       memory: z.boolean().default(true),
+      footer: z.boolean().default(true),
+      requireMention: z.boolean().default(true),
+      allowBots: z.boolean().default(false),
+      systemPrompt: z.string().min(1).max(4000).nullable().default(null),
+      showInClaudeResume: z.boolean().default(true),
     })
     .prefault({}),
   limits: z
@@ -154,6 +171,7 @@ export const FileConfigSchema: z.ZodType<FileConfig> = z.strictObject({
       maxTurns: positiveInt.default(100),
       maxBudgetUsdPerTurn: z.number().positive().default(5),
       attachmentMaxBytes: positiveInt.default(25 * MEBIBYTE),
+      sessionRetentionDays: z.int().min(0).default(3),
     })
     .prefault({}),
   passthrough: z

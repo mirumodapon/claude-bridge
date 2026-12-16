@@ -48,6 +48,7 @@ export const describeChannel = (scope: ScopeRecord, config: Config): string =>
     `**頻道**：${scope.enabled ? '✅ 已開放' : '⛔ 未開放'}，${scope.requireMention ? '要 @bot 才回應' : '不用 @bot 也回應'}`,
     `**其他 bot**：${scope.allowBots ? '@bot 或回覆 bot 時回應' : '不回應'}`,
     `**記憶**：${followsDefault(scope.memory, config.defaults.memory, '讀寫 Claude Code 的記憶', '不使用')}`,
+    `**完成列**：${followsDefault(scope.showFooter, config.defaults.footer, '顯示', '不顯示')}`,
     `**可使用的人**：${listOr(scope.allowFrom, '頻道裡任何人')}`,
     `**Admin**：${listOr(scope.admins, '無')}`,
   ].join('\n')
@@ -70,7 +71,7 @@ export function accessStore(deps: BuiltinCommandDeps): AccessStore {
   return {
     scope(ctx: CommandContext): ScopeRecord {
       const key = scopeKey(ctx.ref)
-      return deps.db.scopes.get(key) ?? defaultScope(key)
+      return deps.db.scopes.get(key) ?? defaultScope(key, deps.config.defaults)
     },
     saveScope(scope: ScopeRecord): void {
       deps.db.scopes.upsert(scope)

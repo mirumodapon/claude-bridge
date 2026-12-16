@@ -93,5 +93,20 @@ export function channelCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
     },
   })
 
-  return [show, on, off, mention, bots, memory]
+  const footer = defineCommand({
+    ...base,
+    name: 'footer',
+    description: '回答最後是否顯示「✅ 完成 · 5 秒 · $0.04」',
+    args: z.object({
+      state: z.enum(ON_OFF_DEFAULT).describe('on：顯示；off：不顯示；default：照 config.yaml'),
+    }),
+    async handler(ctx, args) {
+      const setting = args.state === 'default' ? null : args.state === 'on'
+      store.saveScope({ ...store.scope(ctx), showFooter: setting })
+      const isOn = setting ?? deps.config.defaults.footer
+      await ctx.reply(isOn ? MESSAGES.footerOn : MESSAGES.footerOff, { ephemeral: true })
+    },
+  })
+
+  return [show, on, off, mention, bots, memory, footer]
 }

@@ -40,14 +40,17 @@ export function layoutMessages(view: LiveView, limits: LayoutLimits): readonly s
     firstMaxLength: limits.maxLength - limits.headerMaxLength - HEADER_TEXT_SEPARATOR.length,
   })
   const [first, ...rest] = chunks
-  return [first === undefined ? header : `${header}${HEADER_TEXT_SEPARATOR}${first}`, ...rest]
+  if (first === undefined) return [header]
+  return [header === '' ? first : `${header}${HEADER_TEXT_SEPARATOR}${first}`, ...rest]
 }
 
 export function renderHeader(view: LiveView): string {
   const toolLines = view.tools
     .slice(-MAX_VISIBLE_TOOLS)
     .map((tool) => `${TOOL_ICONS[tool.state]} ${truncate(tool.summary, MAX_TOOL_SUMMARY_LENGTH)}`)
-  return [truncate(view.status, MAX_STATUS_LENGTH), ...toolLines].join('\n')
+  return [truncate(view.status, MAX_STATUS_LENGTH), ...toolLines]
+    .filter((line) => line !== '')
+    .join('\n')
 }
 
 export function formatDuration(durationMs: number): string {

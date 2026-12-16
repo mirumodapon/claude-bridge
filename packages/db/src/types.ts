@@ -34,6 +34,8 @@ export interface ScopeRecord {
   readonly allowBots: boolean
   /** Claude Code auto-memory on or off; null follows `defaults.memory`. */
   readonly memory: boolean | null
+  /** Whether replies end with `✅ 完成 · 5 秒 · $0.04`; null follows `defaults.footer`. */
+  readonly showFooter: boolean | null
   readonly allowFrom: readonly string[]
   readonly admins: readonly string[]
   readonly cwd: string | null
@@ -108,6 +110,8 @@ export interface ConversationRepository {
   count(filter: ConversationFilter): number
   /** Conversations whose id starts with `prefix` (at most 10). */
   findByPrefix(prefix: string): readonly ConversationRecord[]
+  /** Conversations last active before `time` (epoch ms), oldest first. */
+  idleBefore(time: number): readonly ConversationRecord[]
   delete(id: string): void
 }
 
