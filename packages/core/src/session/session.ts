@@ -32,6 +32,7 @@ import type { Result } from '../shared/result.js'
 import { withTimeout } from '../shared/timeout.js'
 import type { NotSendable } from '../workspace/sendable.js'
 import { InputStream } from './input-stream.js'
+import type { TurnGate } from './turn-gate.js'
 
 export type SessionState = 'cold' | 'starting' | 'idle' | 'running' | 'waiting_permission'
 
@@ -44,6 +45,7 @@ const TRANSITIONS: Readonly<Record<SessionState, readonly SessionState[]>> = {
 }
 
 const OVERLOADED_STATUSES: ReadonlySet<number> = new Set([429, 529])
+const MAX_RETRYABLE_TURNS = 10
 
 export interface SessionData {
   readonly key: string
@@ -93,6 +95,9 @@ export interface SessionDeps {
   readonly ids: IdGenerator
   readonly logger: Logger
   readonly interruptGraceMs: number
+  readonly stallWarningMs: number
+  readonly turnTimeoutMs: number
+  readonly gate: TurnGate
   readonly permissionTimeoutMs: number
   /** Users who may answer a permission prompt in a turn started by `initiatorId` (spec F-6.2). */
   readonly approversFor: (initiatorId: string) => readonly string[]
@@ -103,6 +108,7 @@ export interface SessionDeps {
 }
 
 interface QueuedMessage {
+  readonly id: string
   readonly msg: IncomingMessage
   readonly content: UserContent
   readonly renderer: ResponseRenderer
@@ -111,11 +117,21 @@ interface QueuedMessage {
 interface Turn {
   readonly id: string
   readonly msg: IncomingMessage
+  readonly content: UserContent
   readonly renderer: ResponseRenderer
   readonly startedAt: number
   readonly log: Logger
   isInterruptRequested: boolean
+  isTimedOut: boolean
+  hasRetriedStart: boolean
   forceStop: Disposable | null
+  stallTimer: Disposable | null
+  timeoutTimer: Disposable | null
+}
+
+interface RetryableTurn {
+  readonly msg: IncomingMessage
+  readonly content: UserContent
 }
 
 interface Run {
@@ -137,6 +153,7 @@ export class Session {
   #queue: QueuedMessage[] = []
   #costBaselineUsd: number
   #pendingPermissions = 0
+  readonly #retryable = new Map<string, RetryableTurn>()
 
   constructor(data: SessionData, deps: SessionDeps) {
     this.key = data.key
@@ -159,6 +176,10 @@ export class Session {
     return this.#turn !== null
   }
 
+  get currentTurnId(): string | null {
+    return this.#turn?.id ?? null
+  }
+
   snapshot(): SessionSnapshot {
     return { ...this.#data, state: this.#state, queueLength: this.#queue.length }
   }
@@ -166,14 +187,16 @@ export class Session {
   /** Returns the queue position: 0 when the turn starts right away. */
   enqueue(msg: IncomingMessage, content: UserContent): number {
     const position = this.#turn ? this.#queue.length + 1 : 0
+    const id = this.#deps.ids.next()
     const renderer = this.#deps.platform.createRenderer(msg.ref, {
+      turnId: id,
       ...(msg.messageId ? { replyToMessageId: msg.messageId } : {}),
       mentionUserIdOnDone: msg.author.id,
       ...(this.#data.permissionMode === 'bypassPermissions'
         ? { banner: MESSAGES.bypassBanner }
         : {}),
     })
-    this.#queue.push({ msg, content, renderer })
+    this.#queue.push({ id, msg, content, renderer })
     this.#touch()
     if (position > 0) {
       safePush(renderer, { type: 'ack', queuePosition: position }, this.#log)
@@ -181,7 +204,25 @@ export class Session {
       return position
     }
     this.#startNextTurn()
-    return 0
+    // Still queued: waiting for a global turn slot (tech §5.5).
+    return this.#turn ? 0 : this.#deps.gate.position(this.key)
+  }
+
+  /** Re-sends the message of a turn that failed with a retryable error (spec F-2.7). */
+  retry(turnId: string): number | null {
+    const turn = this.#retryable.get(turnId)
+    if (!turn) return null
+    this.#retryable.delete(turnId)
+    return this.enqueue(turn.msg, turn.content)
+  }
+
+  /** Releases the Claude Code process of an idle session; the next message resumes it. */
+  hibernate(): boolean {
+    const run = this.#run
+    if (this.#state !== 'idle' || this.#turn || this.#queue.length > 0 || !run) return false
+    this.#log.info({}, 'hibernating idle session')
+    this.#endRun(run, null, 'interrupted')
+    return true
   }
 
   /** Returns false when no turn was running. */
@@ -310,19 +351,39 @@ export class Session {
 
   #startNextTurn(): void {
     if (this.#turn) return
-    const next = this.#queue.shift()
-    if (!next) return
-    const id = this.#deps.ids.next()
+    const head = this.#queue[0]
+    if (!head) {
+      this.#deps.gate.release(this.key)
+      return
+    }
+    if (!this.#deps.gate.tryAcquire(this.key, () => this.#startNextTurn())) {
+      const queuePosition = this.#deps.gate.position(this.key)
+      safePush(head.renderer, { type: 'ack', queuePosition }, this.#log)
+      this.#log.info({ queuePosition }, 'waiting for a turn slot')
+      return
+    }
+    const next = head
+    this.#queue.shift()
     const turn: Turn = {
-      id,
+      id: next.id,
       msg: next.msg,
+      content: next.content,
       renderer: next.renderer,
       startedAt: this.#deps.clock.now(),
-      log: this.#log.child({ turnId: id }),
+      log: this.#log.child({ turnId: next.id }),
       isInterruptRequested: false,
+      isTimedOut: false,
+      hasRetriedStart: false,
       forceStop: null,
+      stallTimer: null,
+      timeoutTimer: null,
     }
     this.#turn = turn
+    turn.timeoutTimer = this.#deps.clock.setTimeout(
+      () => this.#onTurnTimeout(turn),
+      this.#deps.turnTimeoutMs,
+    )
+    this.#armStallTimer(turn)
     safePush(turn.renderer, { type: 'ack' }, turn.log)
     turn.log.info(
       {
@@ -332,15 +393,17 @@ export class Session {
       'turn started',
     )
 
-    if (this.#run) {
+    let run = this.#run
+    if (run) {
       this.#transition('running')
-    } else if (!this.#startRun()) {
-      return
+    } else {
+      run = this.#startRun()
     }
-    this.#run?.input.push(toUserMessage(next.content))
+    run?.input.push(toUserMessage(next.content))
   }
 
-  #startRun(): boolean {
+  /** Returns null when the agent could not be started (the turn is already failed). */
+  #startRun(): Run | null {
     const input = new InputStream()
     let query: AgentQuery
     try {
@@ -350,13 +413,14 @@ export class Session {
       this.#failTurn('process_crash', MESSAGES.startFailed, true)
       this.#emitChange()
       this.#startNextTurn()
-      return false
+      return null
     }
     const run: Run = { query, input, translator: new SdkTranslator(), hasInit: false }
     this.#run = run
     this.#transition('starting')
+    this.#emitChange()
     void this.#pump(run)
-    return true
+    return run
   }
 
   async #pump(run: Run): Promise<void> {
@@ -381,6 +445,7 @@ export class Session {
     }
     const turn = this.#turn
     if (turn) {
+      this.#armStallTimer(turn)
       for (const event of events) safePush(turn.renderer, event, turn.log)
     }
     if (result) this.#finishTurn(result)
@@ -410,6 +475,7 @@ export class Session {
       case 'budget':
         return errorEvent('budget', MESSAGES.budget, false)
       case 'execution_error':
+        if (turn.isTimedOut) return errorEvent('timeout', MESSAGES.turnTimeout, true)
         return turn.isInterruptRequested
           ? errorEvent('interrupted', MESSAGES.interrupted, false)
           : errorEvent('internal', MESSAGES.executionError, true)
@@ -447,7 +513,20 @@ export class Session {
           this.#log.warn({ err: notifyError }, 'context lost notice failed')
         })
     }
-    if (isInterrupt) {
+    const turn = this.#turn
+    if (turn && !run.hasInit && !isInterrupt && !turn.hasRetriedStart) {
+      // Exited before system/init: retry the start once (tech §5.6).
+      turn.hasRetriedStart = true
+      turn.log.warn({}, 'agent exited before init, retrying once')
+      this.#costBaselineUsd = 0
+      if (this.#state !== 'cold') this.#transition('cold')
+      this.#emitChange()
+      this.#startRun()?.input.push(toUserMessage(turn.content))
+      return
+    }
+    if (turn?.isTimedOut) {
+      this.#failTurn('timeout', MESSAGES.turnTimeout, true)
+    } else if (isInterrupt) {
       this.#failTurn('interrupted', MESSAGES.interrupted, false)
     } else {
       this.#failTurn('process_crash', MESSAGES.processCrash, true)
@@ -467,6 +546,9 @@ export class Session {
   #closeTurn(turn: Turn, event: RenderEvent, costUsd: number | null): void {
     this.#turn = null
     turn.forceStop?.[Symbol.dispose]()
+    turn.stallTimer?.[Symbol.dispose]()
+    turn.timeoutTimer?.[Symbol.dispose]()
+    if (event.type === 'error' && event.retryable) this.#rememberRetryable(turn)
     safePush(turn.renderer, event, turn.log)
     closeRenderer(turn.renderer, turn.log)
     const durationMs = this.#deps.clock.now() - turn.startedAt
@@ -491,11 +573,39 @@ export class Session {
     } catch (error) {
       turn.log.error({ err: error }, 'recording finished turn failed')
     }
+    this.#deps.gate.release(this.key)
+  }
+
+  #rememberRetryable(turn: Turn): void {
+    this.#retryable.set(turn.id, { msg: turn.msg, content: turn.content })
+    for (const id of this.#retryable.keys()) {
+      if (this.#retryable.size <= MAX_RETRYABLE_TURNS) break
+      this.#retryable.delete(id)
+    }
+  }
+
+  #armStallTimer(turn: Turn): void {
+    turn.stallTimer?.[Symbol.dispose]()
+    turn.stallTimer = null
+    if (this.#state === 'waiting_permission') return
+    turn.stallTimer = this.#deps.clock.setTimeout(() => {
+      if (this.#turn !== turn) return
+      turn.log.warn({ stallWarningMs: this.#deps.stallWarningMs }, 'turn stalled')
+      safePush(turn.renderer, { type: 'stalled', sinceMs: this.#deps.stallWarningMs }, turn.log)
+    }, this.#deps.stallWarningMs)
+  }
+
+  #onTurnTimeout(turn: Turn): void {
+    if (this.#turn !== turn) return
+    turn.isTimedOut = true
+    turn.log.warn({ turnTimeoutMs: this.#deps.turnTimeoutMs }, 'turn timed out, interrupting')
+    void this.interrupt({ clearQueue: false })
   }
 
   #cancelQueue(): void {
     const cancelled = this.#queue
     this.#queue = []
+    if (!this.#turn) this.#deps.gate.cancel(this.key)
     for (const item of cancelled) {
       safePush(
         item.renderer,
@@ -519,6 +629,7 @@ export class Session {
 
   #enterPermissionWait(): void {
     this.#pendingPermissions += 1
+    this.#turn?.stallTimer?.[Symbol.dispose]()
     if (this.#state === 'running') {
       this.#transition('waiting_permission')
       this.#emitChange()
@@ -530,6 +641,7 @@ export class Session {
     if (this.#pendingPermissions === 0 && this.#state === 'waiting_permission') {
       this.#transition('running')
       this.#emitChange()
+      if (this.#turn) this.#armStallTimer(this.#turn)
     }
   }
 

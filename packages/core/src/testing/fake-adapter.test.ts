@@ -17,7 +17,11 @@ describe('FakeAdapter', () => {
   it('delivers emitted messages to the handlers given to start()', async () => {
     const adapter = new FakeAdapter()
     const received: IncomingMessage[] = []
-    await adapter.start({ onMessage: (msg) => received.push(msg), onCommand: () => {} })
+    await adapter.start({
+      onMessage: (msg) => received.push(msg),
+      onCommand: () => {},
+      onAction: () => {},
+    })
 
     adapter.emitMessage(message)
 

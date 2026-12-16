@@ -1,7 +1,6 @@
 import {
   AppError,
   type AskAnswer,
-  type AskChoiceStyle,
   type AskPrompt,
   type Clock,
   type IdGenerator,
@@ -13,12 +12,9 @@ import { formatChoiceCustomId, formatDetailCustomId, parseAskCustomId } from './
 import { truncate } from './live-view.js'
 import { MESSAGES } from './messages.js'
 import { RecentIds } from './recent-ids.js'
+import type { MessageButton } from './renderer.js'
 
-export interface AskButton {
-  readonly customId: string
-  readonly label: string
-  readonly style: AskChoiceStyle
-}
+export type AskButton = MessageButton
 
 export interface AskMessageHandle {
   /** Replaces the message content and removes its buttons. */

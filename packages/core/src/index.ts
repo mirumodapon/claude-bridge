@@ -36,6 +36,8 @@ export {
   type Platform,
   type PlatformAdapter,
   type PlatformCapabilities,
+  type TurnAction,
+  type TurnActionKind,
   type UserRef,
   scopeKey,
   sessionKey,

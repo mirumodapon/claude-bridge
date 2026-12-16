@@ -34,12 +34,12 @@ afterEach(() => {
   for (const db of databases.splice(0)) db.close()
 })
 
-function setup(scripts: readonly FakeAgentScript[] = [], db = openDatabase(':memory:')) {
+function setup(scripts: readonly FakeAgentScript[] = [], db = openDatabase(':memory:'), yaml = '') {
   databases.push(db)
   const adapter = new FakeAdapter()
   const clock = new FakeClock(1_000)
   const manager = new SessionManager({
-    config: testConfig(),
+    config: testConfig(yaml),
     db,
     agent: new FakeAgent(scripts),
     clock,
@@ -111,5 +111,61 @@ describe('SessionManager', () => {
 
     expect(recovered.map((r) => r.key)).toEqual(['discord:g1:c1'])
     expect(first.db.sessions.get('discord:g1:c1')?.state).toBe('cold')
+  })
+
+  it('queues turns beyond maxConcurrentTurns across channels', async () => {
+    const other: ConversationRef = { platform: 'discord', spaceId: 'g1', channelId: 'c2' }
+    const { manager, adapter, clock } = setup(
+      [[[sdkInit('a')]], [[sdkInit('b'), sdkResult('success')]]],
+      openDatabase(':memory:'),
+      'limits:\n  maxConcurrentTurns: 1\n',
+    )
+    const first = manager.get(channel)
+    first.enqueue(message(channel), 'one')
+    await flush()
+
+    const position = manager.get(other).enqueue(message(other), 'two')
+
+    expect(position).toBe(1)
+    expect(adapter.renderers[1]?.events).toEqual([{ type: 'ack', queuePosition: 1 }])
+    expect(manager.waitingSessions).toBe(1)
+
+    await first.interrupt({ clearQueue: false })
+    clock.advance(10_000)
+    await flush()
+
+    expect(adapter.renderers[1]?.events.map((e) => e.type)).toEqual(['ack', 'ack', 'done'])
+    expect(manager.waitingSessions).toBe(0)
+  })
+
+  it('hibernates sessions idle for idleTimeoutMs', async () => {
+    const { manager, clock } = setup([[[sdkInit('a'), sdkResult('success')]]])
+    manager.get(channel).enqueue(message(channel), 'hi')
+    await flush()
+
+    clock.advance(899_999)
+    expect(manager.sweep()).toBe(0)
+    clock.advance(1)
+
+    expect(manager.sweep()).toBe(1)
+    expect(manager.get(channel).state).toBe('cold')
+  })
+
+  it('hibernates the least recently used idle session beyond maxWarmSessions', async () => {
+    const c2: ConversationRef = { platform: 'discord', spaceId: 'g1', channelId: 'c2' }
+    const { manager, clock } = setup(
+      [[[sdkInit('a'), sdkResult('success')]], [[sdkInit('b'), sdkResult('success')]]],
+      openDatabase(':memory:'),
+      'limits:\n  maxWarmSessions: 1\n',
+    )
+    manager.get(channel).enqueue(message(channel), 'one')
+    await flush()
+    clock.advance(1000)
+
+    manager.get(c2).enqueue(message(c2), 'two')
+    await flush()
+
+    expect(manager.get(channel).state).toBe('cold')
+    expect(manager.get(c2).state).toBe('idle')
   })
 })

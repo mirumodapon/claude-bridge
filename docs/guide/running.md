@@ -91,6 +91,14 @@ Read、Glob、Grep、WebSearch、WebFetch、TodoWrite 不需要確認，其他�
 - 單一檔案上限 25 MB（`limits.attachmentMaxBytes`）
 - Claude 可以用 `send_file` 工具把工作目錄裡的檔案傳回聊天室，但 bot 的設定檔、資料庫、`.env` 和金鑰檔一律拒絕
 
+### 穩定性
+
+- 一段時間（`limits.stallWarningMs`，預設 90 秒）完全沒有進展時，回覆上會出現「似乎卡住了」和 **中斷** 按鈕；等待權限確認的時間不算
+- 回合超過 `limits.turnTimeoutMs`（預設 30 分鐘）會自動中斷
+- 可以重試的錯誤會附上 **重試** 按鈕，按下後重新送出同一則訊息；回合中途失敗不會自動重試
+- 同時進行的回合數超過 `limits.maxConcurrentTurns` 時排隊，並顯示排在第幾位
+- 閒置超過 `limits.idleTimeoutMs` 的 session 會釋放 Claude Code process，下次發言時自動 resume；暖著的 session 超過 `limits.maxWarmSessions` 時，從最久沒用的開始釋放
+
 ## 停止
 
 送出 `SIGINT` 或 `SIGTERM`，bot 會在 15 秒內結束所有 session 並關閉資料庫。重新啟動時，原本進行中的回合會被標記為中斷，並在對應的頻道通知。

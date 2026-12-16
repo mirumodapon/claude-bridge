@@ -40,6 +40,7 @@ import { toChannelLocation, toGateMessage, userDisplayName } from './discord-eve
 import { toIncomingMessage } from './gate.js'
 import { RecentIds } from './recent-ids.js'
 import { SAFETY_MARGIN_CHARS, createLiveRenderer } from './renderer.js'
+import { type TurnButtonPress, handleTurnPress } from './turn-action.js'
 
 export interface DiscordAdapterOptions {
   readonly token: string
@@ -244,7 +245,12 @@ class DiscordAdapter implements PlatformAdapter {
       if (interaction.isChatInputCommand()) {
         this.#onCommand(interaction)
       } else if (interaction.isButton()) {
-        await this.#asks.handlePress(toButtonPress(interaction))
+        const isTurnPress = await handleTurnPress(toTurnButtonPress(interaction), {
+          logger: this.#logger,
+          maxLength: CHUNK_LENGTH,
+          onAction: (action) => this.#handlers?.onAction(action),
+        })
+        if (!isTurnPress) await this.#asks.handlePress(toButtonPress(interaction))
       }
     } catch (error) {
       this.#logger.error(
@@ -301,13 +307,32 @@ function replyPayload(text: string, isEphemeral: boolean): InteractionReplyOptio
   return isEphemeral ? { ...payload, flags: MessageFlags.Ephemeral } : payload
 }
 
+function pressUserName(interaction: ButtonInteraction): string {
+  return interaction.inCachedGuild()
+    ? interaction.member.displayName
+    : userDisplayName(interaction.user)
+}
+
+function toTurnButtonPress(interaction: ButtonInteraction): TurnButtonPress {
+  return {
+    customId: interaction.customId,
+    userId: interaction.user.id,
+    userName: pressUserName(interaction),
+    location: toChannelLocation(interaction.guildId, interaction.channelId, interaction.channel),
+    deferUpdate: async (): Promise<void> => {
+      await interaction.deferUpdate()
+    },
+    followUpEphemeral: async (text: string): Promise<void> => {
+      await interaction.followUp(replyPayload(text, true))
+    },
+  }
+}
+
 function toButtonPress(interaction: ButtonInteraction): ButtonPress {
   return {
     customId: interaction.customId,
     userId: interaction.user.id,
-    userName: interaction.inCachedGuild()
-      ? interaction.member.displayName
-      : userDisplayName(interaction.user),
+    userName: pressUserName(interaction),
     replyEphemeral: async (text: string): Promise<void> => {
       const [first = '', ...rest] = chunkMarkdown(text, { maxLength: CHUNK_LENGTH })
       await interaction.reply(replyPayload(first, true))

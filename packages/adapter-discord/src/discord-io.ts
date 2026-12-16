@@ -5,11 +5,12 @@ import {
   ButtonStyle,
   type Client,
   type MessageCreateOptions,
+  type MessageEditOptions,
   type SendableChannels,
 } from 'discord.js'
-import type { AskButton, AskMessageHandle, AskSink } from './ask.js'
+import type { AskMessageHandle, AskSink } from './ask.js'
 import type { RecentIds } from './recent-ids.js'
-import type { MessageSink, OutgoingMessage } from './renderer.js'
+import type { MessageButton, MessageSink, OutgoingMessage } from './renderer.js'
 
 export interface DiscordChannel {
   readonly messages: MessageSink
@@ -45,9 +46,11 @@ export function createDiscordChannel(
       recentIds.add(sent.id)
       return sent.id
     },
-    async edit(messageId, content) {
+    async edit(messageId, content, buttons) {
       const channel = await resolve()
-      await channel.messages.edit(messageId, { content })
+      const options: MessageEditOptions =
+        buttons === undefined ? { content } : { content, components: toButtonRows(buttons) }
+      await channel.messages.edit(messageId, options)
     },
     async sendTyping() {
       const channel = await resolve()
@@ -90,6 +93,7 @@ function toCreateOptions(message: OutgoingMessage): MessageCreateOptions {
     ...(message.files
       ? { files: message.files.map((file) => ({ attachment: file.path, name: file.name })) }
       : {}),
+    ...(message.buttons ? { components: toButtonRows(message.buttons) } : {}),
   }
   if (message.replyToMessageId === undefined) return options
   return {
@@ -98,7 +102,7 @@ function toCreateOptions(message: OutgoingMessage): MessageCreateOptions {
   }
 }
 
-function toButtonRows(buttons: readonly AskButton[]): ActionRowBuilder<ButtonBuilder>[] {
+function toButtonRows(buttons: readonly MessageButton[]): ActionRowBuilder<ButtonBuilder>[] {
   const rows: ActionRowBuilder<ButtonBuilder>[] = []
   for (let start = 0; start < buttons.length; start += BUTTONS_PER_ROW) {
     const row = new ActionRowBuilder<ButtonBuilder>()

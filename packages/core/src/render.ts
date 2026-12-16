@@ -38,6 +38,11 @@ export interface RendererOptions {
   readonly mentionUserIdOnDone?: string
   /** Shown above the status line for the whole turn, e.g. a bypass-permissions warning. */
   readonly banner?: string
+  /**
+   * Enables turn buttons: a stop button while `stalled` is shown, and a retry button on an
+   * `error` with `retryable: true`. Clicks arrive as `AdapterHandlers.onAction` with this id.
+   */
+  readonly turnId?: string
 }
 
 export interface ResponseRenderer {

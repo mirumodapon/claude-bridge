@@ -9,10 +9,13 @@ import { FakeClock } from '../testing/fake-clock.js'
 import { sdkInit, sdkResult, sdkTextDelta } from '../testing/sdk-messages.js'
 import { SequentialIds, TestLogger } from '../testing/test-logger.js'
 import { err, ok } from '../shared/result.js'
+import { TurnGate } from './turn-gate.js'
 import { type FinishedTurn, Session, type SessionData, type SessionSnapshot } from './session.js'
 
 const INTERRUPT_GRACE_MS = 10_000
 const PERMISSION_TIMEOUT_MS = 300_000
+const STALL_WARNING_MS = 90_000
+const TURN_TIMEOUT_MS = 1_800_000
 
 const flush = async (): Promise<void> => {
   for (let i = 0; i < 50; i += 1) await Promise.resolve()
@@ -78,6 +81,9 @@ function setupWith<A extends AgentFactory>(agent: A, data: Partial<SessionData> 
       logger,
       interruptGraceMs: INTERRUPT_GRACE_MS,
       permissionTimeoutMs: PERMISSION_TIMEOUT_MS,
+      stallWarningMs: STALL_WARNING_MS,
+      turnTimeoutMs: TURN_TIMEOUT_MS,
+      gate: new TurnGate(Number.POSITIVE_INFINITY),
       approversFor: (initiatorId) => [initiatorId, 'discord:admin'],
       checkSendable: (path) =>
         Promise.resolve(path.startsWith('/work/') ? ok(path) : err('forbidden' as const)),
@@ -138,6 +144,7 @@ describe('Session', () => {
 
     expect(agent.queries[0]?.received[0]?.message.content).toBe('formatted hi')
     expect(adapter.renderers[0]?.options).toEqual({
+      turnId: 'turn-1',
       replyToMessageId: 'm-42',
       mentionUserIdOnDone: 'discord:u1',
     })
@@ -483,6 +490,117 @@ describe('Session', () => {
         ok: false,
         reason: 'no_turn',
       })
+    })
+  })
+
+  describe('watchdog', () => {
+    it('warns once the turn makes no progress for stallWarningMs', async () => {
+      const { session, adapter, clock } = await running()
+
+      clock.advance(STALL_WARNING_MS - 1)
+      expect(eventTypes(adapter, 0)).not.toContain('stalled')
+      clock.advance(1)
+
+      expect(adapter.renderers[0]?.events).toContainEqual({
+        type: 'stalled',
+        sinceMs: STALL_WARNING_MS,
+      })
+      expect(session.state).toBe('running')
+    })
+
+    it('does not count time spent waiting for permission', async () => {
+      const { session, adapter, clock } = await running()
+
+      void session.requestPermission('Bash', { command: 'ls' }, signal())
+      await flush()
+      clock.advance(STALL_WARNING_MS * 2)
+
+      expect(eventTypes(adapter, 0)).not.toContain('stalled')
+    })
+
+    it('interrupts turns that exceed turnTimeoutMs and reports a timeout', async () => {
+      const { session, adapter, clock, agent, turns } = await running()
+
+      clock.advance(TURN_TIMEOUT_MS)
+      await flush()
+      expect(agent.queries[0]?.interruptCount).toBe(1)
+      clock.advance(INTERRUPT_GRACE_MS)
+      await flush()
+
+      expect(adapter.renderers[0]?.events.at(-1)).toMatchObject({
+        type: 'error',
+        kind: 'timeout',
+        retryable: true,
+      })
+      expect(turns[0]?.outcome).toBe('timeout')
+      expect(session.state).toBe('cold')
+    })
+  })
+
+  describe('start failures', () => {
+    it('retries once when Claude Code exits before init', async () => {
+      const healthy = new FakeAgent([[[sdkInit('agent-2'), sdkResult('success')]]])
+      let starts = 0
+      const agent: AgentFactory = {
+        start: (params) => {
+          starts += 1
+          return starts === 1 ? crashingAgent([]).start(params) : healthy.start(params)
+        },
+      }
+      const { session, adapter } = setupWith(agent)
+
+      session.enqueue(message('hi'), 'hi')
+      await flush()
+
+      expect(starts).toBe(2)
+      expect(healthy.queries[0]?.received[0]?.message.content).toBe('hi')
+      expect(eventTypes(adapter, 0).at(-1)).toBe('done')
+    })
+
+    it('fails the turn when the retry also exits before init', async () => {
+      const { session, adapter } = setupWith(crashingAgent([]))
+
+      session.enqueue(message('hi'), 'hi')
+      await flush()
+
+      expect(adapter.renderers[0]?.events.at(-1)).toMatchObject({
+        kind: 'process_crash',
+        retryable: true,
+      })
+      expect(session.isBusy).toBe(false)
+    })
+  })
+
+  describe('retry and hibernate', () => {
+    it('re-sends the message of a retryable failed turn once', async () => {
+      const { session, agent } = setup([
+        [[sdkInit('agent-1'), sdkResult('error_during_execution')], [sdkResult('success')]],
+      ])
+      session.enqueue(message('hi'), 'hi')
+      await flush()
+
+      expect(session.retry('turn-1')).toBe(0)
+      await flush()
+
+      expect(agent.queries[0]?.received.map((m) => m.message.content)).toEqual(['hi', 'hi'])
+      expect(session.retry('turn-1')).toBeNull()
+    })
+
+    it('releases the process of an idle session and resumes later', async () => {
+      const { session, agent } = setup([
+        [[sdkInit('agent-1'), sdkResult('success')]],
+        [[sdkInit('agent-1'), sdkResult('success')]],
+      ])
+      session.enqueue(message('hi'), 'hi')
+      await flush()
+
+      expect(session.hibernate()).toBe(true)
+      expect(session.state).toBe('cold')
+      expect(agent.queries[0]?.isClosed).toBe(true)
+
+      session.enqueue(message('again'), 'again')
+      await flush()
+      expect(agent.queries[1]?.params.options.resume).toBe('agent-1')
     })
   })
 })

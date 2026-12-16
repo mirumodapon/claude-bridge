@@ -6,6 +6,7 @@ import type {
   ConversationRef,
   IncomingMessage,
   OutgoingFile,
+  TurnAction,
   Platform,
   PlatformAdapter,
   PlatformCapabilities,
@@ -169,6 +170,10 @@ export class FakeAdapter implements PlatformAdapter {
 
   emitCommand(inv: CommandInvocation): void {
     this.#requireHandlers().onCommand(inv)
+  }
+
+  emitAction(action: TurnAction): void {
+    this.#requireHandlers().onAction(action)
   }
 
   #requireHandlers(): AdapterHandlers {
