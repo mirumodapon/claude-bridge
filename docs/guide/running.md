@@ -55,8 +55,41 @@ bot 預設不回應任何頻道。Owner 在要開放的頻道執行：
 
 - 每個頻道是一個 session（[ADR-0003](../adr/0003-channel-sessions)）：@bot 提問，bot 在原地回覆；討論串裡 @bot 也屬於上層頻道的 session
 - `/new` 清除上下文；`/stop` 中斷目前回合（`all:true` 一併清空排隊）；`/status` 查看狀態；`/model` 切換模型
-- 沒有設定工作目錄的頻道是**純聊天模式**：只能使用 WebSearch 與 WebFetch，工作目錄是 `chatSandboxDir`
-- 目前需要使用者確認的工具一律拒絕，確認按鈕的流程在 M2 加入
+
+### 工作目錄
+
+沒有設定工作目錄的頻道是**純聊天模式**：只能使用 WebSearch 與 WebFetch，工作目錄是 `chatSandboxDir`。
+
+Owner 用 `/cwd path:/home/bot/projects/app` 設定工作目錄。路徑必須是絕對路徑，解析 symlink 後要在 `workspaceRoots` 底下。設定或清除（`clear:true`）工作目錄後，這個頻道會從新的 session 開始，因為 Claude Code 的對話紀錄是依目錄存放的。`project_settings:true` 會讀取工作目錄裡的 `CLAUDE.md` 等專案設定；專案設定可以定義 hook，只對信任的專案開啟。
+
+### 權限確認
+
+Read、Glob、Grep、WebSearch、WebFetch、TodoWrite 不需要確認，其他工具（編輯檔案、執行指令等）會在聊天室發出確認訊息：
+
+- **允許**、**這個 session 都允許**、**拒絕**、**看更多**
+- 只有發起這個回合的人、這個頻道的 Admin 和 Owner 可以回答
+- 5 分鐘（`limits.permissionTimeoutMs`）沒有回答就自動拒絕
+- 「這個 session 都允許」對 Bash 以指令的第一個字為單位（例如允許 `npm` 開頭的指令），其他工具以工具名稱為單位；`/new` 會清除
+
+`/mode` 切換權限模式：
+
+| 模式 | 誰可以設定 | 行為 |
+|---|---|---|
+| `default` | User | 上述的確認流程 |
+| `plan` | User | Claude 只提出計畫，不實際執行 |
+| `acceptEdits` | Admin | 修改檔案自動允許，執行指令仍要確認 |
+| `bypassPermissions` | Owner | 所有操作自動允許；設定時要再按一次確認，之後每則回覆都顯示 ⚠️ |
+
+### Claude Code 指令
+
+以 `!` 開頭的訊息會當作 Claude Code 的 slash command，例如 `!compact`、`!review` 或專案自訂的指令。`config.yaml` 的 `passthrough.enabled` 可以關閉，`passthrough.allow` 可以限制只能用哪些指令。
+
+### 附件
+
+- 圖片（PNG、JPEG、GIF、WebP）會直接交給 Claude 看
+- 其他檔案存到 `{dataDir}/inbox/{session}/`，Claude 需要時自己讀取
+- 單一檔案上限 25 MB（`limits.attachmentMaxBytes`）
+- Claude 可以用 `send_file` 工具把工作目錄裡的檔案傳回聊天室，但 bot 的設定檔、資料庫、`.env` 和金鑰檔一律拒絕
 
 ## 停止
 
