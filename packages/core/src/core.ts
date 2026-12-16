@@ -13,7 +13,7 @@ import { type AttachmentStore, prepareContent } from './attachments/prepare.js'
 import { builtinCommands } from './commands/builtin/index.js'
 import { CommandRegistry } from './commands/registry.js'
 import type { SubmitResult } from './commands/builtin/deps.js'
-import type { CommandSpec } from './commands/spec.js'
+import type { CommandSet } from './commands/spec.js'
 import { MESSAGES } from './messages.js'
 import {
   type ConversationRef,
@@ -72,7 +72,7 @@ export interface Core {
   stop(options?: StopOptions): Promise<void>
   health(): HealthReport
   readonly sessions: SessionManager
-  readonly commands: readonly CommandSpec[]
+  readonly commands: CommandSet
 }
 
 export function createCore(deps: CoreDeps): Core {
@@ -177,7 +177,13 @@ export function createCore(deps: CoreDeps): Core {
     }
   }
 
-  const registry = new CommandRegistry({ db, clock, logger, accessContextFor })
+  const registry = new CommandRegistry({
+    db,
+    clock,
+    logger,
+    accessContextFor,
+    root: { name: config.commands.name, description: MESSAGES.rootDescription },
+  })
   for (const spec of builtinCommands({
     config,
     db,
@@ -187,6 +193,7 @@ export function createCore(deps: CoreDeps): Core {
     confirm,
     realpath: deps.realpath ?? realpath,
     notify: (ref, text) => adapterFor(ref).notify(ref, text),
+    commandSet: () => registry.set(),
   })) {
     registry.register(spec)
   }
@@ -283,7 +290,7 @@ export function createCore(deps: CoreDeps): Core {
 
   return {
     sessions,
-    commands: registry.specs(),
+    commands: registry.set(),
     async start() {
       sweeper = sessions.startSweeper()
       for (const record of sessions.recoverAfterRestart()) {
@@ -306,7 +313,7 @@ export function createCore(deps: CoreDeps): Core {
           },
           onAction: (action) => void handleAction(action),
         })
-        await adapter.registerCommands(registry.specs())
+        await adapter.registerCommands(registry.set())
         logger.info({ platform: adapter.platform }, 'adapter started')
       }
     },

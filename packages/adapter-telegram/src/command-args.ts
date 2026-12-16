@@ -1,4 +1,4 @@
-import { AppError, type CommandSpec } from '@repo/core'
+import { AppError, type CommandSet } from '@repo/core'
 import { z } from 'zod'
 
 export type ArgType = 'string' | 'number' | 'integer' | 'boolean'
@@ -31,12 +31,6 @@ export interface BotCommandData {
   readonly description: string
 }
 
-export interface BotCommandList {
-  readonly commands: readonly BotCommandData[]
-  /** Specs whose names Telegram does not accept. */
-  readonly skipped: readonly string[]
-}
-
 interface Token {
   readonly key: string | null
   readonly value: string
@@ -45,7 +39,6 @@ interface Token {
 }
 
 const COMMAND = /^\/([A-Za-z0-9_]{1,32})(?:@([A-Za-z0-9_]{1,64}))?(?=\s|$)\s*([\s\S]*)$/
-const TELEGRAM_COMMAND_NAME = /^[a-z0-9_]{1,32}$/
 const KEY_PREFIX = /^([A-Za-z_][A-Za-z0-9_]*):/
 const MAX_DESCRIPTION_LENGTH = 256
 const TRUE_WORDS: ReadonlySet<string> = new Set(['true', 'yes', '1', 'on'])
@@ -249,40 +242,10 @@ function readQuoted(
   return { value, end: index }
 }
 
-/** A one-line usage hint, e.g. `/access <action> [user:…] [clear]`. */
-export function formatUsage(name: string, shape: ArgsShape): string {
-  const parts = shape.fields.map((field) => {
-    const text =
-      field.name === shape.primary
-        ? `<${field.name}>`
-        : field.type === 'boolean'
-          ? field.name
-          : `${field.name}:…`
-    return field.isRequired ? text : `[${text}]`
-  })
-  return [`/${name}`, ...parts].join(' ')
-}
-
-export function toBotCommands(specs: readonly CommandSpec[]): BotCommandList {
-  const commands: BotCommandData[] = []
-  const skipped: string[] = []
-  for (const spec of specs) {
-    if (!TELEGRAM_COMMAND_NAME.test(spec.name)) {
-      skipped.push(spec.name)
-      continue
-    }
-    const description = spec.description.trim() || spec.name
-    const usage = formatUsage(spec.name, describeArgs(spec.name, spec.args))
-    const withUsage = `${description}（${usage}）`
-    commands.push({
-      command: spec.name,
-      description:
-        usage !== `/${spec.name}` && withUsage.length <= MAX_DESCRIPTION_LENGTH
-          ? withUsage
-          : truncate(description, MAX_DESCRIPTION_LENGTH),
-    })
-  }
-  return { commands, skipped }
+/** The one command Telegram lists: the root, under which every command is typed. */
+export function toBotCommands(set: CommandSet): readonly BotCommandData[] {
+  const description = set.root.description.trim() || set.root.name
+  return [{ command: set.root.name, description: truncate(description, MAX_DESCRIPTION_LENGTH) }]
 }
 
 function truncate(text: string, maxLength: number): string {

@@ -1,4 +1,4 @@
-import { AppError, type CommandSpec } from '@repo/core'
+import { AppError, type CommandSet, type CommandSpec } from '@repo/core'
 import {
   ApplicationCommandOptionType,
   ApplicationCommandType,
@@ -24,11 +24,25 @@ export interface CommandOptionData {
   readonly choices?: readonly CommandOptionChoice[]
 }
 
+export interface SubcommandData {
+  readonly type: ApplicationCommandOptionType.Subcommand
+  readonly name: string
+  readonly description: string
+  readonly options: readonly CommandOptionData[]
+}
+
+export interface SubcommandGroupData {
+  readonly type: ApplicationCommandOptionType.SubcommandGroup
+  readonly name: string
+  readonly description: string
+  readonly options: readonly SubcommandData[]
+}
+
 export interface CommandData {
   readonly type: ApplicationCommandType.ChatInput
   readonly name: string
   readonly description: string
-  readonly options: readonly CommandOptionData[]
+  readonly options: readonly (SubcommandData | SubcommandGroupData)[]
   /** Sent as-is to the REST API, hence the snake_case names. */
   readonly integration_types: readonly ApplicationIntegrationType[]
   readonly contexts: readonly InteractionContextType[]
@@ -48,16 +62,51 @@ const ObjectSchema = z.object({
   required: z.array(z.string()).default([]),
 })
 
-export function toCommandData(spec: CommandSpec): CommandData {
+/**
+ * The one slash command for the whole set: ungrouped commands become subcommands
+ * (`/coffee new`), grouped ones subcommands of a group (`/coffee session assign`).
+ */
+export function toCommandData(set: CommandSet): CommandData {
+  const options: (SubcommandData | SubcommandGroupData)[] = []
+  const groups = new Map<string, SubcommandData[]>()
+  for (const spec of set.commands) {
+    const subcommand = toSubcommand(spec)
+    if (!spec.group) {
+      options.push(subcommand)
+      continue
+    }
+    const existing = groups.get(spec.group.name)
+    if (existing) {
+      existing.push(subcommand)
+      continue
+    }
+    const members = [subcommand]
+    groups.set(spec.group.name, members)
+    options.push({
+      type: ApplicationCommandOptionType.SubcommandGroup,
+      name: spec.group.name,
+      description: toDescription(spec.group.description, spec.group.name),
+      options: members,
+    })
+  }
   return {
     type: ApplicationCommandType.ChatInput,
-    name: spec.name,
-    description: toDescription(spec.description, spec.name),
-    options: toCommandOptions(spec.name, spec.args),
+    name: set.root.name,
+    description: toDescription(set.root.description, set.root.name),
+    options,
     // Without these Discord derives both from the app's install settings, and an app set to
     // User Install only gets user commands that fail in servers with "Unknown Integration".
     integration_types: [ApplicationIntegrationType.GuildInstall],
     contexts: [InteractionContextType.Guild, InteractionContextType.BotDM],
+  }
+}
+
+function toSubcommand(spec: CommandSpec): SubcommandData {
+  return {
+    type: ApplicationCommandOptionType.Subcommand,
+    name: spec.name,
+    description: toDescription(spec.description, spec.name),
+    options: toCommandOptions(spec.name, spec.args),
   }
 }
 
@@ -125,3 +174,33 @@ function toDescription(description: string | undefined, fallback: string): strin
     ? text
     : `${text.slice(0, MAX_DESCRIPTION_LENGTH - 1)}…`
 }
+
+/** The parts of a received option tree this adapter reads. */
+export interface ReceivedOption {
+  readonly name: string
+  readonly type: ApplicationCommandOptionType
+  readonly value?: string | number | boolean | undefined
+  readonly options?: readonly ReceivedOption[] | undefined
+}
+
+export interface ReceivedPath {
+  readonly group?: string
+  readonly name: string
+  readonly rawArgs: Readonly<Record<string, unknown>>
+}
+
+/** `/coffee session assign id:x` → group `session`, name `assign`, args `{ id: 'x' }`. */
+export function toReceivedPath(options: readonly ReceivedOption[]): ReceivedPath {
+  const [first] = options
+  if (first?.type === ApplicationCommandOptionType.SubcommandGroup) {
+    const [sub] = first.options ?? []
+    return { group: first.name, name: sub?.name ?? '', rawArgs: toRawArgs(sub?.options ?? []) }
+  }
+  if (first?.type === ApplicationCommandOptionType.Subcommand) {
+    return { name: first.name, rawArgs: toRawArgs(first.options ?? []) }
+  }
+  return { name: '', rawArgs: toRawArgs(options) }
+}
+
+const toRawArgs = (options: readonly ReceivedOption[]): Record<string, unknown> =>
+  Object.fromEntries(options.map((option) => [option.name, option.value]))

@@ -87,15 +87,17 @@ async function setup(scripts: readonly FakeAgentScript[] = []) {
     await flush()
   }
   const run = async (
-    args: Record<string, unknown>,
+    path: string,
+    args: Record<string, unknown> = {},
     userId = USER,
     ref: ConversationRef = c1,
-    name = 'session',
   ): Promise<string> => {
     const replies: string[] = []
+    const [first = '', second] = path.split(' ')
     const inv: CommandInvocation = {
       ref,
-      name,
+      ...(second === undefined ? {} : { group: first }),
+      name: second ?? first,
       rawArgs: args,
       user: { id: userId, name: userId },
       reply: (text) => {
@@ -114,12 +116,12 @@ describe('/session list', () => {
   it('lists this server’s conversations, newest first, with titles and holders', async () => {
     const { say, run, clock } = await setup([answers(A), answers(B), answers(C)])
     await say(c1, '幫我看登入的錯誤')
-    await run({}, USER, c1, 'new')
+    await run('new', {}, USER, c1)
     clock.advance(60_000)
     await say(c1, '寫測試')
     await say(other, '別的伺服器')
 
-    const text = await run({ action: 'list' })
+    const text = await run('session list')
 
     expect(text).toContain('（2 個）')
     expect(text.indexOf('`bbbb2222` 寫測試')).toBeLessThan(
@@ -135,13 +137,13 @@ describe('/session list', () => {
     await say(c1, 'one')
     await say(other, 'two')
 
-    expect(await run({ all: true }, OWNER)).toContain('cccc3333')
-    expect(await run({ all: true })).toContain('沒有使用這個指令的權限')
+    expect(await run('session list', { all: true }, OWNER)).toContain('cccc3333')
+    expect(await run('session list', { all: true })).toContain('沒有使用這個指令的權限')
   })
 
   it('says so when there is nothing to list', async () => {
     const { run } = await setup()
-    expect(await run({})).toContain('還沒有任何 session')
+    expect(await run('session list')).toContain('還沒有任何 session')
   })
 })
 
@@ -150,32 +152,34 @@ describe('/session assign', () => {
     const { say, run, agent, db } = await setup([answers(A), answers(B), answers(A)])
     db.scopes.upsert(scope(c1, { admins: [USER] }))
     await say(c1, 'first topic')
-    await run({}, USER, c1, 'new')
+    await run('new', {}, USER, c1)
     await say(c1, 'second topic')
 
-    const reply = await run({ action: 'assign', id: 'aaaa' })
+    const reply = await run('session assign', { id: 'aaaa' })
     await say(c1, 'back to the first')
 
     expect(reply).toContain('已接回 session `aaaa1111`「first topic」')
     expect(agent.queries.at(-1)?.params.options.resume).toBe(A)
-    expect(await run({})).toContain('`aaaa1111` first topic · 💬 聊天 · 剛剛 · ▶ 這個頻道')
+    expect(await run('session list')).toContain(
+      '`aaaa1111` first topic · 💬 聊天 · 剛剛 · ▶ 這個頻道',
+    )
   })
 
   it('needs an admin even for this channel’s own conversations', async () => {
     const { say, run } = await setup([answers(A), answers(B)])
     await say(c1, 'first')
-    await run({}, USER, c1, 'new')
+    await run('new', {}, USER, c1)
     await say(c1, 'second')
 
-    expect(await run({ action: 'assign', id: A })).toContain('沒有權限操作這個 session')
+    expect(await run('session assign', { id: A })).toContain('沒有權限操作這個 session')
   })
 
   it('moves another channel’s conversation for an owner and tells that channel', async () => {
     const { say, run, adapter, core } = await setup([answers(A)])
     await say(c2, 'started in c2')
 
-    expect(await run({ action: 'assign', id: 'aaaa1111' }, USER)).toContain('沒有權限')
-    const reply = await run({ action: 'assign', id: 'aaaa1111' }, OWNER)
+    expect(await run('session assign', { id: 'aaaa1111' }, USER)).toContain('沒有權限')
+    const reply = await run('session assign', { id: 'aaaa1111' }, OWNER)
 
     expect(reply).toContain('已接回')
     expect(core.sessions.get(c1).snapshot().agentSessionId).toBe(A)
@@ -191,12 +195,12 @@ describe('/session assign', () => {
     db.scopes.upsert(scope(c2, { cwd: '/home/bot/projects/app' }))
     await say(c2, 'work on app')
 
-    const reply = await run({ action: 'assign', id: 'aaaa' }, OWNER)
+    const reply = await run('session assign', { id: 'aaaa' }, OWNER)
     await say(c1, 'continue')
 
     expect(reply).toContain('工作目錄：`/home/bot/projects/app`')
     expect(agent.queries.at(-1)?.params.options.cwd).toBe('/home/bot/projects/app')
-    await run({}, USER, c1, 'new')
+    await run('new', {}, USER, c1)
     expect(core.sessions.get(c1).snapshot().cwd).toBeNull()
   })
 
@@ -205,7 +209,7 @@ describe('/session assign', () => {
     await say(c2, 'just chatting')
     db.scopes.upsert(scope(c1, { cwd: '/home/bot/projects/app' }))
 
-    expect(await run({ action: 'assign', id: 'aaaa' }, OWNER)).toContain('純聊天模式')
+    expect(await run('session assign', { id: 'aaaa' }, OWNER)).toContain('純聊天模式')
   })
 
   it('refuses a conversation whose directory left the workspace roots', async () => {
@@ -223,7 +227,7 @@ describe('/session assign', () => {
     })
     await say(c1, 'warm up')
 
-    expect(await run({ action: 'assign', id: 'aaaa' }, OWNER)).toContain('`/srv/gone`')
+    expect(await run('session assign', { id: 'aaaa' }, OWNER)).toContain('`/srv/gone`')
   })
 
   it('reports ids that are missing, too short or ambiguous', async () => {
@@ -242,16 +246,16 @@ describe('/session assign', () => {
       })
     }
 
-    expect(await run({ action: 'assign' }, OWNER)).toContain('請提供 session ID')
-    expect(await run({ action: 'assign', id: 'abc' }, OWNER)).toContain('至少要 4 碼')
-    expect(await run({ action: 'assign', id: 'ffff' }, OWNER)).toContain('找不到')
-    expect(await run({ action: 'assign', id: 'abcd' }, OWNER)).toContain('`abcd0001`、`abcd0002`')
+    expect(await run('session assign', {}, OWNER)).toContain('參數不正確')
+    expect(await run('session assign', { id: 'abc' }, OWNER)).toContain('至少要 4 碼')
+    expect(await run('session assign', { id: 'ffff' }, OWNER)).toContain('找不到')
+    expect(await run('session assign', { id: 'abcd' }, OWNER)).toContain('`abcd0001`、`abcd0002`')
   })
 
   it('says when the conversation is already here', async () => {
     const { say, run } = await setup([answers(A)])
     await say(c1, 'hi')
-    expect(await run({ action: 'assign', id: 'aaaa' }, OWNER)).toContain('已經在這個頻道')
+    expect(await run('session assign', { id: 'aaaa' }, OWNER)).toContain('已經在這個頻道')
   })
 
   it('refuses while a turn is running in this channel', async () => {
@@ -259,7 +263,7 @@ describe('/session assign', () => {
     await say(c2, 'other')
     await say(c1, 'never finishes')
 
-    expect(await run({ action: 'assign', id: 'bbbb' }, OWNER)).toContain('還有回合在進行')
+    expect(await run('session assign', { id: 'bbbb' }, OWNER)).toContain('還有回合在進行')
   })
 })
 
@@ -268,8 +272,8 @@ describe('/session delete', () => {
     const { say, run, core, adapter, db } = await setup([answers(A)])
     await say(c2, 'to delete')
 
-    expect(await run({ action: 'delete', id: 'aaaa' }, USER)).toContain('沒有權限')
-    const reply = await run({ action: 'delete', id: 'aaaa' }, OWNER)
+    expect(await run('session delete', { id: 'aaaa' }, USER)).toContain('沒有權限')
+    const reply = await run('session delete', { id: 'aaaa' }, OWNER)
 
     expect(reply).toContain('已刪除 session `aaaa1111`')
     expect(db.conversations.get(A)).toBeUndefined()
@@ -283,7 +287,7 @@ describe('/session delete', () => {
     db.scopes.upsert(scope(c1, { admins: [USER] }))
     await say(c1, 'mine')
 
-    expect(await run({ action: 'delete', id: 'aaaa' })).toContain('已刪除')
+    expect(await run('session delete', { id: 'aaaa' })).toContain('已刪除')
     expect(adapter.notifications).toHaveLength(0)
   })
 })

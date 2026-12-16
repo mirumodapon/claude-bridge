@@ -11,8 +11,8 @@ import { resolveWorkspacePath } from '../../workspace/paths.js'
 import { defineCommand } from '../define.js'
 import type { CommandContext, CommandSpec } from '../spec.js'
 import type { BuiltinCommandDeps } from './deps.js'
+import { SESSION_GROUP } from './groups.js'
 
-const ACTIONS = ['list', 'assign', 'delete'] as const
 const LIST_LIMIT = 15
 /** How many conversations to scan when DMs must be filtered to the caller's own. */
 const SCAN_LIMIT = 200
@@ -49,7 +49,8 @@ function isVisible(
   return !isDirectMessage(ref) || conversation.originKey === sessionKey(ref)
 }
 
-export function sessionCommand(deps: BuiltinCommandDeps): CommandSpec {
+export function sessionCommands(deps: BuiltinCommandDeps): readonly CommandSpec[] {
+  const root = deps.config.commands.name
   const holderLabel = (conversation: ConversationRecord, here: string): string => {
     const holder = deps.db.sessions.findByAgentSessionId(conversation.id)
     if (!holder) return ''
@@ -81,20 +82,13 @@ export function sessionCommand(deps: BuiltinCommandDeps): CommandSpec {
       MESSAGES.sessionListHeader(visible.length, Math.min(visible.length, LIST_LIMIT)),
       ...visible.slice(0, LIST_LIMIT).map((conversation) => describe(conversation, here)),
       '',
-      MESSAGES.sessionListHint,
+      MESSAGES.sessionListHint(root),
     ]
     await ctx.reply(lines.join('\n'), { ephemeral: true })
   }
 
   /** Finds the one conversation `id` names among those the caller may see, or replies why not. */
-  async function resolve(
-    ctx: CommandContext,
-    id: string | undefined,
-  ): Promise<ConversationRecord | null> {
-    if (id === undefined) {
-      await ctx.reply(MESSAGES.sessionIdRequired, { ephemeral: true })
-      return null
-    }
+  async function resolve(ctx: CommandContext, id: string): Promise<ConversationRecord | null> {
     const prefix = id.trim()
     if (prefix.length < MIN_ID_LENGTH) {
       await ctx.reply(MESSAGES.sessionIdTooShort(MIN_ID_LENGTH), { ephemeral: true })
@@ -127,7 +121,7 @@ export function sessionCommand(deps: BuiltinCommandDeps): CommandSpec {
     })
   }
 
-  async function assign(ctx: CommandContext, id: string | undefined): Promise<void> {
+  async function assign(ctx: CommandContext, id: string): Promise<void> {
     const conversation = await resolve(ctx, id)
     if (!conversation) return
     const here = sessionKey(ctx.ref)
@@ -140,7 +134,7 @@ export function sessionCommand(deps: BuiltinCommandDeps): CommandSpec {
       return
     }
     if (conversation.cwd === null && channelCwd !== null) {
-      await ctx.reply(MESSAGES.sessionChatOnly, { ephemeral: true })
+      await ctx.reply(MESSAGES.sessionChatOnly(root), { ephemeral: true })
       return
     }
     if (conversation.cwd !== null && !isSameDirectory) {
@@ -164,7 +158,9 @@ export function sessionCommand(deps: BuiltinCommandDeps): CommandSpec {
         await ctx.reply(MESSAGES.sessionAlreadyHere, { ephemeral: true })
         return
       case 'busy':
-        await ctx.reply(MESSAGES.sessionBusy(sessionKey(result.ref) === here), { ephemeral: true })
+        await ctx.reply(MESSAGES.sessionBusy(sessionKey(result.ref) === here, root), {
+          ephemeral: true,
+        })
         return
       case 'assigned':
         audit(ctx, 'assign', conversation)
@@ -173,6 +169,7 @@ export function sessionCommand(deps: BuiltinCommandDeps): CommandSpec {
             shortId(conversation.id),
             conversation.title,
             isSameDirectory ? null : conversation.cwd,
+            root,
           ),
         )
         if (result.movedFrom) {
@@ -184,7 +181,7 @@ export function sessionCommand(deps: BuiltinCommandDeps): CommandSpec {
     }
   }
 
-  async function remove(ctx: CommandContext, id: string | undefined): Promise<void> {
+  async function remove(ctx: CommandContext, id: string): Promise<void> {
     const conversation = await resolve(ctx, id)
     if (!conversation) return
     const here = sessionKey(ctx.ref)
@@ -195,7 +192,9 @@ export function sessionCommand(deps: BuiltinCommandDeps): CommandSpec {
     const result = deps.sessions.release(conversation.id)
     switch (result.kind) {
       case 'busy':
-        await ctx.reply(MESSAGES.sessionBusy(sessionKey(result.ref) === here), { ephemeral: true })
+        await ctx.reply(MESSAGES.sessionBusy(sessionKey(result.ref) === here, root), {
+          ephemeral: true,
+        })
         return
       case 'released':
         audit(ctx, 'delete', conversation)
@@ -209,33 +208,46 @@ export function sessionCommand(deps: BuiltinCommandDeps): CommandSpec {
     }
   }
 
-  return defineCommand({
-    name: 'session',
-    description: '列出、接回或刪除 Claude Code 的 session',
-    level: 'user',
+  const base = { group: SESSION_GROUP, level: 'user' } as const
+  const ID_ARG = z.object({
+    id: z
+      .string()
+      .min(1)
+      .max(64)
+      .describe('session ID（session list 顯示的 8 碼，前 4 碼以上即可）'),
+  })
+
+  const listCommand = defineCommand({
+    ...base,
+    name: 'list',
+    description: '列出這個伺服器最近的對話',
     args: z.object({
-      action: z
-        .enum(ACTIONS)
-        .optional()
-        .describe('list：列出（預設）、assign：接回到這個頻道、delete：刪除'),
-      id: z.string().min(1).max(64).optional().describe('session ID（list 顯示的 8 碼）'),
-      all: z.boolean().optional().describe('列出所有伺服器與私訊的 session（Owner）'),
+      all: z.boolean().optional().describe('列出所有伺服器與私訊的對話（Owner）'),
     }),
     async handler(ctx, args) {
-      const action = args.action ?? 'list'
-      switch (action) {
-        case 'list':
-          await list(ctx, args.all ?? false)
-          return
-        case 'assign':
-          await assign(ctx, args.id)
-          return
-        case 'delete':
-          await remove(ctx, args.id)
-          return
-        default:
-          assertNever(action)
-      }
+      await list(ctx, args.all ?? false)
     },
   })
+
+  const assignCommand = defineCommand({
+    ...base,
+    name: 'assign',
+    description: '把一段舊對話接回到這個頻道（Admin；其他頻道的對話需要 Owner）',
+    args: ID_ARG,
+    async handler(ctx, args) {
+      await assign(ctx, args.id)
+    },
+  })
+
+  const deleteCommand = defineCommand({
+    ...base,
+    name: 'delete',
+    description: '從清單刪除一段對話（Admin；其他頻道的對話需要 Owner）',
+    args: ID_ARG,
+    async handler(ctx, args) {
+      await remove(ctx, args.id)
+    },
+  })
+
+  return [listCommand, assignCommand, deleteCommand]
 }

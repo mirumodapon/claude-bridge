@@ -8,31 +8,34 @@ function spec(name: string, args: z.ZodObject, description = `${name} command`):
 }
 
 describe('slackManifestCommands', () => {
-  it('lists every command with escaping on', () => {
+  it('declares only the root, with help first in the hint and escaping on', () => {
     expect(
-      slackManifestCommands([
-        spec('chat', z.object({ content: z.string() })),
-        spec('status', z.object({})),
-      ]),
+      slackManifestCommands({
+        root: { name: 'coffee', description: '和 Claude 對話' },
+        commands: [
+          spec('chat', z.object({ content: z.string() })),
+          { ...spec('list', z.object({})), group: { name: 'session', description: '對話' } },
+          spec('help', z.object({})),
+        ],
+      }),
     ).toEqual([
       {
-        command: '/chat',
-        description: 'chat command',
-        usage_hint: '<content>',
+        command: '/coffee',
+        description: '和 Claude 對話',
+        usage_hint: 'help | chat | session list',
         should_escape: true,
       },
-      { command: '/status', description: 'status command', should_escape: true },
     ])
   })
 
-  it('truncates long descriptions and falls back to the name', () => {
-    const [long, empty] = slackManifestCommands([
-      spec('a', z.object({}), 'x'.repeat(150)),
-      spec('b', z.object({}), '  '),
-    ])
-    expect(long?.description).toHaveLength(100)
-    expect(long?.description.endsWith('…')).toBe(true)
-    expect(empty?.description).toBe('b')
+  it('truncates long descriptions and hints', () => {
+    const [entry] = slackManifestCommands({
+      root: { name: 'coffee', description: 'x'.repeat(150) },
+      commands: Array.from({ length: 30 }, (_, i) => spec(`command_${i}`, z.object({}))),
+    })
+    expect(entry?.description).toHaveLength(100)
+    expect(entry?.usage_hint).toHaveLength(100)
+    expect(entry?.description.endsWith('…')).toBe(true)
   })
 })
 

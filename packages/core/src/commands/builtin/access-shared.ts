@@ -1,0 +1,80 @@
+import type { AccessRecord, ScopeRecord } from '@repo/db'
+
+import type { Platform } from '../../platform.js'
+import { scopeKey } from '../../platform.js'
+import type { CommandContext } from '../spec.js'
+import type { BuiltinCommandDeps } from './deps.js'
+import { defaultScope } from './scope.js'
+
+const MENTION = /^<@!?(\d+)>$/
+const QUALIFIED = /^(discord|slack|telegram):\S+$/
+const RAW_ID = /^\S+$/
+
+/** `<@123>`, `123` or `discord:123` → `discord:123`; null when it is not a user. */
+export function parseUserId(input: string, platform: Platform): string | null {
+  const trimmed = input.trim()
+  const mention = MENTION.exec(trimmed)
+  if (mention?.[1]) return `${platform}:${mention[1]}`
+  if (QUALIFIED.test(trimmed)) return trimmed
+  if (RAW_ID.test(trimmed)) return `${platform}:${trimmed}`
+  return null
+}
+
+export const withEntry = (list: readonly string[], entry: string): readonly string[] =>
+  list.includes(entry) ? list : [...list, entry]
+
+export const withoutEntry = (list: readonly string[], entry: string): readonly string[] =>
+  list.filter((item) => item !== entry)
+
+const listOr = (list: readonly string[], empty: string): string =>
+  list.length > 0 ? list.join(', ') : empty
+
+const DM_POLICY_LABELS: Readonly<Record<AccessRecord['dmPolicy'], string>> = {
+  pairing: '驗證碼配對',
+  allowlist: '只限名單',
+  disabled: '關閉（只有 Owner）',
+}
+
+export const describeChannel = (scope: ScopeRecord): string =>
+  [
+    `**頻道**：${scope.enabled ? '✅ 已開放' : '⛔ 未開放'}，${scope.requireMention ? '要 @bot 才回應' : '不用 @bot 也回應'}`,
+    `**可使用的人**：${listOr(scope.allowFrom, '頻道裡任何人')}`,
+    `**Admin**：${listOr(scope.admins, '無')}`,
+  ].join('\n')
+
+export const describeDm = (access: AccessRecord): string =>
+  [
+    `**私訊政策**：${DM_POLICY_LABELS[access.dmPolicy]}`,
+    `**私訊名單**：${listOr(access.dmAllowFrom, '無')}`,
+  ].join('\n')
+
+export interface AccessStore {
+  scope(ctx: CommandContext): ScopeRecord
+  saveScope(scope: ScopeRecord): void
+  access(): AccessRecord
+  saveAccess(access: AccessRecord): void
+}
+
+/** Reads and writes this channel's scope and the DM access record. */
+export function accessStore(deps: BuiltinCommandDeps): AccessStore {
+  return {
+    scope(ctx: CommandContext): ScopeRecord {
+      const key = scopeKey(ctx.ref)
+      return deps.db.scopes.get(key) ?? defaultScope(key)
+    },
+    saveScope(scope: ScopeRecord): void {
+      deps.db.scopes.upsert(scope)
+    },
+    access(): AccessRecord {
+      return (
+        deps.db.access.get() ?? {
+          dmPolicy: deps.config.access.dm.policy,
+          dmAllowFrom: deps.config.access.dm.allowFrom,
+        }
+      )
+    },
+    saveAccess(access: AccessRecord): void {
+      deps.db.access.save(access)
+    },
+  }
+}

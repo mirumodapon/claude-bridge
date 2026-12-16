@@ -1,4 +1,4 @@
-import type { CommandInvocation, CommandSpec } from './commands/spec.js'
+import type { CommandInvocation, CommandSet } from './commands/spec.js'
 import type { RendererOptions, ResponseRenderer } from './render.js'
 
 export type Platform = 'discord' | 'slack' | 'telegram'
@@ -108,5 +108,6 @@ export interface PlatformAdapter {
   ask(ref: ConversationRef, prompt: AskPrompt, signal: AbortSignal): Promise<AskAnswer>
   notify(ref: ConversationRef, text: string): Promise<void>
   sendFile(ref: ConversationRef, file: OutgoingFile, caption?: string): Promise<void>
-  registerCommands(commands: readonly CommandSpec[]): Promise<void>
+  /** Registers the root command with every command under it. */
+  registerCommands(commands: CommandSet): Promise<void>
 }

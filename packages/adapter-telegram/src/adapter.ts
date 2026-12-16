@@ -4,7 +4,9 @@ import {
   type AskAnswer,
   type AskPrompt,
   type Clock,
-  type CommandSpec,
+  type CommandSet,
+  commandPath,
+  splitCommandPath,
   type ConnectionStatus,
   type ConversationRef,
   type IdGenerator,
@@ -94,6 +96,7 @@ class TelegramAdapter implements PlatformAdapter {
   readonly #callbackIds = new CallbackIds(CALLBACK_ID_MEMORY)
   readonly #asks: AskRegistry
   readonly #commandShapes = new Map<string, ArgsShape>()
+  #commands: CommandSet | null = null
   /** Display names of recent users, for the done mention. */
   readonly #names = new Map<string, string>()
   #lifecycle: Lifecycle = 'idle'
@@ -243,26 +246,25 @@ class TelegramAdapter implements PlatformAdapter {
     }
   }
 
-  async registerCommands(commands: readonly CommandSpec[]): Promise<void> {
-    const list = toBotCommands(commands)
+  async registerCommands(set: CommandSet): Promise<void> {
+    const list = toBotCommands(set)
     try {
-      await withTimeout(() => this.#bot.api.setMyCommands(list.commands), API_TIMEOUT_MS, {
+      await withTimeout(() => this.#bot.api.setMyCommands(list), API_TIMEOUT_MS, {
         clock: this.#options.clock,
       })
     } catch (error) {
       throw new AppError('PLATFORM_API', 'failed to register bot commands', { cause: error })
     }
     this.#commandShapes.clear()
-    for (const command of commands) {
-      this.#commandShapes.set(command.name.toLowerCase(), describeArgs(command.name, command.args))
+    for (const command of set.commands) {
+      const path = commandPath(command)
+      this.#commandShapes.set(path, describeArgs(path, command.args))
     }
-    if (list.skipped.length > 0) {
-      this.#logger.warn(
-        { skipped: list.skipped },
-        'commands with names Telegram rejects were skipped',
-      )
-    }
-    this.#logger.info({ count: list.commands.length }, 'bot commands registered')
+    this.#commands = set
+    this.#logger.info(
+      { root: set.root.name, count: set.commands.length },
+      'bot commands registered',
+    )
   }
 
   async #onMessage(message: TelegramMessage): Promise<void> {
@@ -288,19 +290,25 @@ class TelegramAdapter implements PlatformAdapter {
     const author = message.from
     if (!parsed || !author || author.is_bot) return isCommand
     const location = toChatLocation(message)
+    const commands = this.#commands
+    const isOurs = commands !== null && parsed.name === commands.root.name
     const isForUs =
       parsed.target === null
-        ? location.chatType === 'private' || this.#commandShapes.has(parsed.name)
+        ? location.chatType === 'private' || isOurs
         : parsed.target.toLowerCase() === identity.username.toLowerCase()
     if (!isForUs) return true
 
     const ref = toConversationRef(location)
+    // A DM or an @-addressed command the root does not match still gets the help listing.
+    const path = isOurs ? splitCommandPath(parsed.rest, commands.commands) : { name: '', rest: '' }
+    const key = path.group === undefined ? path.name : `${path.group} ${path.name}`
     handlers.onCommand({
       ref,
-      name: parsed.name,
-      rawArgs: parseCommandArgs(parsed.rest, this.#commandShapes.get(parsed.name) ?? null),
+      ...(path.group === undefined ? {} : { group: path.group }),
+      name: path.name,
+      rawArgs: parseCommandArgs(path.rest, this.#commandShapes.get(key) ?? null),
       user: { id: toCoreUserId(author.id), name: displayName(author) },
-      reply: this.#replier(ref, message.message_id, author.id, { command: parsed.name }),
+      reply: this.#replier(ref, message.message_id, author.id, { command: key }),
     })
     return true
   }

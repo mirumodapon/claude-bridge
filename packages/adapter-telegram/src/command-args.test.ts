@@ -1,13 +1,7 @@
 import type { CommandSpec } from '@repo/core'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import {
-  describeArgs,
-  formatUsage,
-  parseCommandArgs,
-  parseCommandText,
-  toBotCommands,
-} from './command-args.js'
+import { describeArgs, parseCommandArgs, parseCommandText, toBotCommands } from './command-args.js'
 
 const chat = describeArgs('chat', z.object({ content: z.string().min(1) }))
 const model = describeArgs('model', z.object({ name: z.string().min(1) }))
@@ -199,32 +193,13 @@ describe('parseCommandArgs', () => {
   })
 })
 
-describe('formatUsage', () => {
-  it('lists the primary field, keys and flags', () => {
-    expect(formatUsage('access', access)).toBe('/access <action> [user:…] [code:…]')
-    expect(formatUsage('stop', stop)).toBe('/stop [all]')
-    expect(formatUsage('cwd', cwd)).toBe('/cwd [<path>] [clear] [project_settings]')
-  })
-})
-
 describe('toBotCommands', () => {
-  it('adds a usage hint to descriptions and skips names Telegram rejects', () => {
-    const list = toBotCommands([
-      spec('model', z.object({ name: z.string() }), '切換模型'),
-      spec('status', z.object({}), '  '),
-      spec('Bad-Name', z.object({})),
-    ])
+  it('lists only the root command', () => {
+    const list = toBotCommands({
+      root: { name: 'coffee', description: 'x'.repeat(300) },
+      commands: [spec('model', z.object({ name: z.string() }), '切換模型')],
+    })
 
-    expect(list.commands).toEqual([
-      { command: 'model', description: '切換模型（/model <name>）' },
-      { command: 'status', description: 'status' },
-    ])
-    expect(list.skipped).toEqual(['Bad-Name'])
-  })
-
-  it('keeps descriptions within 256 characters', () => {
-    const list = toBotCommands([spec('chat', z.object({ content: z.string() }), 'x'.repeat(300))])
-
-    expect(list.commands[0]?.description).toHaveLength(256)
+    expect(list).toEqual([{ command: 'coffee', description: `${'x'.repeat(255)}…` }])
   })
 })

@@ -2,6 +2,7 @@ import type { Config } from '@repo/config'
 import type { Database } from '@repo/db'
 
 import type { ConversationRef, IncomingMessage } from '../../platform.js'
+import type { CommandSet } from '../spec.js'
 import type { Clock } from '../../shared/clock.js'
 import type { SessionManager } from '../../session/manager.js'
 import type { RealPath } from '../../workspace/paths.js'
@@ -20,4 +21,6 @@ export interface BuiltinCommandDeps {
   readonly realpath: RealPath
   readonly notify: (ref: ConversationRef, text: string) => Promise<void>
   readonly confirm: (ref: ConversationRef, userId: string, text: string) => Promise<boolean>
+  /** Every registered command, for /help. */
+  readonly commandSet: () => CommandSet
 }

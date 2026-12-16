@@ -16,7 +16,7 @@ const formatUsd = (amount: number): string => `$${amount.toFixed(2)}`
 export function sessionCommands(deps: BuiltinCommandDeps): readonly CommandSpec[] {
   const chat = defineCommand({
     name: 'chat',
-    description: '把內容送進這個頻道的 session（不需要 @bot）',
+    description: '和 Claude 說話，效果和 @bot 一樣',
     level: 'user',
     args: z.object({ content: z.string().min(1).describe('要送給 Claude 的內容') }),
     async handler(ctx, args) {
@@ -42,7 +42,7 @@ export function sessionCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
 
   const newSession = defineCommand({
     name: 'new',
-    description: '清除上下文，在這個頻道開始新的 session',
+    description: '開始新的對話（舊的對話可以用 session list 找回）',
     level: 'user',
     args: z.object({
       title: z.string().min(1).max(MAX_TITLE_LENGTH).optional().describe('新 session 的標題'),
@@ -57,7 +57,7 @@ export function sessionCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
 
   const stop = defineCommand({
     name: 'stop',
-    description: '中斷目前的回合',
+    description: '中斷 Claude 目前的回覆',
     level: 'user',
     args: z.object({ all: z.boolean().optional().describe('同時清空排隊中的訊息') }),
     async handler(ctx, args) {
@@ -73,7 +73,7 @@ export function sessionCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
 
   const status = defineCommand({
     name: 'status',
-    description: '顯示這個頻道 session 的狀態',
+    description: '這個頻道目前的模型、模式、工作目錄與費用',
     level: 'user',
     args: z.object({}),
     async handler(ctx) {
@@ -95,12 +95,22 @@ export function sessionCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
 
   const model = defineCommand({
     name: 'model',
-    description: '切換這個頻道 session 使用的模型',
+    description: '切換模型（不帶參數時顯示目前的模型）',
     level: 'user',
     args: z.object({
-      name: z.string().min(1).max(MAX_MODEL_LENGTH).describe('模型名稱，例如 claude-sonnet-5-5'),
+      name: z
+        .string()
+        .min(1)
+        .max(MAX_MODEL_LENGTH)
+        .optional()
+        .describe('模型名稱，例如 claude-opus-5-5、claude-sonnet-5-5'),
     }),
     async handler(ctx, args) {
+      if (args.name === undefined) {
+        const current = deps.sessions.get(ctx.ref).snapshot().model
+        await ctx.reply(MESSAGES.modelShown(current), { ephemeral: true })
+        return
+      }
       await deps.sessions.get(ctx.ref).setModel(args.name)
       await ctx.reply(MESSAGES.modelChanged(args.name))
     },

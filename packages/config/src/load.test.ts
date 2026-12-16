@@ -67,6 +67,7 @@ describe('loadConfig', () => {
           attachmentMaxBytes: 25 * 1024 * 1024,
         },
         passthrough: { enabled: true, prefix: '!', allow: [] },
+        commands: { name: 'claude' },
         access: { dm: { policy: 'allowlist', allowFrom: [] } },
         adapters: {
           discord: { enabled: true },
@@ -92,6 +93,8 @@ passthrough:
   enabled: false
   prefix: "$"
   allow: [git]
+commands:
+  name: coffee
 access:
   dm:
     policy: pairing
@@ -113,8 +116,18 @@ access:
         },
         limits: { maxTurns: 10, maxBudgetUsdPerTurn: 0.5, maxWarmSessions: 8 },
         passthrough: { enabled: false, prefix: '$', allow: ['git'] },
+        commands: { name: 'coffee' },
         access: { dm: { policy: 'pairing', allowFrom: ['telegram:42'] } },
       },
+    })
+  })
+
+  it('rejects command names the platforms would not accept', () => {
+    const result = loadYaml(`${MINIMAL_YAML}commands:\n  name: Coffee-Bot\n`)
+
+    expect(result).toEqual({
+      ok: false,
+      issues: [expect.stringContaining('commands.name: expected 1-32 lowercase letters')],
     })
   })
 

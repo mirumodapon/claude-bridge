@@ -1,37 +1,51 @@
 import { z } from 'zod'
 
 import { MESSAGES } from '../../messages.js'
-import { scopeKey } from '../../platform.js'
 import { defineCommand } from '../define.js'
 import type { CommandSpec } from '../spec.js'
+import { accessStore } from './access-shared.js'
 import type { BuiltinCommandDeps } from './deps.js'
-import { defaultScope } from './scope.js'
+import { SYSTEM_GROUP } from './groups.js'
 
 const MAX_SYSTEM_PROMPT_LENGTH = 4000
 
-export function systemCommand(deps: BuiltinCommandDeps): CommandSpec {
-  return defineCommand({
-    name: 'system',
-    description: '設定或查看這個頻道的自訂指示',
-    level: 'admin',
+export function systemCommands(deps: BuiltinCommandDeps): readonly CommandSpec[] {
+  const store = accessStore(deps)
+  const base = { group: SYSTEM_GROUP, level: 'admin' } as const
+
+  const show = defineCommand({
+    ...base,
+    name: 'show',
+    description: '查看這個頻道的固定指示',
+    args: z.object({}),
+    async handler(ctx) {
+      await ctx.reply(MESSAGES.systemShown(store.scope(ctx).systemPrompt), { ephemeral: true })
+    },
+  })
+
+  const set = defineCommand({
+    ...base,
+    name: 'set',
+    description: '設定這個頻道給 Claude 的固定指示，例如回答語言或風格',
     args: z.object({
-      content: z.string().min(1).max(MAX_SYSTEM_PROMPT_LENGTH).optional().describe('新的自訂指示'),
-      clear: z.boolean().optional().describe('清除自訂指示'),
+      content: z.string().min(1).max(MAX_SYSTEM_PROMPT_LENGTH).describe('指示內容'),
     }),
     async handler(ctx, args) {
-      const key = scopeKey(ctx.ref)
-      const scope = deps.db.scopes.get(key) ?? defaultScope(key)
-      if (args.clear) {
-        deps.db.scopes.upsert({ ...scope, systemPrompt: null })
-        await ctx.reply(MESSAGES.systemCleared, { ephemeral: true })
-        return
-      }
-      if (args.content === undefined) {
-        await ctx.reply(MESSAGES.systemShown(scope.systemPrompt), { ephemeral: true })
-        return
-      }
-      deps.db.scopes.upsert({ ...scope, systemPrompt: args.content })
+      store.saveScope({ ...store.scope(ctx), systemPrompt: args.content })
       await ctx.reply(MESSAGES.systemSaved, { ephemeral: true })
     },
   })
+
+  const clear = defineCommand({
+    ...base,
+    name: 'clear',
+    description: '清除這個頻道的固定指示',
+    args: z.object({}),
+    async handler(ctx) {
+      store.saveScope({ ...store.scope(ctx), systemPrompt: null })
+      await ctx.reply(MESSAGES.systemCleared, { ephemeral: true })
+    },
+  })
+
+  return [show, set, clear]
 }

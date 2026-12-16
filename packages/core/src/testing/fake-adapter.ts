@@ -1,4 +1,4 @@
-import type { CommandInvocation, CommandSpec } from '../commands/spec.js'
+import type { CommandInvocation, CommandSet, CommandSpec } from '../commands/spec.js'
 import type {
   AdapterHandlers,
   AskAnswer,
@@ -83,6 +83,7 @@ export class FakeAdapter implements PlatformAdapter {
   readonly #notifications: FakeNotification[] = []
   readonly #files: FakeSentFile[] = []
   #commands: readonly CommandSpec[] = []
+  #root = ''
   #handlers: AdapterHandlers | null = null
 
   constructor(options: FakeAdapterOptions = {}) {
@@ -112,6 +113,10 @@ export class FakeAdapter implements PlatformAdapter {
 
   get commands(): readonly CommandSpec[] {
     return this.#commands
+  }
+
+  get root(): string {
+    return this.#root
   }
 
   start(handlers: AdapterHandlers): Promise<void> {
@@ -164,8 +169,9 @@ export class FakeAdapter implements PlatformAdapter {
     return this.#handlers ? 'connected' : 'disconnected'
   }
 
-  registerCommands(commands: readonly CommandSpec[]): Promise<void> {
-    this.#commands = commands
+  registerCommands(set: CommandSet): Promise<void> {
+    this.#root = set.root.name
+    this.#commands = set.commands
     return Promise.resolve()
   }
 

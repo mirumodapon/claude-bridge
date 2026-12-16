@@ -24,7 +24,7 @@ const line = (label: string, usage: UsageSummary): string =>
 export function usageCommand(deps: BuiltinCommandDeps): CommandSpec {
   return defineCommand({
     name: 'usage',
-    description: '查看今天、本週、本月的費用',
+    description: '今天、本週、本月花了多少錢',
     level: 'owner',
     args: z.object({}),
     async handler(ctx) {
