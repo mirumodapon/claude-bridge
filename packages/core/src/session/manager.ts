@@ -17,8 +17,10 @@ import {
   type SessionDeps,
   type SessionSnapshot,
 } from './session.js'
+import { TurnGate } from './turn-gate.js'
 
 const INTERRUPT_GRACE_MS = 10_000
+const SWEEP_INTERVAL_MS = 60_000
 
 const PermissionModeSchema = z.enum([
   'default',
@@ -77,9 +79,56 @@ function bridgeServerFor(holder: { session?: Session }): ReturnType<typeof creat
 export class SessionManager {
   readonly #deps: SessionManagerDeps
   readonly #sessions = new Map<string, Session>()
+  readonly #gate: TurnGate
 
   constructor(deps: SessionManagerDeps) {
     this.#deps = deps
+    this.#gate = new TurnGate(deps.config.limits.maxConcurrentTurns)
+  }
+
+  get runningTurns(): number {
+    return this.#gate.runningCount
+  }
+
+  get waitingSessions(): number {
+    return this.#gate.waitingCount
+  }
+
+  /** Starts the periodic idle sweep (tech §5.5); dispose the result to stop it. */
+  startSweeper(): Disposable {
+    return this.#deps.clock.setInterval(() => this.sweep(), SWEEP_INTERVAL_MS)
+  }
+
+  /** Hibernates idle sessions past idleTimeoutMs, then the least recently used beyond maxWarmSessions. */
+  sweep(): number {
+    const { idleTimeoutMs, maxWarmSessions } = this.#deps.config.limits
+    const now = this.#deps.clock.now()
+    let hibernated = 0
+    for (const session of this.#sessions.values()) {
+      const snapshot = session.snapshot()
+      if (snapshot.state === 'idle' && now - snapshot.lastActivityAt >= idleTimeoutMs) {
+        if (session.hibernate()) hibernated += 1
+      }
+    }
+    return hibernated + this.#enforceWarmLimit(maxWarmSessions)
+  }
+
+  #enforceWarmLimit(limit: number): number {
+    const warm = [...this.#sessions.values()].filter((s) => s.state !== 'cold')
+    let excess = warm.length - limit
+    if (excess <= 0) return 0
+    const idle = warm
+      .filter((s) => s.state === 'idle')
+      .toSorted((a, b) => a.snapshot().lastActivityAt - b.snapshot().lastActivityAt)
+    let hibernated = 0
+    for (const session of idle) {
+      if (excess <= 0) break
+      if (session.hibernate()) {
+        hibernated += 1
+        excess -= 1
+      }
+    }
+    return hibernated
   }
 
   get(ref: ConversationRef): Session {
@@ -121,6 +170,9 @@ export class SessionManager {
       ids,
       logger,
       interruptGraceMs: INTERRUPT_GRACE_MS,
+      stallWarningMs: config.limits.stallWarningMs,
+      turnTimeoutMs: config.limits.turnTimeoutMs,
+      gate: this.#gate,
       permissionTimeoutMs: config.limits.permissionTimeoutMs,
       checkSendable: this.#deps.checkSendable,
       approversFor: (initiatorId) => {
@@ -138,7 +190,12 @@ export class SessionManager {
               : Promise.resolve({ behavior: 'deny', message: DENIED_NO_TURN }),
           bridgeServer: bridgeServerFor(holder),
         }),
-      onChange: (snapshot) => this.#persist(snapshot),
+      onChange: (snapshot) => {
+        this.#persist(snapshot)
+        if (snapshot.state === 'starting') {
+          this.#enforceWarmLimit(this.#deps.config.limits.maxWarmSessions)
+        }
+      },
       onTurnFinished: (turn) =>
         db.turns.insert({
           sessionKey: turn.sessionKey,

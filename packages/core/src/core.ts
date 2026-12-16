@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import type { Config } from '@repo/config'
 import type { Database } from '@repo/db'
 
-import { type AccessContext, checkMessage } from './access/policy.js'
+import { type AccessContext, checkMessage, resolveLevel } from './access/policy.js'
 import type { AgentFactory } from './agent/factory.js'
 import { parsePassthrough } from './agent/passthrough.js'
 import { createFileAttachmentStore } from './attachments/file-store.js'
@@ -25,6 +25,7 @@ import {
 } from './platform.js'
 import { SessionManager } from './session/manager.js'
 import type { Clock } from './shared/clock.js'
+import { assertNever } from './shared/assert.js'
 import { AppError } from './shared/errors.js'
 import type { IdGenerator } from './shared/ids.js'
 import type { Logger } from './shared/logger.js'
@@ -192,15 +193,48 @@ export function createCore(deps: CoreDeps): Core {
     })()
   }
 
-  const handleAction = async (action: TurnAction): Promise<void> => {
-    logger.info({ kind: action.kind, turnId: action.turnId }, 'turn action ignored')
-    await action.reply(MESSAGES.actionUnavailable).catch(() => undefined)
+  const actionReply = (action: TurnAction): string => {
+    const level = resolveLevel(action.user.id, action.ref, accessContextFor(action.ref))
+    if (!level) return MESSAGES.forbidden
+    const session = sessions.get(action.ref)
+    switch (action.kind) {
+      case 'stop': {
+        if (session.currentTurnId !== action.turnId) return MESSAGES.actionUnavailable
+        void session.interrupt({ clearQueue: false })
+        return MESSAGES.stopped
+      }
+      case 'retry': {
+        const position = session.retry(action.turnId)
+        if (position === null) return MESSAGES.actionUnavailable
+        return position > 0 ? MESSAGES.chatQueued(position) : MESSAGES.retrying
+      }
+      default:
+        return assertNever(action.kind)
+    }
   }
+
+  const handleAction = async (action: TurnAction): Promise<void> => {
+    const log = logger.child({ action: action.kind, turnId: action.turnId, userId: action.user.id })
+    let text: string
+    try {
+      text = actionReply(action)
+      log.info({}, 'turn action handled')
+    } catch (error) {
+      log.error({ err: error }, 'turn action failed')
+      text = MESSAGES.commandFailed
+    }
+    await action.reply(text).catch((error: unknown) => {
+      log.warn({ err: error }, 'turn action reply failed')
+    })
+  }
+
+  let sweeper: Disposable | null = null
 
   return {
     sessions,
     commands: registry.specs(),
     async start() {
+      sweeper = sessions.startSweeper()
       for (const record of sessions.recoverAfterRestart()) {
         await adapters
           .get(record.ref.platform)
@@ -220,6 +254,8 @@ export function createCore(deps: CoreDeps): Core {
       }
     },
     async stop() {
+      sweeper?.[Symbol.dispose]()
+      sweeper = null
       sessions.disposeAll()
       for (const adapter of adapters.values()) {
         await adapter.stop().catch((error: unknown) => {

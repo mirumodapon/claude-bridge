@@ -371,4 +371,56 @@ describe('built-in commands', () => {
     expect(texts[0]).toContain('first')
     expect(texts[1]).toContain('second')
   })
+
+  it('retries a failed turn from its retry button', async () => {
+    const { adapter, db, agent } = await setup([
+      [[sdkInit(), sdkResult('error_during_execution')], [sdkResult('success')]],
+    ])
+    db.scopes.upsert(enabledScope())
+    adapter.emitMessage(message())
+    await flush()
+    const turnId = adapter.renderers[0]?.options.turnId ?? ''
+
+    const replies: string[] = []
+    adapter.emitAction({
+      kind: 'retry',
+      turnId,
+      ref: channel,
+      user: { id: 'discord:u1', name: 'miru' },
+      reply: (text) => {
+        replies.push(text)
+        return Promise.resolve()
+      },
+    })
+    await flush()
+
+    expect(replies).toEqual(['🔁 重新送出了。'])
+    expect(agent.queries[0]?.received).toHaveLength(2)
+  })
+
+  it('stops the current turn from its stop button, but not with a stale id', async () => {
+    const { adapter, db, agent } = await setup([[[sdkInit()]]])
+    db.scopes.upsert(enabledScope())
+    adapter.emitMessage(message())
+    await flush()
+    const replies: string[] = []
+    const click = (turnId: string): void =>
+      adapter.emitAction({
+        kind: 'stop',
+        turnId,
+        ref: channel,
+        user: { id: 'discord:u1', name: 'miru' },
+        reply: (text) => {
+          replies.push(text)
+          return Promise.resolve()
+        },
+      })
+
+    click('turn-old')
+    click(adapter.renderers[0]?.options.turnId ?? '')
+    await flush()
+
+    expect(replies).toEqual(['這個按鈕已經失效了。', '⏹️ 已要求中斷目前的回合。'])
+    expect(agent.queries[0]?.interruptCount).toBe(1)
+  })
 })

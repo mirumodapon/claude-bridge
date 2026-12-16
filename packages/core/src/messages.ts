@@ -52,6 +52,8 @@ export const MESSAGES = {
       : '還沒有設定 workspaceRoots，無法設定工作目錄。',
   passthroughBlocked: (name: string): string => `不允許使用 \`${name}\` 這個 Claude Code 指令。`,
   actionUnavailable: '這個按鈕已經失效了。',
+  turnTimeout: '⏱️ 這個回合超過時間上限，已自動中斷。',
+  retrying: '🔁 重新送出了。',
   bypassBanner: '⚠️ 全部允許模式：Claude 的所有操作都不會詢問',
 } as const
 
