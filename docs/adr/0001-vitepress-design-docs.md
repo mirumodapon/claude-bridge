@@ -1,6 +1,6 @@
 # ADR-0001：以 VitePress 撰寫設計文件
 
-- 狀態：Accepted
+- 狀態：Superseded by ADR-0002
 - 日期：2026-12-16
 
 ## 背景

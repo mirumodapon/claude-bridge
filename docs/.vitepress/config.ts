@@ -21,6 +21,7 @@ export default defineConfig({
         items: [
           { text: '總覽與範本', link: '/adr/' },
           { text: 'ADR-0001：以 VitePress 撰寫設計文件', link: '/adr/0001-vitepress-design-docs' },
+          { text: 'ADR-0002：改用 VitePress 2.0', link: '/adr/0002-vitepress-2' },
         ],
       },
     ],
