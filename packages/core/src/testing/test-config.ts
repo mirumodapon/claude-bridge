@@ -4,6 +4,7 @@ import { AppError } from '../shared/errors.js'
 
 const BASE_YAML = `owners: [discord:owner]
 chatSandboxDir: /srv/chat-sandbox
+workspaceRoots: [/home/bot/projects]
 adapters:
   discord:
     enabled: false

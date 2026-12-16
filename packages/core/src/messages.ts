@@ -37,6 +37,19 @@ export const MESSAGES = {
     '⚠️ 「全部允許」模式下，Claude 的所有操作（包括執行任何指令、刪除檔案）都不會再詢問。確定要開啟嗎？',
   confirmYes: '確定',
   confirmNo: '取消',
+  cwdSet: (path: string): string =>
+    `📁 工作目錄已設定為 \`${path}\`。這個頻道會從新的 session 開始。`,
+  cwdCleared: '📁 已清除工作目錄，這個頻道回到純聊天模式，並從新的 session 開始。',
+  cwdShown: (path: string | null, loadsProjectSettings: boolean): string =>
+    path
+      ? `📁 工作目錄：\`${path}\`（${loadsProjectSettings ? '讀取' : '不讀取'}專案設定）`
+      : '📁 這個頻道沒有工作目錄（純聊天模式）。',
+  cwdNotAbsolute: '請提供絕對路徑。',
+  cwdNotFound: '找不到這個路徑。',
+  cwdOutsideRoots: (roots: readonly string[]): string =>
+    roots.length > 0
+      ? `工作目錄必須在以下目錄底下：${roots.map((r) => `\`${r}\``).join('、')}`
+      : '還沒有設定 workspaceRoots，無法設定工作目錄。',
   bypassBanner: '⚠️ 全部允許模式：Claude 的所有操作都不會詢問',
 } as const
 

@@ -7,6 +7,8 @@ import { formatMessageText } from './agent/prompt.js'
 import { builtinCommands } from './commands/builtin/index.js'
 import { CommandRegistry } from './commands/registry.js'
 import type { CommandSpec } from './commands/spec.js'
+import { realpath } from 'node:fs/promises'
+import type { RealPath } from './workspace/paths.js'
 import { MESSAGES } from './messages.js'
 import {
   type ConversationRef,
@@ -32,6 +34,7 @@ export interface CoreDeps {
   readonly clock: Clock
   readonly ids: IdGenerator
   readonly logger: Logger
+  readonly realpath?: RealPath
 }
 
 export interface Core {
@@ -104,7 +107,15 @@ export function createCore(deps: CoreDeps): Core {
   }
 
   const registry = new CommandRegistry({ db, clock, logger, accessContextFor })
-  for (const spec of builtinCommands({ config, db, clock, sessions, submit, confirm })) {
+  for (const spec of builtinCommands({
+    config,
+    db,
+    clock,
+    sessions,
+    submit,
+    confirm,
+    realpath: deps.realpath ?? realpath,
+  })) {
     registry.register(spec)
   }
 

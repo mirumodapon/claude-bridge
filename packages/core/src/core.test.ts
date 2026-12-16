@@ -61,6 +61,10 @@ async function setup(scripts: readonly FakeAgentScript[] = [], db = openDatabase
     clock: new FakeClock(1_000),
     ids: new SequentialIds('turn'),
     logger: new TestLogger(),
+    realpath: (path) =>
+      path.startsWith('/home/bot/projects')
+        ? Promise.resolve(path)
+        : Promise.reject(new Error('ENOENT')),
   })
   await core.start()
   return { core, db, adapter, agent }
@@ -116,6 +120,7 @@ describe('createCore message routing', () => {
       'sessions',
       'mode',
       'system',
+      'cwd',
       'access',
     ])
   })
@@ -304,5 +309,28 @@ describe('built-in commands', () => {
 
     expect(core.sessions.get(channel).snapshot().permissionMode).toBe('default')
     expect(replies[0]?.text).toContain('已取消')
+  })
+
+  it('sets the working directory inside the workspace roots and starts a new session', async () => {
+    const { adapter, db, core } = await setup([[[sdkInit('agent-1'), sdkResult('success')]]])
+    db.scopes.upsert(enabledScope())
+    adapter.emitMessage(message())
+    await flush()
+
+    const [reply] = await run(adapter, 'cwd', { path: '/home/bot/projects/app' }, 'discord:owner')
+
+    expect(reply?.text).toContain('/home/bot/projects/app')
+    expect(db.scopes.get('discord:g1:c1')?.cwd).toBe('/home/bot/projects/app')
+    expect(core.sessions.get(channel).snapshot().agentSessionId).toBeNull()
+  })
+
+  it('refuses working directories outside the roots', async () => {
+    const { adapter, db } = await setup()
+    db.scopes.upsert(enabledScope())
+
+    const [reply] = await run(adapter, 'cwd', { path: '/etc' }, 'discord:owner')
+
+    expect(reply?.text).toContain('找不到')
+    expect(db.scopes.get('discord:g1:c1')?.cwd).toBeNull()
   })
 })
