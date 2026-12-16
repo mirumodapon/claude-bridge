@@ -6,6 +6,7 @@ import {
   type Clock,
   type CommandInvocation,
   type CommandSpec,
+  type ConnectionStatus,
   type ConversationRef,
   type IdGenerator,
   type Logger,
@@ -77,6 +78,7 @@ class DiscordAdapter implements PlatformAdapter {
   readonly #options: DiscordAdapterOptions
   readonly #logger: Logger
   readonly #client: Client
+  #isStopped = false
   readonly #recentIds = new RecentIds(RECENT_SENT_IDS)
   readonly #asks: AskRegistry
   readonly #commandLevels = new Map<string, CommandSpec['level']>()
@@ -137,7 +139,13 @@ class DiscordAdapter implements PlatformAdapter {
     this.#logger.info({ botUserId: client.user?.id }, 'discord adapter ready')
   }
 
+  connectionStatus(): ConnectionStatus {
+    if (this.#isStopped || !this.#handlers) return 'disconnected'
+    return this.#client.isReady() ? 'connected' : 'connecting'
+  }
+
   async stop(): Promise<void> {
+    this.#isStopped = true
     try {
       await this.#client.destroy()
     } catch (error) {

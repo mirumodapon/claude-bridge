@@ -49,7 +49,11 @@ afterEach(() => {
   for (const db of databases.splice(0)) db.close()
 })
 
-async function setup(scripts: readonly FakeAgentScript[] = [], db = openDatabase(':memory:')) {
+async function setup(
+  scripts: readonly FakeAgentScript[] = [],
+  db = openDatabase(':memory:'),
+  clock = new FakeClock(1_000),
+) {
   databases.push(db)
   const adapter = new FakeAdapter()
   const agent = new FakeAgent(scripts)
@@ -58,7 +62,7 @@ async function setup(scripts: readonly FakeAgentScript[] = [], db = openDatabase
     db,
     agent,
     adapters: [adapter],
-    clock: new FakeClock(1_000),
+    clock,
     ids: new SequentialIds('turn'),
     logger: new TestLogger(),
     pairingCode: () => 'PAIR23',
@@ -68,7 +72,7 @@ async function setup(scripts: readonly FakeAgentScript[] = [], db = openDatabase
         : Promise.reject(new Error('ENOENT')),
   })
   await core.start()
-  return { core, db, adapter, agent }
+  return { core, db, adapter, agent, clock }
 }
 
 interface Invocation {
@@ -478,5 +482,58 @@ describe('built-in commands', () => {
 
     expect(reply?.text).toContain('$1.50（1 個回合）')
     expect(reply?.ephemeral).toBe(true)
+  })
+
+  it('reports health with adapter status and load', async () => {
+    const { core } = await setup()
+
+    expect(core.health()).toEqual({
+      ok: true,
+      adapters: [{ platform: 'discord', status: 'connected' }],
+      warmSessions: 0,
+      runningTurns: 0,
+      waitingSessions: 0,
+    })
+  })
+
+  it('lets running turns finish during the shutdown grace period and ignores new messages', async () => {
+    const { core, adapter, db, agent, clock } = await setup([[[sdkInit()], [sdkResult('success')]]])
+    db.scopes.upsert(enabledScope({ requireMention: false }))
+    adapter.emitMessage(message())
+    await flush()
+
+    const stopping = core.stop({ graceMs: 30_000 })
+    await flush()
+    adapter.emitMessage(message({ messageId: 'm2', text: 'late' }))
+    await flush()
+    expect(core.health().ok).toBe(false)
+    expect(agent.queries[0]?.received).toHaveLength(1)
+
+    clock.advance(30_000)
+    await flush()
+    await stopping
+
+    expect(core.health().runningTurns).toBe(0)
+    expect(adapter.renderers[0]?.isClosed).toBe(true)
+  })
+
+  it('audits permission answers', async () => {
+    const { core, db, adapter } = await setup([[[sdkInit()]]])
+    db.scopes.upsert(enabledScope())
+    adapter.emitMessage(message())
+    await flush()
+
+    const result = core.sessions
+      .get(channel)
+      .requestPermission('Bash', { command: 'npm test' }, new AbortController().signal)
+    await flush()
+    adapter.asks[0]?.answer('allow_session', 'discord:u1')
+    await result
+
+    expect(db.audit.list(5)[0]).toMatchObject({
+      actorId: 'discord:u1',
+      action: 'permission:allow_session',
+      detail: { toolName: 'Bash', rule: 'Bash(npm:*)' },
+    })
   })
 })

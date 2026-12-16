@@ -61,6 +61,7 @@ export const MESSAGES = {
   pairingCode: (code: string): string =>
     `你還沒有被授權使用這個 bot。請把這組驗證碼交給 bot 的管理者：\`${code}\`（1 小時內有效）`,
   usageNote: '費用為 Claude Code 回報的估計值。',
+  shuttingDown: '⏳ Bot 正在關機，請稍後再試。',
   bypassBanner: '⚠️ 全部允許模式：Claude 的所有操作都不會詢問',
 } as const
 
