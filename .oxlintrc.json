@@ -38,7 +38,12 @@
     "typescript/explicit-module-boundary-types": "error",
     "typescript/no-floating-promises": "error",
     "typescript/no-misused-promises": "error",
-    "typescript/switch-exhaustiveness-check": "error",
+    "typescript/switch-exhaustiveness-check": [
+      "error",
+      {
+        "considerDefaultExhaustiveForUnions": true
+      }
+    ],
     "import/no-default-export": "error",
     "import/no-cycle": "error",
     "no-console": "error",
