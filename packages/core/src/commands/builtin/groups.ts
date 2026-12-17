@@ -12,6 +12,11 @@ export const MEMBER_GROUP: CommandGroup = {
   description: '這個頻道的使用者與 Admin',
 }
 export const DM_GROUP: CommandGroup = { name: 'dm', description: '私訊的權限' }
+export const SCHEDULE_GROUP: CommandGroup = {
+  name: 'schedule',
+  description: '這個聊天室的週期性排程',
+}
+export const REMIND_GROUP: CommandGroup = { name: 'remind', description: '這個聊天室的單次提醒' }
 export const BAN_GROUP: CommandGroup = { name: 'ban', description: 'bot 完全無視的人' }
 
 export const ON_OFF = ['on', 'off'] as const

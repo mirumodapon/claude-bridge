@@ -24,6 +24,7 @@ describe('migrate', () => {
       'pairing_codes',
       'scopes',
       'sessions',
+      'tasks',
       'turns',
     ])
     expect(readUserVersion(sqlite)).toBe(MIGRATIONS.length)

@@ -121,6 +121,23 @@ export const MIGRATIONS: readonly string[] = [
     banned_at INTEGER NOT NULL
   );
   `,
+  // 8: scheduled tasks and reminders per chat; next_run_at is null while paused.
+  `
+  CREATE TABLE tasks (
+    id TEXT PRIMARY KEY NOT NULL,
+    scope_key TEXT NOT NULL,
+    ref_json TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    cron TEXT,
+    prompt TEXT NOT NULL,
+    created_by TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    next_run_at INTEGER,
+    last_run_at INTEGER
+  );
+  CREATE INDEX tasks_scope_key_idx ON tasks (scope_key);
+  CREATE INDEX tasks_next_run_at_idx ON tasks (next_run_at);
+  `,
 ]
 
 /** Applies pending migrations in one transaction; a no-op when the schema is current. */

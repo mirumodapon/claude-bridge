@@ -80,6 +80,13 @@ export interface Config {
   }
   /** Every command is a subcommand of `/<name>`. */
   readonly commands: { readonly name: string }
+  /** Scheduled tasks and reminders per chat (off unless enabled). */
+  readonly scheduler: {
+    readonly enabled: boolean
+    /** IANA zone for task times: config, else TZ, else the system's. */
+    readonly timezone: string
+    readonly maxTasksPerChannel: number
+  }
   readonly access: {
     readonly dm: { readonly policy: DmPolicy; readonly allowFrom: readonly string[] }
   }
@@ -226,6 +233,11 @@ function buildConfig(env: Env, file: FileConfig, configPath: string): Config {
     limits: file.limits,
     passthrough: file.passthrough,
     commands: file.commands,
+    scheduler: {
+      ...file.scheduler,
+      timezone:
+        file.scheduler.timezone ?? env.TZ ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+    },
     access: file.access,
     adapters: file.adapters,
   }

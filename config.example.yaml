@@ -59,6 +59,13 @@ passthrough:
 commands:
   name: coffee # 1-32 lowercase letters, digits or _
 
+# Scheduled tasks and reminders per chat: /coffee schedule, /coffee remind
+scheduler:
+  enabled: false
+  # IANA time zone for task times; null uses TZ or the system's
+  timezone: null
+  maxTasksPerChannel: 20
+
 # Initial values; after the first start, access is managed with /coffee channel, member and dm
 access:
   dm:

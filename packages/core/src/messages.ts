@@ -1,3 +1,13 @@
+type TaskKind = 'schedule' | 'reminder'
+
+const TASK_LABELS: Readonly<Record<TaskKind, string>> = { schedule: '排程', reminder: '提醒' }
+
+const PREVIEW_LENGTH = 80
+const preview = (text: string): string => {
+  const line = text.replaceAll(/\s+/g, ' ').trim()
+  return line.length > PREVIEW_LENGTH ? `${line.slice(0, PREVIEW_LENGTH)}…` : line
+}
+
 export const MESSAGES = {
   interrupted: '已中斷',
   cancelledInQueue: '已取消（排隊中的訊息已清除）',
@@ -31,6 +41,31 @@ export const MESSAGES = {
   unbanned: (userId: string): string => `已解除 ${userId} 的 ban。`,
   notBanned: (userId: string): string => `${userId} 沒有被 ban。`,
   banOwnerRefused: 'Owner 不能被 ban。',
+  taskFired: (kind: TaskKind, id: string, prompt: string, lateSince: string | null): string =>
+    `⏰ ${TASK_LABELS[kind]} \`${id}\` 時間到：${preview(prompt)}${lateSince ? `\n（原定 ${lateSince}，bot 當時沒有在執行，現在補上）` : ''}`,
+  taskPrompt: (kind: TaskKind, id: string, now: string, timezone: string, prompt: string): string =>
+    `[${TASK_LABELS[kind]} ${id} 自動觸發，現在時間 ${now}（${timezone}）。這是事先設定好的任務，沒有人在線上等著回答問題，請直接完成，你的回答會傳到聊天室。]\n\n${prompt}`,
+  scheduleAdded: (id: string, cron: string, next: string): string =>
+    `✅ 已新增排程 \`${id}\`（\`${cron}\`），下一次：${next}`,
+  reminderAdded: (id: string, at: string): string => `✅ 已新增提醒 \`${id}\`，時間：${at}`,
+  taskList: (kind: TaskKind, lines: readonly string[]): string =>
+    lines.length === 0
+      ? `這個聊天室沒有${TASK_LABELS[kind]}。`
+      : `這個聊天室的${TASK_LABELS[kind]}：\n${lines.join('\n')}`,
+  taskNotFound: (id: string): string => `這個聊天室沒有 \`${id}\` 這個排程或提醒。`,
+  taskNotYours: '只有建立的人或 Admin 可以改這個排程或提醒。',
+  taskRemoved: (id: string): string => `已刪除 \`${id}\`。`,
+  taskPaused: (id: string): string => `已暫停排程 \`${id}\`，用 schedule resume 恢復。`,
+  taskResumed: (id: string, next: string): string => `已恢復排程 \`${id}\`，下一次：${next}`,
+  taskRunNow: (id: string): string => `正在執行 \`${id}\`（不影響原本的時間）。`,
+  taskLimit: (limit: number): string => `這個聊天室的排程和提醒已經有 ${limit} 個，請先刪掉一些。`,
+  scheduleInvalid:
+    '看不懂這個時間。可以用「每天 09:00」「平日 09:00」「每週一 09:00」「每小時」，或 cron 格式（例如 `0 9 * * 1-5`）。',
+  scheduleTooFrequent: (minutes: number): string => `排程最短每 ${minutes} 分鐘一次。`,
+  whenInvalid:
+    '看不懂這個時間。可以用「30m」「2h」「1d」「1h30m」、「09:00」（下一個 9 點），或「2026-12-20 09:00」。',
+  whenPast: '這個時間已經過了。',
+  whenTooFar: '提醒最多只能設定在一年內。',
   banList: (userIds: readonly string[]): string =>
     userIds.length === 0
       ? '目前沒有人被 ban。'

@@ -57,13 +57,14 @@ async function setup(
   scripts: readonly FakeAgentScript[] = [],
   db = openDatabase(':memory:'),
   clock = new FakeClock(1_000),
+  yaml = '',
 ) {
   databases.push(db)
   const adapter = new FakeAdapter()
   const agent = new FakeAgent(scripts)
   const logger = new TestLogger()
   const core = createCore({
-    config: testConfig(),
+    config: testConfig(yaml),
     db,
     agent,
     adapters: [adapter],
@@ -71,6 +72,7 @@ async function setup(
     ids: new SequentialIds('turn'),
     logger,
     pairingCode: () => 'PAIR23',
+    taskId: () => 'abc123',
     realpath: (path) =>
       path.startsWith('/home/bot/projects')
         ? Promise.resolve(path)
@@ -677,5 +679,102 @@ describe('built-in commands', () => {
       action: 'permission:allow_session',
       detail: { toolName: 'Bash', rule: 'Bash(npm:*)' },
     })
+  })
+})
+
+describe('createCore scheduler', () => {
+  const SCHEDULER_ON = 'scheduler:\n  enabled: true\n  timezone: Asia/Taipei\n'
+
+  it('leaves the schedule and remind commands out unless scheduler.enabled', async () => {
+    const off = await setup()
+    const on = await setup([], openDatabase(':memory:'), new FakeClock(1_000), SCHEDULER_ON)
+
+    expect(off.adapter.commands.map(commandPath)).not.toContain('remind add')
+    expect(on.adapter.commands.map(commandPath)).toEqual(
+      expect.arrayContaining(['schedule add', 'schedule run', 'remind add', 'remind remove']),
+    )
+  })
+
+  it('runs a reminder in its chat when it is due, as the person who set it', async () => {
+    const clock = new FakeClock(1_000)
+    const { adapter, db, agent } = await setup(
+      [[[sdkInit(), sdkResult('success')]]],
+      openDatabase(':memory:'),
+      clock,
+      SCHEDULER_ON,
+    )
+    db.scopes.upsert(enabledScope())
+
+    const [added] = await run(adapter, 'remind add', { when: '30m', task: '提醒大家開會' })
+    expect(added?.text).toContain('abc123')
+    expect(db.tasks.get('abc123')).toMatchObject({ kind: 'reminder', createdBy: 'discord:u1' })
+
+    clock.advance(29 * 60_000)
+    await flush()
+    expect(agent.queries).toHaveLength(0)
+
+    clock.advance(60_000)
+    await flush()
+
+    expect(adapter.notifications.at(-1)?.text).toContain('提醒 `abc123` 時間到')
+    const sent = agent.queries[0]?.received[0]?.message.content
+    expect(JSON.stringify(sent)).toContain('提醒大家開會')
+    expect(adapter.renderers[0]?.ref).toMatchObject({ channelId: 'c1' })
+    expect(db.tasks.get('abc123')).toBeUndefined()
+  })
+
+  it('fires a run missed while the bot was down once on start-up, saying so', async () => {
+    const db = openDatabase(':memory:')
+    db.scopes.upsert(enabledScope())
+    db.tasks.upsert({
+      id: 'old111',
+      scopeKey: 'discord:g1:c1',
+      ref: channel,
+      kind: 'reminder',
+      cron: null,
+      prompt: '交報告',
+      createdBy: 'discord:u1',
+      createdAt: 0,
+      nextRunAt: 1_000,
+      lastRunAt: null,
+    })
+
+    const { adapter, agent } = await setup(
+      [[[sdkInit(), sdkResult('success')]]],
+      db,
+      new FakeClock(1_000 + 60 * 60_000),
+      SCHEDULER_ON,
+    )
+    await flush()
+
+    expect(agent.queries).toHaveLength(1)
+    expect(adapter.notifications.at(-1)?.text).toContain('現在補上')
+  })
+
+  it('moves a schedule to its next run and skips it once the chat closes', async () => {
+    const clock = new FakeClock(Date.parse('2026-12-17T03:00:00Z'))
+    const { adapter, db, agent, logger } = await setup(
+      [[[sdkInit(), sdkResult('success')]]],
+      openDatabase(':memory:'),
+      clock,
+      SCHEDULER_ON,
+    )
+    db.scopes.upsert(enabledScope())
+
+    const [denied] = await run(adapter, 'schedule add', { when: '每天 12:00', task: '午報' })
+    expect(denied?.text).not.toContain('abc123')
+
+    await run(adapter, 'schedule add', { when: '每天 12:00', task: '午報' }, 'discord:owner')
+    clock.advance(60 * 60_000)
+    await flush()
+
+    expect(agent.queries).toHaveLength(1)
+    expect(db.tasks.get('abc123')?.nextRunAt).toBe(Date.parse('2026-12-18T04:00:00Z'))
+
+    db.scopes.upsert({ ...enabledScope(), enabled: false })
+    clock.advance(24 * 60 * 60_000)
+    await flush()
+    expect(agent.queries).toHaveLength(1)
+    expect(logger.entries.some((e) => e.msg.startsWith('task skipped'))).toBe(true)
   })
 })

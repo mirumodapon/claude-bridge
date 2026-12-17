@@ -35,6 +35,7 @@ export default defineConfig({
           { text: '使用方式', link: '/guide/usage' },
           { text: '指令一覽', link: '/guide/commands' },
           { text: '存取控制', link: '/guide/access' },
+          { text: '排程與提醒', link: '/guide/scheduler' },
         ],
       },
       {

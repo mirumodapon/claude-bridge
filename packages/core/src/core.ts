@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { realpath, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -18,6 +19,8 @@ import { CommandRegistry } from './commands/registry.js'
 import type { SubmitResult } from './commands/builtin/deps.js'
 import type { CommandSet } from './commands/spec.js'
 import { MESSAGES } from './messages.js'
+import { type Firing, Scheduler } from './scheduler/scheduler.js'
+import { formatTime } from './scheduler/time.js'
 import {
   type ConversationRef,
   type IncomingMessage,
@@ -41,6 +44,11 @@ import { assertSendable, type SendableFs } from './workspace/sendable.js'
 const CONFIRM_TIMEOUT_MS = 60_000
 const SHUTDOWN_POLL_MS = 500
 
+/** A task that fires later than this after it was due says so in its notice. */
+const LATE_TASK_MS = 2 * 60_000
+
+const randomTaskId = (): string => randomBytes(3).toString('hex')
+
 export interface CoreDeps {
   readonly config: Config
   readonly db: Database
@@ -57,6 +65,8 @@ export interface CoreDeps {
   readonly findTranscripts?: (prefix: string) => Promise<readonly TranscriptInfo[]>
   /** Defaults to patching the transcript on disk (see agent/resume-listing.ts). */
   readonly markForResume?: (transcriptPath: string) => Promise<boolean>
+  /** Ids for new scheduled tasks; defaults to 6 random hex digits. */
+  readonly taskId?: () => string
   /** Defaults to reading the transcript's tail (see agent/transcript-mark.ts). */
   readonly readTranscriptMark?: (transcriptPath: string) => string | null
 }
@@ -195,6 +205,51 @@ export function createCore(deps: CoreDeps): Core {
     accessContextFor,
     root: { name: config.commands.name, description: MESSAGES.rootDescription },
   })
+  /** Banned people are ignored everywhere, without a reply (owners can't be banned). */
+  const isBanned = (userId: string): boolean =>
+    !config.owners.includes(userId) && db.bans.has(userId)
+
+  /** Runs a scheduled task or reminder as its creator's message in its chat. */
+  const fireTask = async ({ task, dueAt }: Firing): Promise<void> => {
+    const { ref } = task
+    const access = accessContextFor(ref)
+    const isChatOpen = isDirectMessage(ref) || access.scope?.enabled === true
+    if (isBanned(task.createdBy) || !isChatOpen || !resolveLevel(task.createdBy, ref, access)) {
+      logger.info({ taskId: task.id, ref }, 'task skipped: chat closed or creator not allowed')
+      return
+    }
+    const { timezone } = config.scheduler
+    const now = clock.now()
+    const lateSince = now - dueAt > LATE_TASK_MS ? formatTime(dueAt, timezone) : null
+    await adapterFor(ref)
+      .notify(ref, MESSAGES.taskFired(task.kind, task.id, task.prompt, lateSince))
+      .catch((error: unknown) => {
+        logger.warn({ err: error, taskId: task.id }, 'task notice failed')
+      })
+    await submit({
+      ref,
+      messageId: '',
+      author: { id: task.createdBy, name: task.createdBy },
+      text: MESSAGES.taskPrompt(
+        task.kind,
+        task.id,
+        formatTime(now, timezone),
+        timezone,
+        task.prompt,
+      ),
+      attachments: [],
+      addressedToBot: true,
+      receivedAt: new Date(now),
+    })
+  }
+  const scheduler = new Scheduler({
+    db,
+    clock,
+    logger,
+    timezone: config.scheduler.timezone,
+    fire: fireTask,
+  })
+
   for (const spec of builtinCommands({
     config,
     db,
@@ -207,6 +262,10 @@ export function createCore(deps: CoreDeps): Core {
       deps.findTranscripts ?? ((prefix) => findTranscripts(config.claudeDir, prefix)),
     notify: (ref, text) => adapterFor(ref).notify(ref, text),
     commandSet: () => registry.set(),
+    tasks: {
+      newId: deps.taskId ?? randomTaskId,
+      runNow: (task) => fireTask({ task, dueAt: clock.now() }),
+    },
   })) {
     registry.register(spec)
   }
@@ -230,10 +289,6 @@ export function createCore(deps: CoreDeps): Core {
       logger.error({ err: error, userId: msg.author.id }, 'pairing failed')
     }
   }
-
-  /** Banned people are ignored everywhere, without a reply (owners can't be banned). */
-  const isBanned = (userId: string): boolean =>
-    !config.owners.includes(userId) && db.bans.has(userId)
 
   const botStreaks = new Map<string, number>()
   const onMessage = (msg: IncomingMessage): void => {
@@ -315,6 +370,7 @@ export function createCore(deps: CoreDeps): Core {
   }
 
   let sweeper: Disposable | null = null
+  let schedulerTimer: Disposable | null = null
   let isAccepting = true
 
   const waitForRunningTurns = async (graceMs: number): Promise<void> => {
@@ -331,6 +387,7 @@ export function createCore(deps: CoreDeps): Core {
     commands: registry.set(),
     async start() {
       sweeper = sessions.startSweeper()
+      if (config.scheduler.enabled) schedulerTimer = scheduler.start()
       for (const record of sessions.recoverAfterRestart()) {
         await adapters
           .get(record.ref.platform)
@@ -382,6 +439,8 @@ export function createCore(deps: CoreDeps): Core {
       isAccepting = false
       sweeper?.[Symbol.dispose]()
       sweeper = null
+      schedulerTimer?.[Symbol.dispose]()
+      schedulerTimer = null
       const graceMs = options.graceMs ?? 0
       if (graceMs > 0 && sessions.runningTurns > 0) {
         logger.info({ runningTurns: sessions.runningTurns, graceMs }, 'waiting for running turns')

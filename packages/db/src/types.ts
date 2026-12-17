@@ -123,6 +123,35 @@ export interface ScopeRepository {
   list(): readonly ScopeRecord[]
 }
 
+export type StoredTaskKind = 'schedule' | 'reminder'
+
+export interface TaskRecord {
+  readonly id: string
+  readonly scopeKey: string
+  /** Where results are posted: the chat the task was created in. */
+  readonly ref: StoredRef
+  readonly kind: StoredTaskKind
+  /** Cron pattern of a schedule; null for a reminder. */
+  readonly cron: string | null
+  readonly prompt: string
+  readonly createdBy: string
+  readonly createdAt: number
+  /** Null while a schedule is paused (or after a reminder ran). */
+  readonly nextRunAt: number | null
+  readonly lastRunAt: number | null
+}
+
+export interface TaskRepository {
+  get(id: string): TaskRecord | undefined
+  /** Oldest first. */
+  listByScope(scopeKey: string): readonly TaskRecord[]
+  /** Tasks whose next run is at or before `time`, soonest first. */
+  due(time: number): readonly TaskRecord[]
+  upsert(record: TaskRecord): void
+  /** False when there was no such task. */
+  delete(id: string): boolean
+}
+
 export interface BanRecord {
   readonly userId: string
   readonly bannedBy: string
@@ -188,6 +217,7 @@ export interface Database {
   readonly scopes: ScopeRepository
   readonly access: AccessRepository
   readonly bans: BanRepository
+  readonly tasks: TaskRepository
   readonly turns: TurnRepository
   readonly audit: AuditRepository
   readonly pairing: PairingRepository

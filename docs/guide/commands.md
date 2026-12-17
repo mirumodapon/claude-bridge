@@ -138,6 +138,20 @@ Claude 修改檔案、執行指令之前要不要先問你。
 | `/coffee dm remove <user>` | Owner | 取消某人的私訊權限 |
 | `/coffee dm pair <code>` | Owner | 核准陌生人私訊時收到的 6 碼驗證碼 |
 
+## schedule、remind：排程與提醒
+
+需要在 `config.yaml` 設定 `scheduler.enabled: true` 才會出現。
+
+| 指令 | 身分 | 用途 |
+|---|---|---|
+| `/coffee remind add <when> <task>` | User | 新增單次提醒，`when` 例如 `30m`、`09:00`、`2026-12-20 09:00` |
+| `/coffee remind list` / `remove <id>` | User / 建立的人或 Admin | 查看、取消提醒 |
+| `/coffee schedule add <when> <task>` | Admin | 新增週期性排程，`when` 例如 `平日 09:00`、`每週一 10:00`、cron |
+| `/coffee schedule list` / `remove <id>` | User / 建立的人或 Admin | 查看、刪除排程 |
+| `/coffee schedule pause` / `resume` / `run <id>` | Admin | 暫停、恢復、馬上執行一次 |
+
+詳細說明見[排程與提醒](./scheduler)。
+
 ## ban：完全無視的人
 
 被 ban 的人（或 bot），bot 會直接無視他在**所有頻道和私訊**的訊息、指令和按鈕，不會有任何回應。即使他在使用者名單或 Admin 名單上也一樣。Owner 不能被 ban。
