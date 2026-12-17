@@ -19,6 +19,7 @@ const scopes = sqliteTable('scopes', {
   allowBots: integer('allow_bots', { mode: 'boolean' }).notNull().default(false),
   memory: integer('memory', { mode: 'boolean' }),
   showFooter: integer('show_footer', { mode: 'boolean' }),
+  botMessageLimit: integer('bot_message_limit'),
 })
 
 export const scopesTable: SQLiteTable = scopes
@@ -47,6 +48,7 @@ function toRow(record: ScopeRecord): ScopeRow {
     allowBots: record.allowBots,
     memory: record.memory,
     showFooter: record.showFooter,
+    botMessageLimit: record.botMessageLimit,
     allowFromJson: JSON.stringify(record.allowFrom),
     adminsJson: JSON.stringify(record.admins),
     cwd: record.cwd,
@@ -66,6 +68,7 @@ function toRecord(row: ScopeRow): ScopeRecord {
     allowBots: row.allowBots,
     memory: row.memory,
     showFooter: row.showFooter,
+    botMessageLimit: row.botMessageLimit,
     allowFrom: parseJsonColumn(StringListSchema, row.allowFromJson, location('allow_from_json')),
     admins: parseJsonColumn(StringListSchema, row.adminsJson, location('admins_json')),
     cwd: row.cwd,

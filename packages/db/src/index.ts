@@ -4,6 +4,8 @@ export type {
   AccessRepository,
   AuditEntry,
   AuditRepository,
+  BanRecord,
+  BanRepository,
   ConversationFilter,
   ConversationRecord,
   ConversationRepository,

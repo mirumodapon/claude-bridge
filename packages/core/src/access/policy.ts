@@ -7,7 +7,6 @@ import type { ConversationRef, IncomingMessage } from '../platform.js'
 export const DM_SPACE_ID = 'dm'
 
 /** Bot messages a channel takes in a row before a person must speak again: stops bot ping-pong. */
-export const MAX_BOT_MESSAGES_IN_A_ROW = 5
 
 export interface AccessContext {
   readonly owners: readonly string[]
@@ -53,7 +52,8 @@ export function resolveLevel(
 
 /**
  * Bots get in only where the channel allows them, only by mention or reply even in channels that
- * need neither (two bots answering every message would talk forever), and only as users.
+ * need neither (two bots answering every message would talk forever), only if the channel's user
+ * list (when it has one) names them, and only as users: owner or admin lists never lift a bot.
  */
 function checkBotMessage(msg: IncomingMessage, ctx: AccessContext): AccessDecision {
   const { scope } = ctx
@@ -62,6 +62,9 @@ function checkBotMessage(msg: IncomingMessage, ctx: AccessContext): AccessDecisi
   }
   if (!scope.allowBots) return { allowed: false, reason: 'bots_not_allowed' }
   if (!msg.addressedToBot) return { allowed: false, reason: 'not_addressed' }
+  if (scope.allowFrom.length > 0 && !scope.allowFrom.includes(msg.author.id)) {
+    return { allowed: false, reason: 'user_not_allowed' }
+  }
   return { allowed: true, level: 'user' }
 }
 

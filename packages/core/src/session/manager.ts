@@ -258,7 +258,8 @@ export class SessionManager {
       showFooter: () => db.scopes.get(scopeKey(data.ref))?.showFooter ?? config.defaults.footer,
       approversFor: (initiatorId) => {
         const admins = db.scopes.get(scopeKey(data.ref))?.admins ?? []
-        return [...new Set([initiatorId, ...admins, ...config.owners])]
+        const approvers = [...new Set([initiatorId, ...admins, ...config.owners])]
+        return approvers.filter((id) => config.owners.includes(id) || !db.bans.has(id))
       },
       buildOptions: (current) =>
         buildQueryOptions({

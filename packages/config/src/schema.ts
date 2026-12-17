@@ -70,6 +70,7 @@ export interface FileConfig {
     readonly allowBots: boolean
     readonly systemPrompt: string | null
     readonly showInClaudeResume: boolean
+    readonly botMessagesInARow: number
   }
   readonly limits: {
     readonly maxWarmSessions: number
@@ -157,6 +158,7 @@ export const FileConfigSchema: z.ZodType<FileConfig> = z.strictObject({
       allowBots: z.boolean().default(false),
       systemPrompt: z.string().min(1).max(4000).nullable().default(null),
       showInClaudeResume: z.boolean().default(true),
+      botMessagesInARow: z.int().min(1).max(100).default(5),
     })
     .prefault({}),
   limits: z

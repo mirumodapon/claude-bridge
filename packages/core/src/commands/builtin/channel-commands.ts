@@ -1,6 +1,5 @@
 import { z } from 'zod'
 
-import { MAX_BOT_MESSAGES_IN_A_ROW } from '../../access/policy.js'
 import { MESSAGES } from '../../messages.js'
 import { defineCommand } from '../define.js'
 import type { CommandSpec } from '../spec.js'
@@ -66,13 +65,22 @@ export function channelCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
     ...base,
     name: 'bots',
     description: '是否回應其他 bot 與 app 的訊息（它們也要 @bot 或回覆 bot）',
-    args: z.object({ state: z.enum(ON_OFF).describe('on：回應；off：忽略（預設）') }),
+    args: z.object({
+      state: z.enum(ON_OFF).describe('on：回應；off：忽略（預設）'),
+      limit: z
+        .int()
+        .min(1)
+        .max(100)
+        .optional()
+        .describe('連續回應幾則 bot 訊息後，要等有人發言（不填照 config.yaml，預設 5）'),
+    }),
     async handler(ctx, args) {
       const allowBots = args.state === 'on'
-      store.saveScope({ ...store.scope(ctx), allowBots })
-      await ctx.reply(allowBots ? MESSAGES.botsOn(MAX_BOT_MESSAGES_IN_A_ROW) : MESSAGES.botsOff, {
-        ephemeral: true,
-      })
+      const current = store.scope(ctx)
+      const botMessageLimit = args.limit ?? current.botMessageLimit
+      store.saveScope({ ...current, allowBots, botMessageLimit })
+      const limit = botMessageLimit ?? deps.config.defaults.botMessagesInARow
+      await ctx.reply(allowBots ? MESSAGES.botsOn(limit) : MESSAGES.botsOff, { ephemeral: true })
     },
   })
 

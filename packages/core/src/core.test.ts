@@ -36,6 +36,7 @@ const enabledScope = (overrides: Partial<ScopeRecord> = {}): ScopeRecord => ({
   allowBots: false,
   memory: null,
   showFooter: null,
+  botMessageLimit: null,
   allowFrom: [],
   admins: [],
   cwd: null,
@@ -160,6 +161,9 @@ describe('createCore message routing', () => {
       'dm allow',
       'dm remove',
       'dm pair',
+      'ban add',
+      'ban remove',
+      'ban list',
       'usage',
       'help',
     ])
@@ -224,6 +228,45 @@ describe('createCore message routing', () => {
     adapter.emitMessage({ ...fromBot, messageId: 'b6' })
     await flush()
     expect(ignoredInARow()).toBe(1)
+  })
+
+  it('lets a channel set how many bot messages in a row it answers', async () => {
+    const { adapter, db, logger } = await setup([[[sdkInit(), sdkResult('success')]]])
+    db.scopes.upsert(enabledScope())
+    const fromBot = message({ author: { id: 'discord:otherbot', name: 'bot' }, fromBot: true })
+
+    const [reply] = await run(adapter, 'channel bots', { state: 'on', limit: 2 }, 'discord:owner')
+    for (let i = 0; i < 3; i += 1) adapter.emitMessage({ ...fromBot, messageId: `b${i}` })
+    await flush()
+
+    expect(reply?.text).toContain('連續 2 則')
+    expect(db.scopes.get('discord:g1:c1')?.botMessageLimit).toBe(2)
+    expect(
+      logger.entries.filter((e) => e.msg === 'bot message ignored: too many in a row'),
+    ).toHaveLength(1)
+  })
+
+  it('ignores banned people everywhere until they are unbanned', async () => {
+    const { adapter, db, agent } = await setup([[[sdkInit(), sdkResult('success')]]])
+    db.scopes.upsert(enabledScope())
+
+    const [banned] = await run(adapter, 'ban add', { user: 'discord:u1' }, 'discord:owner')
+    adapter.emitMessage(message())
+    const commandReplies = await run(adapter, 'status', {}, 'discord:u1')
+    await flush()
+
+    expect(banned?.text).toContain('discord:u1')
+    expect(agent.queries).toHaveLength(0)
+    expect(commandReplies).toHaveLength(0)
+
+    const [refused] = await run(adapter, 'ban add', { user: 'discord:owner' }, 'discord:owner')
+    expect(refused?.text).toContain('Owner')
+    expect(db.bans.has('discord:owner')).toBe(false)
+
+    await run(adapter, 'ban remove', { user: 'discord:u1' }, 'discord:owner')
+    adapter.emitMessage(message({ messageId: 'again' }))
+    await flush()
+    expect(agent.queries).toHaveLength(1)
   })
 
   it('hides the done line in channels that turn the footer off', async () => {

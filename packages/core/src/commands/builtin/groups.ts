@@ -12,6 +12,7 @@ export const MEMBER_GROUP: CommandGroup = {
   description: '這個頻道的使用者與 Admin',
 }
 export const DM_GROUP: CommandGroup = { name: 'dm', description: '私訊的權限' }
+export const BAN_GROUP: CommandGroup = { name: 'ban', description: 'bot 完全無視的人' }
 
 export const ON_OFF = ['on', 'off'] as const
 export const ON_OFF_DEFAULT = ['on', 'off', 'default'] as const

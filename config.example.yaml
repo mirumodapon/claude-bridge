@@ -33,6 +33,8 @@ defaults:
   systemPrompt: null
   # Let `claude --resume` list the bot's sessions
   showInClaudeResume: true
+  # Bot messages answered in a row before waiting for a person; per channel: /coffee channel bots on <n>
+  botMessagesInARow: 5
 
 limits:
   maxWarmSessions: 8

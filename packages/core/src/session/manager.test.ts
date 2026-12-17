@@ -88,6 +88,7 @@ describe('SessionManager', () => {
       allowBots: false,
       memory: null,
       showFooter: null,
+      botMessageLimit: null,
       allowFrom: [],
       admins: [],
       cwd: null,

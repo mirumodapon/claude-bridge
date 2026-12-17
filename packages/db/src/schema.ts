@@ -2,6 +2,7 @@ import type { SQLiteTable } from 'drizzle-orm/sqlite-core'
 
 import { accessTable } from './access.js'
 import { auditLogTable } from './audit.js'
+import { bansTable } from './bans.js'
 import { conversationsTable } from './conversations.js'
 import { pairingCodesTable } from './pairing-codes.js'
 import { scopesTable } from './scopes.js'
@@ -13,6 +14,7 @@ export const TABLES: readonly SQLiteTable[] = [
   conversationsTable,
   scopesTable,
   accessTable,
+  bansTable,
   pairingCodesTable,
   turnsTable,
   auditLogTable,

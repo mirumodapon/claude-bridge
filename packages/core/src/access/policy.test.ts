@@ -11,6 +11,7 @@ const scope = (overrides: Partial<ScopeRecord> = {}): ScopeRecord => ({
   allowBots: false,
   memory: null,
   showFooter: null,
+  botMessageLimit: null,
   allowFrom: [],
   admins: [],
   cwd: null,
@@ -117,15 +118,27 @@ describe('checkMessage from bots', () => {
     })
   })
 
-  it('lets bots in as users, by mention or reply only, even without a member list entry', () => {
-    const allowing = ctx({
-      scope: scope({ allowBots: true, requireMention: false, allowFrom: ['discord:someone'] }),
-    })
+  it('lets bots in as users, by mention or reply only', () => {
+    const allowing = ctx({ scope: scope({ allowBots: true, requireMention: false }) })
 
     expect(checkMessage(fromBot(true), allowing)).toEqual({ allowed: true, level: 'user' })
     expect(checkMessage(fromBot(false), allowing)).toEqual({
       allowed: false,
       reason: 'not_addressed',
+    })
+  })
+
+  it('holds bots to the user list, and never above user level', () => {
+    const listed = scope({ allowBots: true, allowFrom: ['discord:bot'], admins: ['discord:bot'] })
+    const unlisted = scope({ allowBots: true, allowFrom: ['discord:someone'] })
+
+    expect(checkMessage(fromBot(true), ctx({ scope: listed }))).toEqual({
+      allowed: true,
+      level: 'user',
+    })
+    expect(checkMessage(fromBot(true), ctx({ scope: unlisted }))).toEqual({
+      allowed: false,
+      reason: 'user_not_allowed',
     })
   })
 

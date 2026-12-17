@@ -19,6 +19,7 @@ describe('migrate', () => {
     expect(tableNames(sqlite)).toEqual([
       'access',
       'audit_log',
+      'bans',
       'conversations',
       'pairing_codes',
       'scopes',
