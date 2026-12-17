@@ -128,8 +128,10 @@ bot 會先顯示「⏳ 思考中…」，接著邊產生邊更新同一則訊息
 
 ## 完成！接下來
 
-- [使用方式](./usage)：對話、舊對話、權限模式、附件
-- [指令一覽](./commands)：所有指令
+- [和 Claude 對話](./usage)：日常操作、附件、出錯時怎麼辦
+- [工作目錄與權限](./workspace)：權限確認和權限模式
+- [舊對話與電腦上的 claude](./sessions)：找回對話、在電腦上接續、共用記憶
 - [存取控制](./access)：讓其他人使用、指定 Admin、開放私訊
+- [指令一覽](./commands)：所有指令
 - 讓 bot 長期執行：[用 Docker 部署](./docker)，或[用 systemd 常駐](./operations#用-systemd-常駐)
 - 加上 [Telegram](./telegram) 或 [Slack](./slack)

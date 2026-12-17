@@ -90,13 +90,13 @@ chatSandboxDir: /home/you/.cache/claude-bridge/sandbox
 | `allowedTools` | Read、Glob、Grep、Edit、Write、Bash、WebSearch、WebFetch | 有工作目錄的頻道能用的工具。讀取類工具自動允許，其他每次詢問 |
 | `chatAllowedTools` | WebSearch、WebFetch | 純聊天頻道能用的工具 |
 | `loadProjectSettings` | `false` | 是否載入工作目錄裡的 `CLAUDE.md` 和 `.claude/` 設定 |
-| `memory` | `true` | 是否讓 Claude 讀寫 Claude Code 的記憶（和電腦上的 `claude` 共用），每個頻道可以用 `/coffee channel memory` 改。見[和電腦上的 claude 互通](./usage#和電腦上的-claude-互通) |
+| `memory` | `true` | 是否讓 Claude 讀寫 Claude Code 的記憶（和電腦上的 `claude` 共用），每個頻道可以用 `/coffee channel memory` 改。見[記憶](./sessions#記憶) |
 | `footer` | `true` | 回答最後是否顯示「✅ 完成 · 5 秒 · $0.04」，每個頻道可以用 `/coffee channel footer` 改 |
 | `requireMention` | `true` | **之後開放**的頻道是否要 @bot 才回應。已經設定過的頻道不受影響，用 `/coffee channel mention` 改 |
 | `allowBots` | `false` | **之後開放**的頻道是否回應其他 bot，已設定的頻道用 `/coffee channel bots` 改 |
 | `systemPrompt` | `null` | 沒有用 `/coffee system set` 設定自己指示的頻道，使用這段固定指示 |
 | `botMessagesInARow` | `5` | 開放其他 bot 的頻道，連續回應幾則 bot 訊息後要等有人發言（1–100），每個頻道可以用 `/coffee channel bots on <數量>` 改 |
-| `showInClaudeResume` | `true` | 讓電腦上的 `claude --resume` 清單也列出 bot 的 session。Claude Code 的清單只列出 CLI 開的 session，開啟後每次回答完，bot 會把那個 session 紀錄檔裡的來源標記改成 CLI（只改這一個欄位，長度不變） |
+| `showInClaudeResume` | `true` | 讓電腦上的 `claude --resume` 清單也列出 bot 的對話。見[在電腦上繼續聊天室的對話](./sessions#在電腦上繼續聊天室的對話) |
 
 每個頻道設定都有預設值：`memory`、`footer`、`systemPrompt`、`model`、`permissionMode`、`loadProjectSettings` 在頻道沒有自己設定時隨時套用這裡的值；`requireMention`、`allowBots` 在頻道第一次被設定時決定。頻道開放與否沒有預設值，一律要 Owner 用 `/coffee channel on` 開放，避免 bot 一啟動就回應所有頻道。
 

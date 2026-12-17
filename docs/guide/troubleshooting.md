@@ -35,6 +35,8 @@
 | `dm_disabled` | 私訊政策是 `disabled` |
 | `bots_not_allowed` | 其他 bot 發的訊息，但頻道沒有 `channel bots on`（或是私訊） |
 
+另外，被 ban 的人發的訊息會記錄成 `message ignored: banned`，其他 bot 連續太多則時記錄 `bot message ignored: too many in a row`。
+
 ## 有回應，但 Claude 出錯
 
 | 狀況 | 原因與解法 |
@@ -71,6 +73,15 @@
 | 附件下載失敗（Slack） | app 缺少 `files:read` scope，加上後重新安裝 app |
 | 附件下載失敗（Telegram） | 超過 Telegram 的 20 MB 限制 |
 | 檔案太大 | 超過 `limits.attachmentMaxBytes`（預設 25 MB） |
+
+## 排程與提醒相關
+
+| 狀況 | 原因與解法 |
+|---|---|
+| 看不到 `/coffee schedule`、`/coffee remind` | `config.yaml` 沒有設定 `scheduler.enabled: true`。改完重新啟動，Discord 按 `Ctrl+R` |
+| 時間差了好幾個小時 | 時區不對。在 `config.yaml` 設定 `scheduler.timezone`，例如 `Asia/Taipei` |
+| 時間到了沒有執行 | 頻道已經關閉，或建立的人已經不能使用這個頻道、被 ban 了。log 會記錄 `task skipped` |
+| 執行到一半停住 | 需要權限確認但沒人按。設定排程的頻道建議用 `acceptEdits` 或 `auto` 模式，或讓任務只做不需要確認的事 |
 
 ## Docker 相關
 
