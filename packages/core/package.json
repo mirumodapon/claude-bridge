@@ -14,7 +14,7 @@
     "@anthropic-ai/claude-agent-sdk": "catalog:",
     "@repo/config": "workspace:*",
     "@repo/db": "workspace:*",
-    "croner": "11.1.0",
+    "croner": "catalog:",
     "zod": "catalog:"
   }
 }
