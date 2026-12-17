@@ -41,3 +41,19 @@ docs/                這個文件網站（VitePress）
 - 敘述結尾不加 `;`
 - 多行的物件、陣列、參數列，結尾一律加 `,`
 - 以上由 oxfmt 處理，不需要手動調整
+
+## 文件網站
+
+文件在 `docs/`，用 VitePress 撰寫，提供繁體中文（`docs/`）與英文（`docs/en/`）兩種語言，兩邊的檔案結構相同。修改文件時請一起更新兩種語言。
+
+```sh
+pnpm docs:dev                          # 本機預覽
+pnpm docs:build                        # 建置到 docs/.vitepress/dist
+pnpm docs:build --base /claude-bot/    # 指定部署的子路徑
+```
+
+### 部署到 GitHub Pages
+
+`.github/workflows/docs.yml` 會在 `main` 的 `docs/` 有變動時自動建置並發佈，網址的子路徑是 `/claude-bot/`。第一次使用前，到 GitHub repo 的 **Settings → Pages → Build and deployment**，把 **Source** 改成 **GitHub Actions**。也可以在 **Actions** 頁手動執行 **Deploy docs**。
+
+子路徑要和 GitHub Pages 的網址一致：網址是 `https://<帳號>.github.io/<repo 名稱>/`，所以 repo 名稱不是 `claude-bot` 時，要改 workflow 裡的 `--base`。

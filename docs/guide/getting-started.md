@@ -1,6 +1,6 @@
 # 快速開始
 
-照著這頁，從零開始在自己的機器上用 Discord 把 bot 跑起來，大約 15 分鐘。Telegram 和 Slack 的差別只在第 2 步，做完這頁後再看 [Telegram](./telegram) 或 [Slack](./slack)。
+照著這頁，從零開始在自己的機器上用 Discord 把 bot 跑起來，大約 15 分鐘。用 Telegram 或 Slack 的話，環境準備和打包（第 1、3 步）相同，建立 bot 和填寫設定的部分改看 [Telegram](./telegram) 或 [Slack](./slack)。
 
 ::: tip 完成後你會有
 - 一個在你的 Discord 伺服器裡、@ 它就會回答的 Claude
@@ -128,8 +128,10 @@ bot 會先顯示「⏳ 思考中…」，接著邊產生邊更新同一則訊息
 
 ## 完成！接下來
 
-- [使用方式](./usage)：對話、舊對話、權限模式、附件
-- [指令一覽](./commands)：所有指令
+- [和 Claude 對話](./usage)：日常操作、附件、出錯時怎麼辦
+- [工作目錄與權限](./workspace)：權限確認和權限模式
+- [舊對話與電腦上的 claude](./sessions)：找回對話、在電腦上接續、共用記憶
 - [存取控制](./access)：讓其他人使用、指定 Admin、開放私訊
+- [指令一覽](./commands)：所有指令
 - 讓 bot 長期執行：[用 Docker 部署](./docker)，或[用 systemd 常駐](./operations#用-systemd-常駐)
 - 加上 [Telegram](./telegram) 或 [Slack](./slack)

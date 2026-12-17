@@ -10,7 +10,7 @@
 
 ### 要在群組使用：關閉 privacy mode
 
-Telegram 的 bot 預設開啟 privacy mode，在群組裡只收得到指令和回覆 bot 的訊息，**看不到一般對話，也收不到 @bot 以外的訊息**。
+Telegram 的 bot 預設開啟 privacy mode，在群組裡只收得到指令和回覆 bot 的訊息，**看不到群組裡的一般訊息**，所以 @bot 提問或 `channel mention off` 都可能沒有反應。
 
 1. 對 @BotFather 傳 `/setprivacy`，選你的 bot，選 **Disable**
 2. **把 bot 移出群組再加回來**，設定才會生效

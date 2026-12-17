@@ -44,7 +44,7 @@ Telegram、Slack 的參數規則：
 | `/coffee chat <content>` | User | 和 Claude 說話，效果和 @bot 一樣 |
 | `/coffee new [title]` | User | 開始新的對話，可以順便取名。舊的對話可以用 `session list` 找回 |
 | `/coffee stop [all]` | User | 中斷 Claude 目前的回覆；加 `all` 一併清空排隊中的訊息 |
-| `/coffee status` | User | 這個頻道目前的模型、權限模式、工作目錄與費用 |
+| `/coffee status` | User | 這個頻道目前的模型、權限模式、工作目錄、費用與 session ID |
 | `/coffee model [name]` | User | 切換模型，例如 `claude-opus-5-5`；不帶參數時顯示目前的模型 |
 | `/coffee mode [mode]` | User | 切換權限模式；不帶參數時顯示目前的模式（見下方） |
 | `/coffee usage` | Owner | 今天、本週（週一起算）、本月花了多少錢 |
@@ -52,7 +52,7 @@ Telegram、Slack 的參數規則：
 
 ### 權限模式（`mode`）
 
-Claude 修改檔案、執行指令之前要不要先問你。
+Claude 修改檔案、執行指令之前要不要先問你，詳見[工作目錄與權限](./workspace#權限模式)。
 
 | 模式 | 身分 | 行為 |
 |---|---|---|
@@ -64,7 +64,7 @@ Claude 修改檔案、執行指令之前要不要先問你。
 
 ## session：舊的對話
 
-每次 `new`（或工作目錄改變）都會開始新的對話，舊的會留在清單裡，可以接回來。詳見[使用方式](./usage#管理-session)。
+每次 `new`（或工作目錄改變）都會開始新的對話，舊的會留在清單裡，可以接回來。詳見[舊對話與電腦上的 claude](./sessions)。
 
 | 指令 | 身分 | 用途 |
 |---|---|---|
@@ -96,7 +96,7 @@ Claude 修改檔案、執行指令之前要不要先問你。
 | `/coffee cwd clear` | Owner | 清除，回到純聊天模式 |
 | `/coffee cwd project <on\|off>` | Owner | 是否讀取專案的 `CLAUDE.md` 與 `.claude/` 設定。只對信任的專案開啟 |
 
-這三個會改變 Claude 看到的環境，所以執行後這個頻道會從新的對話開始。
+`set`、`clear`、`project` 會改變 Claude 看到的環境，所以執行後這個頻道會從新的對話開始。
 
 ## channel：開放頻道
 
@@ -154,7 +154,7 @@ Claude 修改檔案、執行指令之前要不要先問你。
 
 ## ban：完全無視的人
 
-被 ban 的人（或 bot），bot 會直接無視他在**所有頻道和私訊**的訊息、指令和按鈕，不會有任何回應。即使他在使用者名單或 Admin 名單上也一樣。Owner 不能被 ban。
+被 ban 的人（或 bot），bot 會直接無視他在**所有頻道和私訊**的訊息、指令和按鈕，不會有任何回應，即使他在使用者名單或 Admin 名單上也一樣。Owner 不能被 ban。詳見[存取控制](./access#ban-完全無視某人)。
 
 | 指令 | 身分 | 用途 |
 |---|---|---|
@@ -164,4 +164,4 @@ Claude 修改檔案、執行指令之前要不要先問你。
 
 ## 不是 bot 指令的東西
 
-以 `!` 開頭的訊息會交給 Claude Code 當成它自己的指令，例如 `!compact`、`!review`。見[使用方式](./usage#claude-code-的指令)。
+以 `!` 開頭的訊息會交給 Claude Code 當成它自己的指令，例如 `!compact`、`!review`。見[和 Claude 對話](./usage#claude-code-自己的指令)。
