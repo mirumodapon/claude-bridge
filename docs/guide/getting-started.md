@@ -1,6 +1,6 @@
 # 快速開始
 
-照著這頁，從零開始在自己的機器上用 Discord 把 bot 跑起來，大約 15 分鐘。Telegram 和 Slack 的差別只在第 2 步，做完這頁後再看 [Telegram](./telegram) 或 [Slack](./slack)。
+照著這頁，從零開始在自己的機器上用 Discord 把 bot 跑起來，大約 15 分鐘。用 Telegram 或 Slack 的話，環境準備和打包（第 1、3 步）相同，建立 bot 和填寫設定的部分改看 [Telegram](./telegram) 或 [Slack](./slack)。
 
 ::: tip 完成後你會有
 - 一個在你的 Discord 伺服器裡、@ 它就會回答的 Claude

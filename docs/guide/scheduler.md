@@ -14,7 +14,7 @@ scheduler:
   maxTasksPerChannel: 20
 ```
 
-改完重新啟動 bot，Discord 按一次 `Ctrl+R`，就會看到 `/coffee schedule` 和 `/coffee remind`。
+改完重新啟動 bot，Discord 重新載入一次（電腦版按 `Ctrl+R`，Mac 按 `Cmd+R`，手機重新開啟 app），就會看到 `/coffee schedule` 和 `/coffee remind`。
 
 ## 提醒（單次）
 

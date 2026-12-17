@@ -44,7 +44,7 @@ Telegram、Slack 的參數規則：
 | `/coffee chat <content>` | User | 和 Claude 說話，效果和 @bot 一樣 |
 | `/coffee new [title]` | User | 開始新的對話，可以順便取名。舊的對話可以用 `session list` 找回 |
 | `/coffee stop [all]` | User | 中斷 Claude 目前的回覆；加 `all` 一併清空排隊中的訊息 |
-| `/coffee status` | User | 這個頻道目前的模型、權限模式、工作目錄與費用 |
+| `/coffee status` | User | 這個頻道目前的模型、權限模式、工作目錄、費用與 session ID |
 | `/coffee model [name]` | User | 切換模型，例如 `claude-opus-5-5`；不帶參數時顯示目前的模型 |
 | `/coffee mode [mode]` | User | 切換權限模式；不帶參數時顯示目前的模式（見下方） |
 | `/coffee usage` | Owner | 今天、本週（週一起算）、本月花了多少錢 |
@@ -96,7 +96,7 @@ Claude 修改檔案、執行指令之前要不要先問你，詳見[工作目錄
 | `/coffee cwd clear` | Owner | 清除，回到純聊天模式 |
 | `/coffee cwd project <on\|off>` | Owner | 是否讀取專案的 `CLAUDE.md` 與 `.claude/` 設定。只對信任的專案開啟 |
 
-這三個會改變 Claude 看到的環境，所以執行後這個頻道會從新的對話開始。
+`set`、`clear`、`project` 會改變 Claude 看到的環境，所以執行後這個頻道會從新的對話開始。
 
 ## channel：開放頻道
 

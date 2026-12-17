@@ -119,7 +119,33 @@ export default defineConfig({
   cleanUrls: true,
   lastUpdated: true,
   themeConfig: {
-    search: { provider: 'local' },
+    search: {
+      provider: 'local',
+      options: {
+        locales: {
+          root: {
+            translations: {
+              button: { buttonText: '搜尋', buttonAriaLabel: '搜尋文件' },
+              modal: {
+                displayDetails: '顯示詳細內容',
+                resetButtonTitle: '清除搜尋',
+                backButtonTitle: '關閉搜尋',
+                noResultsText: '找不到相關結果',
+                footer: {
+                  selectText: '選擇',
+                  selectKeyAriaLabel: 'Enter',
+                  navigateText: '切換',
+                  navigateUpKeyAriaLabel: '上',
+                  navigateDownKeyAriaLabel: '下',
+                  closeText: '關閉',
+                  closeKeyAriaLabel: 'Esc',
+                },
+              },
+            },
+          },
+        },
+      },
+    },
   },
   locales: {
     root: {

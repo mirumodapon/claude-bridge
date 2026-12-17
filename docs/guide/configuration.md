@@ -109,7 +109,7 @@ chatSandboxDir: /home/you/.cache/claude-bridge/sandbox
 | `maxWarmSessions` | `8` | 同時保持啟動的 session 數，超過時讓最久沒用的休眠 |
 | `maxConcurrentTurns` | `4` | 同時執行的回合數，超過的排隊 |
 | `idleTimeoutMs` | `900000`（15 分） | session 閒置多久後休眠（下次說話會自動接續） |
-| `stallWarningMs` | `90000`（90 秒） | 多久沒進度就顯示「可能卡住了」與停止按鈕 |
+| `stallWarningMs` | `90000`（90 秒） | 多久沒進度就顯示「⚠️ 似乎卡住了」與 **中斷** 按鈕 |
 | `turnTimeoutMs` | `1800000`（30 分） | 單一回合的時間上限 |
 | `permissionTimeoutMs` | `300000`（5 分） | 權限詢問多久沒回應就視為拒絕 |
 | `doneMentionThresholdMs` | `30000`（30 秒） | 回合超過這個時間才在完成時 @ 提問者 |
