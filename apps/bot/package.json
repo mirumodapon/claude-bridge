@@ -17,6 +17,7 @@
     "@anthropic-ai/claude-agent-sdk": "catalog:",
     "@slack/bolt": "catalog:",
     "better-sqlite3": "catalog:",
+    "croner": "catalog:",
     "discord.js": "catalog:",
     "drizzle-orm": "catalog:",
     "grammy": "catalog:",
