@@ -16,6 +16,7 @@ const BASE_ENV = {
   DISCORD_APP_ID: 'app-1',
   ANTHROPIC_API_KEY: API_KEY,
   HOME: '/home/bot',
+  TZ: 'Asia/Taipei',
 }
 
 function inputWith(
@@ -78,6 +79,7 @@ describe('loadConfig', () => {
         },
         passthrough: { enabled: true, prefix: '!', allow: [] },
         commands: { name: 'coffee' },
+        scheduler: { enabled: false, timezone: 'Asia/Taipei', maxTasksPerChannel: 20 },
         access: { dm: { policy: 'allowlist', allowFrom: [] } },
         adapters: {
           discord: { enabled: true },
@@ -322,6 +324,23 @@ limits:
       'config.yaml: limits.idleTimeoutMs',
       'config.yaml: limits.maxBudgetUsdPerTurn',
     ])
+  })
+
+  it('takes the scheduler time zone from config, then TZ, and rejects unknown zones', () => {
+    const fromFile = loadYaml(
+      `${MINIMAL_YAML}scheduler:\n  enabled: true\n  timezone: Europe/Paris\n`,
+    )
+    const bad = loadYaml(`${MINIMAL_YAML}scheduler:\n  timezone: Mars/Base\n`)
+
+    expect(fromFile.ok && fromFile.config.scheduler).toEqual({
+      enabled: true,
+      timezone: 'Europe/Paris',
+      maxTasksPerChannel: 20,
+    })
+    expect(bad).toMatchObject({
+      ok: false,
+      issues: [expect.stringContaining('scheduler.timezone: expected an IANA time zone')],
+    })
   })
 
   it('rejects unknown enum values', () => {

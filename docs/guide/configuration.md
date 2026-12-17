@@ -132,6 +132,16 @@ chatSandboxDir: /home/you/.cache/claude-bridge/sandbox
 |---|---|---|
 | `name` | `coffee` | 所有指令都在 `/<name>` 底下，例如改成 `claude` 就是 `/claude new`。1–32 個小寫英文、數字或底線。改了要重新啟動；Slack 還要改 app manifest 裡的指令名稱 |
 
+### `scheduler`：排程與提醒
+
+| 欄位 | 預設 | 說明 |
+|---|---|---|
+| `enabled` | `false` | 是否開啟排程與提醒（`/coffee schedule`、`/coffee remind`）。關閉時指令不會出現，已設定的任務也不會執行 |
+| `timezone` | `null` | 任務時間用的時區，例如 `Asia/Taipei`。不填就用 `TZ` 環境變數，再沒有就用系統時區 |
+| `maxTasksPerChannel` | `20` | 每個聊天室最多幾個排程加提醒（1–200） |
+
+用法見[排程與提醒](./scheduler)。
+
 ### `access`：私訊的初始設定
 
 | 欄位 | 預設 | 說明 |

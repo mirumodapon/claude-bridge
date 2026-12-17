@@ -8,6 +8,7 @@ import { createConversationRepository } from './conversations.js'
 import { migrate } from './migrations.js'
 import { createPairingRepository } from './pairing-codes.js'
 import { createScopeRepository } from './scopes.js'
+import { createTaskRepository } from './tasks.js'
 import { createSessionRepository } from './sessions.js'
 import { createTurnRepository } from './turns.js'
 import type { Database } from './types.js'
@@ -35,6 +36,7 @@ export function openDatabase(path: string): Database {
     scopes: createScopeRepository(db),
     access: createAccessRepository(db),
     bans: createBanRepository(db),
+    tasks: createTaskRepository(db),
     turns: createTurnRepository(db),
     audit: createAuditRepository(db),
     pairing: createPairingRepository(db),

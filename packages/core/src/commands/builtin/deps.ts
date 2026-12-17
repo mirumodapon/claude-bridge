@@ -1,6 +1,6 @@
 import type { TranscriptInfo } from '../../agent/transcripts.js'
 import type { Config } from '@repo/config'
-import type { Database } from '@repo/db'
+import type { Database, TaskRecord } from '@repo/db'
 
 import type { ConversationRef, IncomingMessage } from '../../platform.js'
 import type { CommandSet } from '../spec.js'
@@ -25,4 +25,10 @@ export interface BuiltinCommandDeps {
   readonly confirm: (ref: ConversationRef, userId: string, text: string) => Promise<boolean>
   /** Every registered command, for /help. */
   readonly commandSet: () => CommandSet
+  /** Scheduled tasks and reminders (the commands appear only when scheduler.enabled). */
+  readonly tasks: {
+    readonly newId: () => string
+    /** Runs a task now without moving its schedule. */
+    readonly runNow: (task: TaskRecord) => Promise<void>
+  }
 }

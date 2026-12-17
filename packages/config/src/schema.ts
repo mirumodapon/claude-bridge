@@ -51,6 +51,7 @@ export interface Env {
   readonly BRIDGE_HEALTH_PORT?: number | undefined
   /** Where Claude Code keeps its sessions and memory; defaults to ~/.claude. */
   readonly CLAUDE_CONFIG_DIR?: string | undefined
+  readonly TZ?: string | undefined
   readonly HOME?: string | undefined
 }
 
@@ -93,6 +94,11 @@ export interface FileConfig {
   readonly commands: {
     readonly name: string
   }
+  readonly scheduler: {
+    readonly enabled: boolean
+    readonly timezone: string | null
+    readonly maxTasksPerChannel: number
+  }
   readonly access: {
     readonly dm: {
       readonly policy: DmPolicy
@@ -133,6 +139,7 @@ export const EnvSchema: z.ZodType<Env> = z.object({
   ),
   CLAUDE_CONFIG_DIR: optionalEnvString,
   HOME: optionalEnvString,
+  TZ: optionalEnvString,
 })
 
 const nonEmptyString = z.string().min(1, 'must not be empty')
@@ -191,6 +198,17 @@ export const FileConfigSchema: z.ZodType<FileConfig> = z.strictObject({
         .default('coffee'),
     })
     .prefault({}),
+  scheduler: z
+    .strictObject({
+      enabled: z.boolean().default(false),
+      timezone: z
+        .string()
+        .refine(isTimeZone, 'expected an IANA time zone such as Asia/Taipei')
+        .nullable()
+        .default(null),
+      maxTasksPerChannel: z.int().min(1).max(200).default(20),
+    })
+    .prefault({}),
   access: z
     .strictObject({
       dm: z
@@ -209,3 +227,11 @@ export const FileConfigSchema: z.ZodType<FileConfig> = z.strictObject({
     })
     .prefault({}),
 })
+
+function isTimeZone(value: string): boolean {
+  try {
+    return new Intl.DateTimeFormat('en', { timeZone: value }).resolvedOptions().timeZone !== ''
+  } catch {
+    return false
+  }
+}

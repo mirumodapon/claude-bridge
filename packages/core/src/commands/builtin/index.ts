@@ -10,6 +10,7 @@ import { modeCommand } from './mode-command.js'
 import { sessionCommands as conversationCommands } from './session-command.js'
 import { sessionCommands } from './session-commands.js'
 import { systemCommands } from './system-command.js'
+import { taskCommands } from './task-commands.js'
 import { usageCommand } from './usage-command.js'
 
 /** In the order /help and the platforms list them. */
@@ -24,6 +25,7 @@ export function builtinCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
     ...memberCommands(deps),
     ...dmCommands(deps),
     ...banCommands(deps),
+    ...taskCommands(deps),
     usageCommand(deps),
     helpCommand(deps),
   ]
