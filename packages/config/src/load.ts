@@ -69,6 +69,8 @@ export interface Config {
     readonly systemPrompt: string | null
     /** Record the bot's sessions so `claude --resume` lists them, as if started in the CLI. */
     readonly showInClaudeResume: boolean
+    /** Bot messages answered in a row in a channel before waiting for a person to speak. */
+    readonly botMessagesInARow: number
   }
   readonly limits: Limits
   readonly passthrough: {

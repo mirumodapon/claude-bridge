@@ -36,6 +36,8 @@ export interface ScopeRecord {
   readonly memory: boolean | null
   /** Whether replies end with `✅ 完成 · 5 秒 · $0.04`; null follows `defaults.footer`. */
   readonly showFooter: boolean | null
+  /** Bot messages answered in a row before waiting for a person; null follows `defaults.botMessagesInARow`. */
+  readonly botMessageLimit: number | null
   readonly allowFrom: readonly string[]
   readonly admins: readonly string[]
   readonly cwd: string | null
@@ -121,6 +123,22 @@ export interface ScopeRepository {
   list(): readonly ScopeRecord[]
 }
 
+export interface BanRecord {
+  readonly userId: string
+  readonly bannedBy: string
+  readonly bannedAt: number
+}
+
+export interface BanRepository {
+  /** Oldest first. */
+  list(): readonly BanRecord[]
+  has(userId: string): boolean
+  /** Keeps the first ban of a user. */
+  add(record: BanRecord): void
+  /** False when the user was not banned. */
+  remove(userId: string): boolean
+}
+
 export interface AccessRepository {
   get(): AccessRecord | undefined
   save(record: AccessRecord): void
@@ -169,6 +187,7 @@ export interface Database {
   readonly conversations: ConversationRepository
   readonly scopes: ScopeRepository
   readonly access: AccessRepository
+  readonly bans: BanRepository
   readonly turns: TurnRepository
   readonly audit: AuditRepository
   readonly pairing: PairingRepository

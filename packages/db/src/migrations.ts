@@ -109,6 +109,18 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE scopes ADD COLUMN show_footer INTEGER;
   `,
+  // 6: bot messages answered in a row before waiting for a person; null follows the default.
+  `
+  ALTER TABLE scopes ADD COLUMN bot_message_limit INTEGER;
+  `,
+  // 7: people the bot ignores everywhere (/ban).
+  `
+  CREATE TABLE bans (
+    user_id TEXT PRIMARY KEY NOT NULL,
+    banned_by TEXT NOT NULL,
+    banned_at INTEGER NOT NULL
+  );
+  `,
 ]
 
 /** Applies pending migrations in one transaction; a no-op when the schema is current. */

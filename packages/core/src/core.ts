@@ -5,13 +5,7 @@ import type { Config } from '@repo/config'
 import type { Database } from '@repo/db'
 
 import { issuePairingCode, randomPairingCode } from './access/pairing.js'
-import {
-  type AccessContext,
-  checkMessage,
-  isDirectMessage,
-  MAX_BOT_MESSAGES_IN_A_ROW,
-  resolveLevel,
-} from './access/policy.js'
+import { type AccessContext, checkMessage, isDirectMessage, resolveLevel } from './access/policy.js'
 import type { AgentFactory } from './agent/factory.js'
 import { parsePassthrough } from './agent/passthrough.js'
 import { markForResume } from './agent/resume-listing.js'
@@ -237,9 +231,17 @@ export function createCore(deps: CoreDeps): Core {
     }
   }
 
+  /** Banned people are ignored everywhere, without a reply (owners can't be banned). */
+  const isBanned = (userId: string): boolean =>
+    !config.owners.includes(userId) && db.bans.has(userId)
+
   const botStreaks = new Map<string, number>()
   const onMessage = (msg: IncomingMessage): void => {
     if (!isAccepting) return
+    if (isBanned(msg.author.id)) {
+      logger.debug({ ref: msg.ref, userId: msg.author.id }, 'message ignored: banned')
+      return
+    }
     const decision = checkMessage(msg, accessContextFor(msg.ref))
     if (!decision.allowed) {
       logger.debug(
@@ -252,7 +254,9 @@ export function createCore(deps: CoreDeps): Core {
     const key = sessionKey(msg.ref)
     if (msg.fromBot === true) {
       const streak = (botStreaks.get(key) ?? 0) + 1
-      if (streak > MAX_BOT_MESSAGES_IN_A_ROW) {
+      const limit =
+        db.scopes.get(scopeKey(msg.ref))?.botMessageLimit ?? config.defaults.botMessagesInARow
+      if (streak > limit) {
         logger.info(
           { ref: msg.ref, userId: msg.author.id },
           'bot message ignored: too many in a row',
@@ -339,13 +343,23 @@ export function createCore(deps: CoreDeps): Core {
         await adapter.start({
           onMessage,
           onCommand: (inv) => {
+            if (isBanned(inv.user.id)) {
+              logger.debug({ ref: inv.ref, userId: inv.user.id }, 'command ignored: banned')
+              return
+            }
             if (isAccepting) {
               void registry.handle(inv)
               return
             }
             void inv.reply(MESSAGES.shuttingDown, { ephemeral: true }).catch(() => undefined)
           },
-          onAction: (action) => void handleAction(action),
+          onAction: (action) => {
+            if (isBanned(action.user.id)) {
+              logger.debug({ userId: action.user.id }, 'button ignored: banned')
+              return
+            }
+            void handleAction(action)
+          },
         })
         await adapter.registerCommands(registry.set())
         logger.info({ platform: adapter.platform }, 'adapter started')

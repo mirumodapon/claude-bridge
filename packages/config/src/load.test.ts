@@ -61,6 +61,7 @@ describe('loadConfig', () => {
           allowBots: false,
           systemPrompt: null,
           showInClaudeResume: true,
+          botMessagesInARow: 5,
         },
         limits: {
           maxWarmSessions: 8,

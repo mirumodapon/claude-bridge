@@ -110,7 +110,7 @@ Claude 修改檔案、執行指令之前要不要先問你。
 | `/coffee channel mention <on\|off>` | Owner | `on`：要 @bot 才回應（預設）；`off`：頻道裡每則訊息都交給 Claude |
 | `/coffee channel memory <on\|off\|default>` | Owner | 是否讓 Claude 讀寫 Claude Code 的記憶；`default` 照 `config.yaml` 的 `defaults.memory`（預設開） |
 | `/coffee channel footer <on\|off\|default>` | Owner | 回答最後是否顯示「✅ 完成 · 5 秒 · $0.04」；`default` 照 `config.yaml` 的 `defaults.footer` |
-| `/coffee channel bots <on\|off>` | Owner | 是否回應其他 bot 與 app 的訊息（預設 `off`），見[存取控制](./access#其他-bot-與-app) |
+| `/coffee channel bots <on\|off> [limit]` | Owner | 是否回應其他 bot 與 app 的訊息（預設 `off`）。`limit`：連續回應幾則 bot 訊息後要等有人發言（1–100，不填照 `config.yaml`，預設 5）。見[存取控制](./access#其他-bot-與-app) |
 
 ## member：誰能用這個頻道
 
@@ -137,6 +137,16 @@ Claude 修改檔案、執行指令之前要不要先問你。
 | `/coffee dm allow <user>` | Owner | 允許某人私訊 bot |
 | `/coffee dm remove <user>` | Owner | 取消某人的私訊權限 |
 | `/coffee dm pair <code>` | Owner | 核准陌生人私訊時收到的 6 碼驗證碼 |
+
+## ban：完全無視的人
+
+被 ban 的人（或 bot），bot 會直接無視他在**所有頻道和私訊**的訊息、指令和按鈕，不會有任何回應。即使他在使用者名單或 Admin 名單上也一樣。Owner 不能被 ban。
+
+| 指令 | 身分 | 用途 |
+|---|---|---|
+| `/coffee ban add <user>` | Owner | ban 一個人或 bot |
+| `/coffee ban remove <user>` | Owner | 解除 ban |
+| `/coffee ban list` | Owner | 查看被 ban 的人 |
 
 ## 不是 bot 指令的東西
 

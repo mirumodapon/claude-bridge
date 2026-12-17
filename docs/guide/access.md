@@ -62,8 +62,10 @@ bot 預設只聽 Owner 的。這頁說明怎麼開放頻道、讓其他人使用
 ```
 
 - 其他 bot **一定要 @bot 或回覆 bot** 的訊息才會被回應，即使頻道設了 `channel mention off`。這是為了避免兩個 bot 互相回覆停不下來
-- 連續 5 則 bot 訊息之後，要等有人發言，才會再回應 bot
-- bot 一律以 User 身分處理，不受使用者名單限制，但也不能用管理指令
+- 連續 5 則 bot 訊息之後，要等有人發言，才會再回應 bot。數量可以用 `/coffee channel bots on 10` 這樣設定（1–100），預設值在 `config.yaml` 的 `defaults.botMessagesInARow`
+- bot 一律以 User 身分處理，不能用管理指令（就算被加進 Admin 名單也一樣）
+- 頻道有使用者名單時，bot 也要在名單上才會被回應：用 `/coffee member add @某個bot` 加入。名單是空的時候，所有 bot 都可以
+- 不想理某個 bot，可以用 `/coffee ban add @某個bot`，見[ban](./commands#ban-完全無視的人)
 - 私訊一律不接受其他 bot
 - 只對開放的頻道有效；`/coffee channel bots off` 關閉
 - **Telegram**：Telegram 不會把其他 bot 的訊息送給 bot，所以這個設定在 Telegram 上沒有作用

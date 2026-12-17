@@ -26,6 +26,15 @@ export const MESSAGES = {
   botsOn: (limit: number): string =>
     `之後其他 bot 與 app @bot 或回覆 bot 時也會回應（連續 ${limit} 則 bot 訊息後，要等有人發言才會再回應 bot）。`,
   botsOff: '之後不回應其他 bot 與 app 的訊息。',
+  banned: (userId: string): string =>
+    `已 ban ${userId}：bot 會無視他在所有頻道與私訊的訊息、指令和按鈕。`,
+  unbanned: (userId: string): string => `已解除 ${userId} 的 ban。`,
+  notBanned: (userId: string): string => `${userId} 沒有被 ban。`,
+  banOwnerRefused: 'Owner 不能被 ban。',
+  banList: (userIds: readonly string[]): string =>
+    userIds.length === 0
+      ? '目前沒有人被 ban。'
+      : `被 ban 的人：\n${userIds.map((id) => `- ${id}`).join('\n')}`,
   memoryOn:
     '🧠 之後 Claude 會讀寫 Claude Code 的記憶（和電腦上的 claude 共用），從新的 session 開始。',
   memoryOff: '之後不使用 Claude Code 的記憶，從新的 session 開始。',

@@ -1,4 +1,5 @@
 import type { CommandSpec } from '../spec.js'
+import { banCommands } from './ban-commands.js'
 import { channelCommands } from './channel-commands.js'
 import { cwdCommands } from './cwd-command.js'
 import type { BuiltinCommandDeps } from './deps.js'
@@ -22,6 +23,7 @@ export function builtinCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
     ...channelCommands(deps),
     ...memberCommands(deps),
     ...dmCommands(deps),
+    ...banCommands(deps),
     usageCommand(deps),
     helpCommand(deps),
   ]
