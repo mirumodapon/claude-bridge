@@ -1,6 +1,11 @@
 import { TestLogger } from '@repo/core'
 import { describe, expect, it } from 'vitest'
-import { type GateContext, type GateMessage, toIncomingMessage } from './gate.js'
+import {
+  type GateContext,
+  type GateMessage,
+  type ReferencedMessage,
+  toIncomingMessage,
+} from './gate.js'
 import { RecentIds } from './recent-ids.js'
 
 const BOT_ID = '999'
@@ -21,12 +26,25 @@ function message(overrides: Partial<GateMessage> = {}): GateMessage {
   }
 }
 
+function referenced(overrides: Partial<ReferencedMessage> = {}): ReferencedMessage {
+  return {
+    id: 'old',
+    authorId: '7',
+    authorName: 'Bob',
+    isAuthorBot: false,
+    content: 'the build is red',
+    createdAt: new Date(1000),
+    attachmentNames: [],
+    ...overrides,
+  }
+}
+
 function context(overrides: Partial<GateContext> = {}): GateContext {
   return {
     botUserId: BOT_ID,
     recentIds: new RecentIds(200),
     logger: new TestLogger(),
-    fetchMessageAuthorId: () => Promise.resolve(null),
+    fetchReferencedMessage: () => Promise.resolve(null),
     ...overrides,
   }
 }
@@ -103,38 +121,52 @@ describe('toIncomingMessage', () => {
     })
   })
 
-  it('treats a reply to a recently sent bot message as addressed without fetching', async () => {
+  it('treats a reply to a recently sent bot message as addressed even if the lookup finds nothing', async () => {
     const recentIds = new RecentIds(200)
     recentIds.add('bot-msg')
-    let fetches = 0
 
     const result = await toIncomingMessage(
       message({ referencedMessageId: 'bot-msg' }),
-      context({
-        recentIds,
-        fetchMessageAuthorId: () => {
-          fetches += 1
-          return Promise.resolve(null)
-        },
-      }),
+      context({ recentIds }),
     )
 
     expect(result?.addressedToBot).toBe(true)
-    expect(fetches).toBe(0)
+    expect(result).not.toHaveProperty('replyTo')
   })
 
-  it('fetches the referenced message when it is not in the recent set', async () => {
-    const fromBot = await toIncomingMessage(
+  it('passes the replied-to message on and marks replies to the bot as addressed', async () => {
+    const toBot = await toIncomingMessage(
       message({ referencedMessageId: 'old' }),
-      context({ fetchMessageAuthorId: () => Promise.resolve(BOT_ID) }),
+      context({
+        fetchReferencedMessage: () =>
+          Promise.resolve(referenced({ authorId: BOT_ID, isAuthorBot: true })),
+      }),
     )
-    const fromHuman = await toIncomingMessage(
-      message({ referencedMessageId: 'old' }),
-      context({ fetchMessageAuthorId: () => Promise.resolve('7') }),
+    const toHuman = await toIncomingMessage(
+      message({ referencedMessageId: 'old', content: `<@${BOT_ID}> why?` }),
+      context({ fetchReferencedMessage: () => Promise.resolve(referenced()) }),
     )
 
-    expect(fromBot?.addressedToBot).toBe(true)
-    expect(fromHuman?.addressedToBot).toBe(false)
+    expect(toBot?.addressedToBot).toBe(true)
+    expect(toBot?.replyTo).toMatchObject({ fromSelf: true })
+    expect(toBot?.replyTo).not.toHaveProperty('fromBot')
+    expect(toHuman?.addressedToBot).toBe(true)
+    expect(toHuman?.replyTo).toEqual({
+      messageId: 'old',
+      author: { id: 'discord:7', name: 'Bob' },
+      text: 'the build is red',
+      sentAt: new Date(1000),
+      attachmentNames: [],
+    })
+  })
+
+  it('does not treat a reply to someone else as addressed', async () => {
+    const result = await toIncomingMessage(
+      message({ referencedMessageId: 'old' }),
+      context({ fetchReferencedMessage: () => Promise.resolve(referenced()) }),
+    )
+
+    expect(result?.addressedToBot).toBe(false)
   })
 
   it('treats a failed reference lookup as not addressed', async () => {
@@ -142,10 +174,11 @@ describe('toIncomingMessage', () => {
 
     const result = await toIncomingMessage(
       message({ referencedMessageId: 'gone' }),
-      context({ logger, fetchMessageAuthorId: () => Promise.reject(new Error('404')) }),
+      context({ logger, fetchReferencedMessage: () => Promise.reject(new Error('404')) }),
     )
 
     expect(result?.addressedToBot).toBe(false)
+    expect(result).not.toHaveProperty('replyTo')
     expect(logger.entries.some((entry) => entry.level === 'debug')).toBe(true)
   })
 })

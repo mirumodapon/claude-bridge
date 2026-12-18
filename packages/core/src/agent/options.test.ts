@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest'
 
 import type { SessionData } from '../session/session.js'
 import { testConfig } from '../testing/test-config.js'
-import { buildQueryOptions } from './options.js'
+import {
+  type BridgeTools,
+  READ_HISTORY_TOOL,
+  SEND_FILE_TOOL,
+  buildQueryOptions,
+} from './options.js'
 
 const session = (overrides: Partial<SessionData> = {}): SessionData => ({
   key: 'discord:g1:c1',
@@ -28,6 +33,7 @@ const scope = (overrides: Partial<ScopeRecord> = {}): ScopeRecord => ({
   memory: null,
   showFooter: null,
   botMessageLimit: null,
+  chatHistory: null,
   allowFrom: [],
   admins: [],
   cwd: null,
@@ -150,5 +156,68 @@ describe('buildQueryOptions', () => {
 
     expect(JSON.stringify(options.systemPrompt)).toContain('Answer briefly.')
     expect(JSON.stringify(options.systemPrompt)).toContain('Chat-only mode')
+  })
+})
+
+const withBridge = (
+  s: SessionData,
+  sc: ScopeRecord | undefined,
+  canReadHistory: boolean,
+  yaml = '',
+) => {
+  const requested: BridgeTools[] = []
+  const options = buildQueryOptions({
+    config: testConfig(yaml),
+    scope: sc,
+    session: s,
+    canUseTool: () => Promise.resolve({ behavior: 'deny', message: 'test' }),
+    bridgeServer: (tools) => {
+      requested.push(tools)
+      return { type: 'stdio', command: 'bridge' }
+    },
+    canReadHistory,
+  })
+  return { options, requested }
+}
+
+describe('buildQueryOptions bridge tools', () => {
+  it('offers chat history in chat-only channels too, without asking', () => {
+    const { options, requested } = withBridge(session(), scope(), true)
+
+    expect(requested).toEqual([{ sendFile: false, readHistory: true }])
+    expect(options.mcpServers).toHaveProperty('bridge')
+    expect(options.allowedTools).toContain(READ_HISTORY_TOOL)
+    expect(options.allowedTools).not.toContain(SEND_FILE_TOOL)
+    expect(JSON.stringify(options.systemPrompt)).toContain('read_chat_history')
+  })
+
+  it('offers send_file in workspaces and history only where the platform and setting allow', () => {
+    const workspace = scope({ cwd: '/srv/app' })
+
+    expect(withBridge(session(), workspace, false).requested).toEqual([
+      { sendFile: true, readHistory: false },
+    ])
+    expect(
+      withBridge(session(), scope({ cwd: '/srv/app', chatHistory: false }), true).requested,
+    ).toEqual([{ sendFile: true, readHistory: false }])
+    expect(
+      withBridge(session(), workspace, true, 'defaults:\n  chatHistory: false\n').requested,
+    ).toEqual([{ sendFile: true, readHistory: false }])
+    expect(
+      withBridge(
+        session(),
+        scope({ cwd: '/srv/app', chatHistory: true }),
+        true,
+        'defaults:\n  chatHistory: false\n',
+      ).requested,
+    ).toEqual([{ sendFile: true, readHistory: true }])
+  })
+
+  it('starts no bridge server when no bridge tool applies', () => {
+    const { options, requested } = withBridge(session(), scope({ chatHistory: false }), true)
+
+    expect(requested).toEqual([])
+    expect(options).not.toHaveProperty('mcpServers')
+    expect(JSON.stringify(options.systemPrompt)).not.toContain('read_chat_history')
   })
 })

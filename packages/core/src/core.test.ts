@@ -2,9 +2,10 @@ import { type Database, openDatabase, type ScopeRecord } from '@repo/db'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { type CommandInvocation, commandPath } from './commands/spec.js'
+import { READ_HISTORY_TOOL } from './agent/options.js'
 import { createCore } from './core.js'
-import type { ConversationRef, IncomingMessage } from './platform.js'
-import { FakeAdapter } from './testing/fake-adapter.js'
+import type { ChatMessage, ConversationRef, IncomingMessage } from './platform.js'
+import { FakeAdapter, type FakeAdapterOptions } from './testing/fake-adapter.js'
 import { FakeAgent, type FakeAgentScript } from './testing/fake-agent.js'
 import { FakeClock } from './testing/fake-clock.js'
 import { sdkInit, sdkResult, sdkTextDelta } from './testing/sdk-messages.js'
@@ -37,6 +38,7 @@ const enabledScope = (overrides: Partial<ScopeRecord> = {}): ScopeRecord => ({
   memory: null,
   showFooter: null,
   botMessageLimit: null,
+  chatHistory: null,
   allowFrom: [],
   admins: [],
   cwd: null,
@@ -45,6 +47,14 @@ const enabledScope = (overrides: Partial<ScopeRecord> = {}): ScopeRecord => ({
   defaultModel: null,
   loadProjectSettings: null,
   ...overrides,
+})
+
+const quoteBy = (authorId: string): ChatMessage => ({
+  messageId: 'q1',
+  author: { id: authorId, name: 'Bob' },
+  text: 'the build is red',
+  sentAt: new Date(0),
+  attachmentNames: [],
 })
 
 const databases: Database[] = []
@@ -58,9 +68,10 @@ async function setup(
   db = openDatabase(':memory:'),
   clock = new FakeClock(1_000),
   yaml = '',
+  adapterOptions: FakeAdapterOptions = {},
 ) {
   databases.push(db)
-  const adapter = new FakeAdapter()
+  const adapter = new FakeAdapter(adapterOptions)
   const agent = new FakeAgent(scripts)
   const logger = new TestLogger()
   const core = createCore({
@@ -153,6 +164,7 @@ describe('createCore message routing', () => {
       'channel bots',
       'channel memory',
       'channel footer',
+      'channel history',
       'member list',
       'member add',
       'member remove',
@@ -269,6 +281,68 @@ describe('createCore message routing', () => {
     adapter.emitMessage(message({ messageId: 'again' }))
     await flush()
     expect(agent.queries).toHaveLength(1)
+  })
+
+  it('shows Claude the replied-to message, unless a banned person wrote it', async () => {
+    const { adapter, db, agent } = await setup([
+      [
+        [sdkInit(), sdkResult('success')],
+        [sdkInit(), sdkResult('success')],
+      ],
+    ])
+    db.scopes.upsert(enabledScope())
+    await run(adapter, 'ban add', { user: 'discord:troll' }, 'discord:owner')
+    adapter.emitMessage(message({ replyTo: quoteBy('discord:u2') }))
+    await flush()
+    adapter.emitMessage(message({ messageId: 'm2', replyTo: quoteBy('discord:troll') }))
+    await flush()
+
+    const [first, second] = agent.queries[0]?.received ?? []
+    expect(JSON.stringify(first)).toContain('the build is red')
+    expect(JSON.stringify(second)).not.toContain('the build is red')
+  })
+
+  it('lets owners turn chat history on and off per channel', async () => {
+    const history = [
+      {
+        messageId: 'h1',
+        author: { id: 'discord:u2', name: 'Bob' },
+        text: 'earlier',
+        sentAt: new Date(0),
+        attachmentNames: [],
+      },
+    ]
+    const { adapter, db, agent } = await setup(
+      [[[sdkInit(), sdkResult('success')]], [[sdkInit(), sdkResult('success')]]],
+      undefined,
+      undefined,
+      '',
+      { history },
+    )
+    db.scopes.upsert(enabledScope())
+
+    adapter.emitMessage(message())
+    await flush()
+    const [off] = await run(adapter, 'channel history', { state: 'off' }, 'discord:owner')
+    adapter.emitMessage(message({ messageId: 'm2' }))
+    await flush()
+
+    expect(agent.queries[0]?.params.options.allowedTools).toContain(READ_HISTORY_TOOL)
+    expect(db.scopes.get('discord:g1:c1')?.chatHistory).toBe(false)
+    expect(off?.text).toContain('不會讀取')
+    expect(agent.queries[1]?.params.options.allowedTools).not.toContain(READ_HISTORY_TOOL)
+    expect(await run(adapter, 'channel show', {}, 'discord:owner')).toEqual([
+      expect.objectContaining({ text: expect.stringContaining('**聊天記錄**：不讀取') }),
+    ])
+  })
+
+  it('says when the platform cannot read chat history', async () => {
+    const { adapter } = await setup()
+
+    const [reply] = await run(adapter, 'channel history', { state: 'on' }, 'discord:owner')
+
+    expect(reply?.text).toContain('Telegram')
+    expect(reply?.ephemeral).toBe(true)
   })
 
   it('hides the done line in channels that turn the footer off', async () => {

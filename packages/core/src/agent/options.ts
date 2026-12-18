@@ -21,12 +21,26 @@ export interface QueryOptionsInput {
   readonly scope: ScopeRecord | undefined
   readonly session: SessionData
   readonly canUseTool: CanUseTool
-  /** In-process MCP server with the bridge's own tools, only offered in workspace scopes. */
-  readonly bridgeServer?: McpServerConfig
+  /** Builds the in-process MCP server with the bridge's own tools that apply here. */
+  readonly bridgeServer?: (tools: BridgeTools) => McpServerConfig
+  /** Whether the platform can read a chat's earlier messages. */
+  readonly canReadHistory?: boolean
+}
+
+/** The bridge's own tools: send_file needs a working directory, read_chat_history the setting. */
+export interface BridgeTools {
+  readonly sendFile: boolean
+  readonly readHistory: boolean
 }
 
 export const BRIDGE_SERVER_NAME = 'bridge'
 export const SEND_FILE_TOOL = 'mcp__bridge__send_file'
+export const READ_HISTORY_TOOL = 'mcp__bridge__read_chat_history'
+
+/** Whether Claude may read the chat's earlier messages here. */
+export function chatHistoryEnabled(config: Config, scope: ScopeRecord | undefined): boolean {
+  return scope?.chatHistory ?? config.defaults.chatHistory
+}
 
 export function workingDirectoryOf(
   session: SessionData,
@@ -79,23 +93,34 @@ export function buildQueryOptions(input: QueryOptionsInput): Options {
   const workspaceTools = [...(scope?.allowedTools ?? config.defaults.allowedTools)]
   const autoAllowed = workspaceTools.filter((tool) => READ_ONLY_TOOLS.has(tool))
   const loadProjectSettings = scope?.loadProjectSettings ?? config.defaults.loadProjectSettings
+  const bridgeTools: BridgeTools = {
+    sendFile: !isChatOnly,
+    readHistory: input.canReadHistory === true && chatHistoryEnabled(config, scope),
+  }
+  const bridgeServer =
+    input.bridgeServer && (bridgeTools.sendFile || bridgeTools.readHistory)
+      ? input.bridgeServer(bridgeTools)
+      : undefined
+  const bridgeAllowed = bridgeServer
+    ? [
+        ...(bridgeTools.sendFile ? [SEND_FILE_TOOL] : []),
+        ...(bridgeTools.readHistory ? [READ_HISTORY_TOOL] : []),
+      ]
+    : []
 
   return {
     cwd: cwd ?? config.chatSandboxDir,
     model: session.model,
     permissionMode: session.permissionMode,
     tools: isChatOnly ? chatOffered : workspaceTools,
-    allowedTools: isChatOnly
-      ? chatTools
-      : [...autoAllowed, ...(input.bridgeServer ? [SEND_FILE_TOOL] : [])],
-    ...(!isChatOnly && input.bridgeServer
-      ? { mcpServers: { [BRIDGE_SERVER_NAME]: input.bridgeServer } }
-      : {}),
+    allowedTools: [...(isChatOnly ? chatTools : autoAllowed), ...bridgeAllowed],
+    ...(bridgeServer ? { mcpServers: { [BRIDGE_SERVER_NAME]: bridgeServer } } : {}),
     systemPrompt: buildSystemPrompt({
       platform: session.ref.platform,
       isChatOnly,
       scopeInstructions: scope?.systemPrompt ?? config.defaults.systemPrompt,
       hasMemory: memoryDir !== null,
+      hasChatHistory: bridgeServer !== undefined && bridgeTools.readHistory,
     }),
     settings:
       memoryDir === null

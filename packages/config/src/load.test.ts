@@ -63,6 +63,7 @@ describe('loadConfig', () => {
           systemPrompt: null,
           showInClaudeResume: true,
           botMessagesInARow: 5,
+          chatHistory: true,
         },
         limits: {
           maxWarmSessions: 8,
@@ -76,6 +77,7 @@ describe('loadConfig', () => {
           maxBudgetUsdPerTurn: 5,
           attachmentMaxBytes: 25 * 1024 * 1024,
           sessionRetentionDays: 3,
+          chatHistoryMaxMessages: 50,
         },
         passthrough: { enabled: true, prefix: '!', allow: [] },
         commands: { name: 'coffee' },

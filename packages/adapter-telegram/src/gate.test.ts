@@ -94,6 +94,34 @@ describe('toIncomingMessage', () => {
     expect(toIncomingMessage(message({ replyToAuthorId: 7 }), BOT)?.addressedToBot).toBe(false)
   })
 
+  it("passes the replied-to message on, marking the bot's own and anonymous ones", () => {
+    const reply = {
+      id: 5,
+      author: { id: 7, name: 'Bob', isBot: false },
+      text: 'the build is red',
+      createdAt: AT,
+      attachmentNames: ['log.txt'],
+    }
+
+    expect(toIncomingMessage(message({ replyTo: reply }), BOT)?.replyTo).toEqual({
+      messageId: '5',
+      author: { id: 'telegram:7', name: 'Bob' },
+      text: 'the build is red',
+      sentAt: AT,
+      attachmentNames: ['log.txt'],
+    })
+    expect(
+      toIncomingMessage(
+        message({ replyTo: { ...reply, author: { id: 999, name: 'Claude', isBot: true } } }),
+        BOT,
+      )?.replyTo,
+    ).toMatchObject({ fromSelf: true })
+    expect(
+      toIncomingMessage(message({ replyTo: { ...reply, author: null } }), BOT)?.replyTo?.author,
+    ).toEqual({ id: 'anonymous', name: 'anonymous' })
+    expect(toIncomingMessage(message(), BOT)).not.toHaveProperty('replyTo')
+  })
+
   it('keeps the forum topic on the ref', () => {
     const incoming = toIncomingMessage(
       message({ location: { chatId: -100, chatType: 'supergroup', topicId: 5 } }),

@@ -29,6 +29,25 @@ export interface AttachmentRef {
   fetch(): Promise<Buffer>
 }
 
+/** An earlier chat message shown to Claude: the one being replied to, or one read from history. */
+export interface ChatMessage {
+  readonly messageId: string
+  readonly author: UserRef
+  readonly text: string
+  readonly sentAt: Date
+  readonly attachmentNames: readonly string[]
+  /** Sent by another bot or app. */
+  readonly fromBot?: boolean
+  /** Sent by this bot. */
+  readonly fromSelf?: boolean
+}
+
+export interface HistoryQuery {
+  readonly limit: number
+  /** Only messages older than this one; omitted for the most recent. */
+  readonly beforeMessageId?: string
+}
+
 export interface IncomingMessage {
   readonly ref: ConversationRef
   readonly messageId: string
@@ -39,6 +58,8 @@ export interface IncomingMessage {
   readonly receivedAt: Date
   /** Sent by another bot or app. Adapters never pass on this bot's own messages. */
   readonly fromBot?: boolean
+  /** The message this one replies to, when the platform says so. */
+  readonly replyTo?: ChatMessage
 }
 
 export interface PlatformCapabilities {
@@ -110,6 +131,11 @@ export interface PlatformAdapter {
   ask(ref: ConversationRef, prompt: AskPrompt, signal: AbortSignal): Promise<AskAnswer>
   notify(ref: ConversationRef, text: string): Promise<void>
   sendFile(ref: ConversationRef, file: OutgoingFile, caption?: string): Promise<void>
+  /**
+   * Earlier messages of a chat, oldest first, without the bot's pending replies. Absent where the
+   * platform cannot read history (Telegram).
+   */
+  readHistory?(ref: ConversationRef, query: HistoryQuery): Promise<readonly ChatMessage[]>
   /** Registers the root command with every command under it. */
   registerCommands(commands: CommandSet): Promise<void>
 }

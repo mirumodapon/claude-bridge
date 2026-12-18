@@ -116,5 +116,28 @@ export function channelCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
     },
   })
 
-  return [show, on, off, mention, bots, memory, footer]
+  const history = defineCommand({
+    ...base,
+    name: 'history',
+    description: '是否讓 Claude 自己讀取這個聊天室之前的訊息（例如「總結上面的討論」）',
+    args: z.object({
+      state: z.enum(ON_OFF_DEFAULT).describe('on：可以讀；off：不能讀；default：照 config.yaml'),
+    }),
+    async handler(ctx, args) {
+      const setting = args.state === 'default' ? null : args.state === 'on'
+      store.saveScope({ ...store.scope(ctx), chatHistory: setting })
+      // The tool list is fixed when Claude starts: restart an idle one so the change applies now.
+      const session = deps.sessions.get(ctx.ref)
+      const appliesNow = session.state === 'cold' || session.hibernate()
+      const isOn = setting ?? deps.config.defaults.chatHistory
+      const text = !isOn
+        ? MESSAGES.historyOff(appliesNow)
+        : deps.sessions.canReadHistory(ctx.ref)
+          ? MESSAGES.historyOn(appliesNow)
+          : MESSAGES.historyUnsupported
+      await ctx.reply(text, { ephemeral: true })
+    },
+  })
+
+  return [show, on, off, mention, bots, memory, footer, history]
 }

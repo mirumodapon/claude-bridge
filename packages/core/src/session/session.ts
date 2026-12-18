@@ -18,7 +18,9 @@ import type { UserContent } from '../attachments/prepare.js'
 import type {
   AskAnswer,
   AskPrompt,
+  ChatMessage,
   ConversationRef,
+  HistoryQuery,
   IncomingMessage,
   OutgoingFile,
 } from '../platform.js'
@@ -108,11 +110,16 @@ export interface RendererFactory {
   notify(ref: ConversationRef, text: string): Promise<void>
   ask(ref: ConversationRef, prompt: AskPrompt, signal: AbortSignal): Promise<AskAnswer>
   sendFile(ref: ConversationRef, file: OutgoingFile, caption?: string): Promise<void>
+  readHistory?(ref: ConversationRef, query: HistoryQuery): Promise<readonly ChatMessage[]>
 }
 
 export type SendFileResult =
   | { readonly ok: true; readonly path: string }
   | { readonly ok: false; readonly reason: NotSendable | 'no_turn' | 'platform_error' }
+
+export type ReadHistoryResult =
+  | { readonly ok: true; readonly messages: readonly ChatMessage[] }
+  | { readonly ok: false; readonly reason: 'no_turn' | 'unsupported' | 'platform_error' }
 
 export type PermissionDecision = 'allow' | 'allow_session' | 'deny' | 'timeout' | 'by_rule'
 
@@ -388,6 +395,22 @@ export class Session {
       return { ok: true, path: checked.value }
     } catch (error) {
       turn.log.error({ err: error, path: checked.value }, 'sending file failed')
+      return { ok: false, reason: 'platform_error' }
+    }
+  }
+
+  /** Reads earlier messages where the current turn was asked (read_chat_history). */
+  async readHistory(query: HistoryQuery): Promise<ReadHistoryResult> {
+    const turn = this.#turn
+    if (!turn) return { ok: false, reason: 'no_turn' }
+    const platform = this.#deps.platform
+    if (platform.readHistory === undefined) return { ok: false, reason: 'unsupported' }
+    try {
+      const messages = await platform.readHistory(turn.msg.ref, query)
+      turn.log.info({ count: messages.length, before: query.beforeMessageId }, 'chat history read')
+      return { ok: true, messages }
+    } catch (error) {
+      turn.log.error({ err: error }, 'reading chat history failed')
       return { ok: false, reason: 'platform_error' }
     }
   }

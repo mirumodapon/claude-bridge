@@ -38,6 +38,8 @@ export interface ScopeRecord {
   readonly showFooter: boolean | null
   /** Bot messages answered in a row before waiting for a person; null follows `defaults.botMessagesInARow`. */
   readonly botMessageLimit: number | null
+  /** Whether Claude may read the chat's earlier messages; null follows `defaults.chatHistory`. */
+  readonly chatHistory: boolean | null
   readonly allowFrom: readonly string[]
   readonly admins: readonly string[]
   readonly cwd: string | null

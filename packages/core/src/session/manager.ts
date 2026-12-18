@@ -7,7 +7,13 @@ import { z } from 'zod'
 
 import { projectDirFor } from '../agent/claude-home.js'
 import type { AgentFactory } from '../agent/factory.js'
-import { BRIDGE_SERVER_NAME, buildQueryOptions, workingDirectoryOf } from '../agent/options.js'
+import {
+  BRIDGE_SERVER_NAME,
+  type BridgeTools,
+  buildQueryOptions,
+  workingDirectoryOf,
+} from '../agent/options.js'
+import { formatChatHistory } from '../agent/prompt.js'
 import { DENIED_NO_TURN } from '../agent/permission.js'
 import { type ConversationRef, scopeKey, sessionKey } from '../platform.js'
 import type { Clock } from '../shared/clock.js'
@@ -71,29 +77,99 @@ export const channelRef = (ref: ConversationRef): ConversationRef => ({
 const SEND_FILE_DESCRIPTION =
   'Send a file from the working directory to the chat as an attachment, for example a generated report, image or patch. The bot refuses its own configuration, database and secret files.'
 
-function bridgeServerFor(holder: { session?: Session }): ReturnType<typeof createSdkMcpServer> {
+const READ_HISTORY_DESCRIPTION =
+  'Read earlier messages of this chat, oldest first, including ones not addressed to you. Use it when the user refers to something said in the chat that you have not seen. Returns at most `limit` messages before `before_message_id` (default: the most recent); pass the returned oldest_id to page further back.'
+
+const DEFAULT_HISTORY_LIMIT = 20
+
+const HISTORY_ERRORS: Readonly<Record<'no_turn' | 'unsupported' | 'platform_error', string>> = {
+  no_turn: 'Chat history can only be read while answering a message.',
+  unsupported: 'This platform does not let bots read chat history.',
+  platform_error: 'The chat platform refused or failed the request; try again later.',
+}
+
+interface BridgeServerDeps {
+  readonly holder: { session?: Session }
+  readonly tools: BridgeTools
+  readonly maxHistory: number
+  /** Drops messages of people the bot ignores (/coffee ban). */
+  readonly isBanned: (userId: string) => boolean
+}
+
+/** What read_chat_history answers: the chat's messages, without those of banned people. */
+export async function readHistoryTool(
+  session: Pick<Session, 'readHistory'> | undefined,
+  args: { readonly limit?: number | undefined; readonly before_message_id?: string | undefined },
+  deps: Pick<BridgeServerDeps, 'maxHistory' | 'isBanned'>,
+): Promise<{ readonly text: string; readonly isError: boolean }> {
+  if (!session) return { text: HISTORY_ERRORS.no_turn, isError: true }
+  const result = await session.readHistory({
+    limit: Math.min(args.limit ?? DEFAULT_HISTORY_LIMIT, deps.maxHistory),
+    ...(args.before_message_id === undefined ? {} : { beforeMessageId: args.before_message_id }),
+  })
+  if (!result.ok) return { text: HISTORY_ERRORS[result.reason], isError: true }
+  const visible = result.messages.filter((msg) => !deps.isBanned(msg.author.id))
+  return { text: formatChatHistory(visible), isError: false }
+}
+
+function bridgeServerFor(deps: BridgeServerDeps): ReturnType<typeof createSdkMcpServer> {
+  const { holder, tools, maxHistory, isBanned } = deps
   return createSdkMcpServer({
     name: BRIDGE_SERVER_NAME,
     version: '1.0.0',
     tools: [
-      tool(
-        'send_file',
-        SEND_FILE_DESCRIPTION,
-        {
-          path: z.string().min(1).describe('Absolute path of the file to send'),
-          caption: z.string().max(1000).optional().describe('Short message shown with the file'),
-        },
-        async (args) => {
-          const result = holder.session
-            ? await holder.session.sendFile(args.path, args.caption)
-            : ({ ok: false, reason: 'no_turn' } as const)
-          return result.ok
-            ? { content: [{ type: 'text', text: `Sent ${result.path} to the chat.` }] }
-            : { content: [{ type: 'text', text: `Not sent: ${result.reason}.` }], isError: true }
-        },
-      ),
+      ...(tools.readHistory
+        ? [
+            tool(
+              'read_chat_history',
+              READ_HISTORY_DESCRIPTION,
+              {
+                limit: z
+                  .int()
+                  .min(1)
+                  .max(maxHistory)
+                  .optional()
+                  .describe(
+                    `How many messages to read, 1-${maxHistory} (default ${Math.min(DEFAULT_HISTORY_LIMIT, maxHistory)})`,
+                  ),
+                before_message_id: z
+                  .string()
+                  .min(1)
+                  .optional()
+                  .describe('Read messages older than this message id'),
+              },
+              async (args) => {
+                const result = await readHistoryTool(holder.session, args, { maxHistory, isBanned })
+                return {
+                  content: [{ type: 'text', text: result.text }],
+                  ...(result.isError ? { isError: true } : {}),
+                }
+              },
+            ),
+          ]
+        : []),
+      ...(tools.sendFile ? [sendFileTool(holder)] : []),
     ],
   })
+}
+
+function sendFileTool(holder: { session?: Session }) {
+  return tool(
+    'send_file',
+    SEND_FILE_DESCRIPTION,
+    {
+      path: z.string().min(1).describe('Absolute path of the file to send'),
+      caption: z.string().max(1000).optional().describe('Short message shown with the file'),
+    },
+    async (args) => {
+      const result = holder.session
+        ? await holder.session.sendFile(args.path, args.caption)
+        : ({ ok: false, reason: 'no_turn' } as const)
+      return result.ok
+        ? { content: [{ type: 'text', text: `Sent ${result.path} to the chat.` }] }
+        : { content: [{ type: 'text', text: `Not sent: ${result.reason}.` }], isError: true }
+    },
+  )
 }
 
 export class SessionManager {
@@ -104,6 +180,11 @@ export class SessionManager {
   constructor(deps: SessionManagerDeps) {
     this.#deps = deps
     this.#gate = new TurnGate(deps.config.limits.maxConcurrentTurns)
+  }
+
+  /** Whether the chat's platform lets the bot read earlier messages (not Telegram). */
+  canReadHistory(ref: ConversationRef): boolean {
+    return this.#deps.platformFor(ref).readHistory !== undefined
   }
 
   get runningTurns(): number {
@@ -270,7 +351,14 @@ export class SessionManager {
             holder.session
               ? holder.session.requestPermission(toolName, input, options.signal)
               : Promise.resolve({ behavior: 'deny', message: DENIED_NO_TURN }),
-          bridgeServer: bridgeServerFor(holder),
+          bridgeServer: (tools) =>
+            bridgeServerFor({
+              holder,
+              tools,
+              maxHistory: config.limits.chatHistoryMaxMessages,
+              isBanned: (userId) => !config.owners.includes(userId) && db.bans.has(userId),
+            }),
+          canReadHistory: this.canReadHistory(current.ref),
         }),
       onChange: (snapshot) => {
         this.#persist(snapshot)

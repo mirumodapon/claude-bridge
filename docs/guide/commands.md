@@ -110,6 +110,7 @@ Claude 修改檔案、執行指令之前要不要先問你，詳見[工作目錄
 | `/coffee channel mention <on\|off>` | Owner | `on`：要 @bot 才回應（預設）；`off`：頻道裡每則訊息都交給 Claude |
 | `/coffee channel memory <on\|off\|default>` | Owner | 是否讓 Claude 讀寫 Claude Code 的記憶；`default` 照 `config.yaml` 的 `defaults.memory`（預設開） |
 | `/coffee channel footer <on\|off\|default>` | Owner | 回答最後是否顯示「✅ 完成 · 5 秒 · $0.04」；`default` 照 `config.yaml` 的 `defaults.footer` |
+| `/coffee channel history <on\|off\|default>` | Owner | 是否讓 Claude 自己讀取聊天室之前的訊息（[說明](./usage#讓-claude-看聊天室裡的其他訊息)）；`default` 照 `defaults.chatHistory` |
 | `/coffee channel bots <on\|off> [limit]` | Owner | 是否回應其他 bot 與 app 的訊息（預設 `off`）。`limit`：連續回應幾則 bot 訊息後要等有人發言（1–100，不填照 `config.yaml`，預設 5）。見[存取控制](./access#其他-bot-與-app) |
 
 ## member：誰能用這個頻道

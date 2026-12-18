@@ -3,8 +3,10 @@ import type {
   AdapterHandlers,
   AskAnswer,
   AskPrompt,
+  ChatMessage,
   ConnectionStatus,
   ConversationRef,
+  HistoryQuery,
   IncomingMessage,
   OutgoingFile,
   TurnAction,
@@ -73,6 +75,8 @@ export interface FakeNotification {
 export interface FakeAdapterOptions {
   readonly platform?: Platform
   readonly capabilities?: Partial<PlatformCapabilities>
+  /** The chat's earlier messages; without it the adapter cannot read history, like Telegram. */
+  readonly history?: readonly ChatMessage[]
 }
 
 export class FakeAdapter implements PlatformAdapter {
@@ -85,10 +89,22 @@ export class FakeAdapter implements PlatformAdapter {
   #commands: readonly CommandSpec[] = []
   #root = ''
   #handlers: AdapterHandlers | null = null
+  readonly historyQueries: { ref: ConversationRef; query: HistoryQuery }[] = []
+  readonly readHistory?: (
+    ref: ConversationRef,
+    query: HistoryQuery,
+  ) => Promise<readonly ChatMessage[]>
 
   constructor(options: FakeAdapterOptions = {}) {
     this.platform = options.platform ?? 'discord'
     this.capabilities = { ...DEFAULT_CAPABILITIES, ...options.capabilities }
+    const history = options.history
+    if (history !== undefined) {
+      this.readHistory = (ref, query) => {
+        this.historyQueries.push({ ref, query })
+        return Promise.resolve(history.slice(-query.limit))
+      }
+    }
   }
 
   get isStarted(): boolean {

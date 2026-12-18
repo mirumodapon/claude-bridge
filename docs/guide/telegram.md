@@ -73,5 +73,6 @@ Telegram 的指令選單只有 `/coffee` 一個。子指令和參數直接寫在
 
 - **沒有「只有你看得到」的訊息**：在群組執行 `/coffee channel show`、`/coffee status` 這類指令時，回覆會改成私訊給你。如果你從沒私訊過 bot（Telegram 不允許 bot 主動私訊陌生人），就直接回在群組。建議先私訊 bot 一次
 - **檔案大小**：Telegram 只讓 bot 下載 20 MB 以內的檔案
+- **不能讀聊天記錄**：Telegram 不開放 bot 讀取之前的訊息，`/coffee channel history` 在這裡沒有作用。想讓 Claude 看某則訊息，回覆那則訊息再叫 bot
 - bot 離線期間收到的訊息，啟動時會略過，不會補回
 - bot 重新啟動後，舊訊息上的按鈕會失效

@@ -72,6 +72,8 @@ export interface FileConfig {
     readonly systemPrompt: string | null
     readonly showInClaudeResume: boolean
     readonly botMessagesInARow: number
+    /** Let Claude read the chat's earlier messages; per channel: /coffee channel history */
+    readonly chatHistory: boolean
   }
   readonly limits: {
     readonly maxWarmSessions: number
@@ -85,6 +87,8 @@ export interface FileConfig {
     readonly maxBudgetUsdPerTurn: number
     readonly attachmentMaxBytes: number
     readonly sessionRetentionDays: number
+    /** Most messages Claude may read from the chat in one call. */
+    readonly chatHistoryMaxMessages: number
   }
   readonly passthrough: {
     readonly enabled: boolean
@@ -166,6 +170,7 @@ export const FileConfigSchema: z.ZodType<FileConfig> = z.strictObject({
       systemPrompt: z.string().min(1).max(4000).nullable().default(null),
       showInClaudeResume: z.boolean().default(true),
       botMessagesInARow: z.int().min(1).max(100).default(5),
+      chatHistory: z.boolean().default(true),
     })
     .prefault({}),
   limits: z
@@ -181,6 +186,7 @@ export const FileConfigSchema: z.ZodType<FileConfig> = z.strictObject({
       maxBudgetUsdPerTurn: z.number().positive().default(5),
       attachmentMaxBytes: positiveInt.default(25 * MEBIBYTE),
       sessionRetentionDays: z.int().min(0).default(3),
+      chatHistoryMaxMessages: z.int().min(1).max(100).default(50),
     })
     .prefault({}),
   passthrough: z
