@@ -41,7 +41,7 @@
 
 | 狀況 | 原因與解法 |
 |---|---|
-| 每次都失敗，log 提到登入、認證、401 | Claude Code 沒有登入方式。本機執行時先執行 `claude` 登入，或在 `.env` 填 `ANTHROPIC_API_KEY`；Docker 見[登入方式](./docker#_3-claude-的登入方式) |
+| 每次都失敗，log 提到登入、認證、401 | Claude Code 沒有登入方式。本機執行時先執行 `claude` 登入，或在 `.env` 填 `ANTHROPIC_API_KEY`；Docker 見[登入方式](./docker#_3-claude-的登入方式)，systemd 服務見[登入方式](./systemd#claude-的登入方式) |
 | 改完 `.env` 還是一樣 | 要重新啟動 bot |
 | 「已達單一回合的費用上限，已停止。」 | 單一回合超過 `limits.maxBudgetUsdPerTurn`，視需要調高 |
 | 「似乎卡住了」 | Claude 長時間沒有進展，按 **中斷** 或 `/coffee stop`，再換個方式提問 |
@@ -92,6 +92,16 @@
 | 時間差了好幾個小時 | 時區不對。在 `config.yaml` 設定 `scheduler.timezone`，例如 `Asia/Taipei` |
 | 時間到了沒有執行 | 頻道已經關閉，或建立的人已經不能使用這個頻道、被 ban 了。log 會記錄 `task skipped` |
 | 執行到一半停住 | 需要權限確認但沒人按。設定排程的頻道建議用 `acceptEdits` 或 `auto` 模式，或讓任務只做不需要確認的事 |
+
+## systemd 服務相關
+
+| 狀況 | 原因與解法 |
+|---|---|
+| 安裝腳本說 `node is not on PATH` | 用 nvm 時，先執行 `source ~/.nvm/nvm.sh` 再執行腳本。不要用 `sudo` 執行腳本，root 沒有你的 nvm |
+| 安裝腳本警告 `claude-bridge cannot use ...` | `config.yaml` 裡的目錄 `claude-bridge` 沒有權限。改用 `/var/lib/claude-bridge` 底下的目錄，或照[工作目錄](./systemd#工作目錄)開放權限 |
+| 啟動失敗，log 提到 `config.yaml` 或 `.env` 讀不到 | 檔案權限被改掉了。執行 `sudo chown root:claude-bridge /etc/claude-bridge/{config.yaml,.env}` 和 `sudo chmod 640 /etc/claude-bridge/{config.yaml,.env}` |
+| `/coffee cwd set` 成功，但 Claude 說沒有權限修改檔案 | 目錄在 `workspaceRoots` 底下，但 `claude-bridge` 不能寫入，照[工作目錄](./systemd#工作目錄)開放權限 |
+| 改了設定沒有效果 | 改 `/etc/claude-bridge` 的檔案，不是 repo 裡的 `config.yaml`。改完要 `sudo systemctl restart claude-bridge` |
 
 ## Docker 相關
 

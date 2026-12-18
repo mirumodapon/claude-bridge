@@ -41,7 +41,7 @@ Also, messages from banned users are logged as `message ignored: banned`, and wh
 
 | Symptom | Cause and fix |
 |---|---|
-| Every turn fails, and the log mentions login, authentication or 401 | Claude Code has no way to sign in. When running locally, run `claude` and sign in first, or set `ANTHROPIC_API_KEY` in `.env`. For Docker, see [How Claude signs in](./docker#_3-how-claude-signs-in) |
+| Every turn fails, and the log mentions login, authentication or 401 | Claude Code has no way to sign in. When running locally, run `claude` and sign in first, or set `ANTHROPIC_API_KEY` in `.env`. For Docker, see [How Claude signs in](./docker#_3-how-claude-signs-in); for the systemd service, see [How Claude signs in](./systemd#how-claude-signs-in) |
 | Nothing changes after editing `.env` | You need to restart the bot |
 | 「已達單一回合的費用上限，已停止。」 ("Reached the cost limit for a single turn; stopped.") | The turn exceeded `limits.maxBudgetUsdPerTurn`. Raise it if needed |
 | 「似乎卡住了」 ("seems stuck") | Claude made no progress for a long time. Press **中斷** (Stop) or run `/coffee stop`, then try asking a different way |
@@ -92,6 +92,16 @@ Also, messages from banned users are logged as `message ignored: banned`, and wh
 | Times are off by several hours | Wrong time zone. Set `scheduler.timezone` in `config.yaml`, for example `Asia/Taipei` |
 | Nothing happens at the scheduled time | The channel was closed, or the person who created the task can no longer use the channel or was banned. The log shows `task skipped` |
 | A task stops halfway | It's waiting on a permission prompt nobody answered. Use `acceptEdits` or `auto` mode in channels with schedules, or keep tasks to things that don't need a prompt |
+
+## systemd service
+
+| Symptom | Cause and fix |
+|---|---|
+| The install script says `node is not on PATH` | With nvm, run `source ~/.nvm/nvm.sh` before the script. Don't run the script with `sudo`: root doesn't have your nvm |
+| The install script warns `claude-bridge cannot use ...` | `claude-bridge` has no access to a directory in `config.yaml`. Use a directory under `/var/lib/claude-bridge`, or grant access as in [Workspaces](./systemd#workspaces) |
+| Startup fails and the log says it can't read `config.yaml` or `.env` | The file permissions changed. Run `sudo chown root:claude-bridge /etc/claude-bridge/{config.yaml,.env}` and `sudo chmod 640 /etc/claude-bridge/{config.yaml,.env}` |
+| `/coffee cwd set` works, but Claude says it can't edit files | The directory is under `workspaceRoots`, but `claude-bridge` can't write to it. Grant access as in [Workspaces](./systemd#workspaces) |
+| Changed settings have no effect | Edit the files in `/etc/claude-bridge`, not the `config.yaml` in the repository, then run `sudo systemctl restart claude-bridge` |
 
 ## Docker
 

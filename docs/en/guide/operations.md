@@ -2,48 +2,7 @@
 
 ## Running with systemd
 
-Without Docker, you can use systemd to start the bot at boot and restart it if it crashes. The steps below use a user service: the bot runs as your account and uses your Claude Code login.
-
-1. Follow [Getting started](./getting-started) to make sure `pnpm start` works, then stop it with `Ctrl+C`
-2. Find the full path to node:
-
-   ```sh
-   which node
-   ```
-
-3. Create `~/.config/systemd/user/claude-bridge.service`, replacing the two paths with yours:
-
-   ```ini
-   [Unit]
-   Description=Claude Chat Bridge
-   After=network-online.target
-
-   [Service]
-   WorkingDirectory=/home/you/claude-chat-bridge
-   ExecStart=/home/you/.nvm/versions/node/v26.0.0/bin/node --env-file=.env --enable-source-maps apps/bot/dist/index.js
-   Restart=on-failure
-   RestartSec=5
-   KillSignal=SIGTERM
-   TimeoutStopSec=50
-
-   [Install]
-   WantedBy=default.target
-   ```
-
-4. Enable and start it:
-
-   ```sh
-   systemctl --user daemon-reload
-   systemctl --user enable --now claude-bridge
-   loginctl enable-linger "$USER"   # keep running after you log out
-   ```
-
-| Task | Command |
-|---|---|
-| Check status | `systemctl --user status claude-bridge` |
-| View logs | `journalctl --user -u claude-bridge -f` |
-| Restart | `systemctl --user restart claude-bridge` |
-| Stop | `systemctl --user stop claude-bridge` |
+See [Running with systemd](./systemd): an install script registers the bot as a service that runs as its own account, `claude-bridge`. You can also run it as a user service under your own account.
 
 ## Stopping and restarting
 
@@ -66,17 +25,19 @@ pnpm build
 # then restart the bot
 ```
 
+If you registered the service with the install script, run `deploy/systemd/install.sh` again after `git pull`. It rebuilds the program and restarts the service.
+
 If the database schema changed, it is upgraded automatically at startup. If the database is newer than the code (for example after switching back to an older version), the bot refuses to start so it doesn't damage your data.
 
 ## Backups
 
 Data to keep:
 
-| Data | Location (running locally) | Location (Docker) |
-|---|---|---|
-| Configuration | `.env`, `config.yaml` | Same |
-| Database: channel permissions, sessions, costs, audit log | `data/bridge.db` | volume `bridge-data` |
-| Claude Code's conversation transcripts | `~/.claude/projects/` | volume `claude-home` |
+| Data | Location (running locally) | Location (systemd service) | Location (Docker) |
+|---|---|---|---|
+| Configuration | `.env`, `config.yaml` | `/etc/claude-bridge/` | Same as running locally |
+| Database: channel permissions, sessions, costs, audit log | `data/bridge.db` | `/var/lib/claude-bridge/data/bridge.db` | volume `bridge-data` |
+| Claude Code's conversation transcripts | `~/.claude/projects/` | `/var/lib/claude-bridge/.claude/projects/` | volume `claude-home` |
 
 The database is SQLite. The simplest backup is to stop the bot and copy the whole `data/` folder. To back up without downtime, use `sqlite3 data/bridge.db ".backup bridge-backup.db"`.
 
