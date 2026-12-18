@@ -33,6 +33,7 @@ bot 預設只聽 Owner 的，所有頻道都是關閉的。這頁說明怎麼開
 | 不用 @bot，每則訊息都交給 Claude | `/coffee channel mention off` |
 | 回答最後不顯示「✅ 完成 · 時間 · 費用」 | `/coffee channel footer off` |
 | 不讓 Claude 讀寫記憶 | `/coffee channel memory off` |
+| 不讓 Claude 讀取聊天記錄 | `/coffee channel history off` |
 | 關閉頻道 | `/coffee channel off` |
 
 ## 決定誰能用

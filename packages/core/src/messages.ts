@@ -75,6 +75,12 @@ export const MESSAGES = {
   memoryOff: '之後不使用 Claude Code 的記憶，從新的 session 開始。',
   footerOn: '之後回答最後會顯示「✅ 完成 · 時間 · 費用」。',
   footerOff: '之後回答最後不顯示完成列（只有回答本身）。',
+  historyOn: (appliesNow: boolean): string =>
+    `📜 Claude 需要時可以讀取這個聊天室之前的訊息${appliesNow ? '，下一則訊息開始生效' : '，這次回答結束後的下一次啟動生效'}。`,
+  historyOff: (appliesNow: boolean): string =>
+    `之後 Claude 不會讀取聊天記錄${appliesNow ? '' : '（這次回答結束後的下一次啟動生效）'}；回覆某則訊息時，那則訊息仍會一起傳給 Claude。`,
+  historyUnsupported:
+    '已設定，但這個平台不讓 bot 讀取聊天記錄（Telegram）。回覆某則訊息時，那則訊息仍會一起傳給 Claude。',
   projectSettingsOn: '之後會讀取專案裡的 CLAUDE.md 與 .claude/ 設定，並從新的 session 開始。',
   projectSettingsOff: '之後不讀取專案設定，並從新的 session 開始。',
   forbidden: '你沒有使用這個指令的權限。',

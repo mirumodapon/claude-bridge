@@ -65,6 +65,7 @@ describe('toGateMessage', () => {
       text: '@bot hi',
       entities: [{ type: 'mention', offset: 0, length: 4 }],
       replyToAuthorId: null,
+      replyTo: null,
       attachments: [],
       createdAt: new Date(1_800_000_000_000),
     })
@@ -90,14 +91,35 @@ describe('toGateMessage', () => {
   })
 
   it('records who an explicit reply answers, but not the forum topic root', () => {
+    const bot = { id: 999, is_bot: true, first_name: 'Claude' }
+    expect(toGateMessage(message({ reply_to_message: { from: bot } }), DEPS).replyToAuthorId).toBe(
+      999,
+    )
     expect(
-      toGateMessage(message({ reply_to_message: { from: { id: 999 } } }), DEPS).replyToAuthorId,
-    ).toBe(999)
+      toGateMessage(message({ reply_to_message: { from: bot, forum_topic_created: {} } }), DEPS)
+        .replyToAuthorId,
+    ).toBeNull()
+  })
+
+  it('keeps the replied-to message, but not the forum topic root', () => {
+    const replied = {
+      message_id: 5,
+      date: 2,
+      from: { id: 7, is_bot: false, first_name: 'Bob' },
+      caption: 'the build is red',
+      document: { file_id: 'd', file_unique_id: 'ud', file_name: 'log.txt' },
+    }
+
+    expect(toGateMessage(message({ reply_to_message: replied }), DEPS).replyTo).toEqual({
+      id: 5,
+      author: { id: 7, name: 'Bob', isBot: false },
+      text: 'the build is red',
+      createdAt: new Date(2000),
+      attachmentNames: ['log.txt'],
+    })
     expect(
-      toGateMessage(
-        message({ reply_to_message: { from: { id: 999 }, forum_topic_created: {} } }),
-        DEPS,
-      ).replyToAuthorId,
+      toGateMessage(message({ reply_to_message: { ...replied, forum_topic_created: {} } }), DEPS)
+        .replyTo,
     ).toBeNull()
   })
 

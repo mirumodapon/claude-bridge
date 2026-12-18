@@ -33,6 +33,7 @@ Once it's open, you can adjust:
 | Send every message to Claude without needing @bot | `/coffee channel mention off` |
 | Hide the `✅ 完成 · 時間 · 費用` ("done · time · cost") line at the end of replies | `/coffee channel footer off` |
 | Stop Claude from reading and writing memory | `/coffee channel memory off` |
+| Stop Claude from reading the chat history | `/coffee channel history off` |
 | Close the channel | `/coffee channel off` |
 
 ## Deciding who can use it

@@ -291,8 +291,16 @@ export function createCore(deps: CoreDeps): Core {
   }
 
   const botStreaks = new Map<string, number>()
-  const onMessage = (msg: IncomingMessage): void => {
+  /** Quoted messages from people the bot ignores are not shown to Claude either. */
+  const withoutBannedQuote = (msg: IncomingMessage): IncomingMessage => {
+    if (msg.replyTo === undefined || !isBanned(msg.replyTo.author.id)) return msg
+    const { replyTo: _hidden, ...rest } = msg
+    return rest
+  }
+
+  const onMessage = (received: IncomingMessage): void => {
     if (!isAccepting) return
+    const msg = withoutBannedQuote(received)
     if (isBanned(msg.author.id)) {
       logger.debug({ ref: msg.ref, userId: msg.author.id }, 'message ignored: banned')
       return

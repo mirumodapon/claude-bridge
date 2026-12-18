@@ -96,6 +96,7 @@ Unknown keys are rejected, so typos don't go unnoticed.
 | `allowBots` | `false` | Whether channels opened **from now on** respond to other bots. For channels already set up, use `/coffee channel bots` |
 | `systemPrompt` | `null` | Standing instructions for channels that haven't set their own with `/coffee system set` |
 | `botMessagesInARow` | `5` | In channels that allow other bots, how many bot messages in a row the bot answers before waiting for a human to speak (1–100). Change it per channel with `/coffee channel bots on <count>` |
+| `chatHistory` | `true` | Let Claude read the chat's earlier messages when it needs to (Discord and Slack; Telegram can't). Change it per channel with `/coffee channel history`. A replied-to message is always passed to Claude |
 | `showInClaudeResume` | `true` | Also list the bot's conversations in `claude --resume` on your computer. See [Continuing a chat conversation on your computer](./sessions#continuing-a-chat-conversation-on-your-computer) |
 
 Every channel setting has a default here. `memory`, `footer`, `systemPrompt`, `model`, `permissionMode` and `loadProjectSettings` use these values whenever the channel hasn't set its own. `requireMention` and `allowBots` are fixed when the channel is first set up. Whether a channel is open has no default: an Owner always has to open it with `/coffee channel on`, so the bot doesn't start answering in every channel the moment it starts.
@@ -116,6 +117,7 @@ All times are in milliseconds.
 | `maxTurns` | `100` | Maximum rounds of tool calls Claude can make within one turn |
 | `maxBudgetUsdPerTurn` | `5` | Cost limit for a single turn (USD) |
 | `attachmentMaxBytes` | `26214400` (25 MB) | Maximum attachment size |
+| `chatHistoryMaxMessages` | `50` | The most chat messages Claude reads at a time (1–100); it pages further back when it needs older ones |
 | `sessionRetentionDays` | `3` | Sessions idle for more than this many days are removed from the list automatically; the channel that used it starts a new conversation on its next message. `0` means never remove. Claude Code's conversation transcript files are not deleted |
 
 ### `passthrough`: Claude Code commands

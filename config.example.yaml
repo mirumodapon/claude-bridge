@@ -35,6 +35,8 @@ defaults:
   showInClaudeResume: true
   # Bot messages answered in a row before waiting for a person; per channel: /coffee channel bots on <n>
   botMessagesInARow: 5
+  # Let Claude read the chat's earlier messages (Discord, Slack); per channel: /coffee channel history
+  chatHistory: true
 
 limits:
   maxWarmSessions: 8
@@ -49,6 +51,8 @@ limits:
   attachmentMaxBytes: 26214400
   # Sessions idle this many days are removed from /coffee session list (0 = keep)
   sessionRetentionDays: 3
+  # Most chat messages Claude reads in one go
+  chatHistoryMaxMessages: 50
 
 passthrough:
   enabled: true

@@ -73,5 +73,6 @@ To specify a user, use their numeric ID (`/coffee member add 12345678`). Telegra
 
 - **No "only you can see this" messages**: when you run commands like `/coffee channel show` or `/coffee status` in a group, the reply is sent to you as a DM instead. If you've never DMed the bot (Telegram doesn't let bots message strangers first), the reply goes to the group. DM the bot once beforehand to avoid this
 - **File size**: Telegram only lets bots download files up to 20 MB
+- **No chat history**: Telegram doesn't let bots read earlier messages, so `/coffee channel history` has no effect here. To show Claude a message, reply to it and address the bot
 - Messages received while the bot was offline are skipped on startup, not caught up
 - After the bot restarts, buttons on old messages stop working

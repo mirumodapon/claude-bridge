@@ -138,6 +138,10 @@ export const MIGRATIONS: readonly string[] = [
   CREATE INDEX tasks_scope_key_idx ON tasks (scope_key);
   CREATE INDEX tasks_next_run_at_idx ON tasks (next_run_at);
   `,
+  // 9: whether Claude may read the chat's earlier messages; null follows defaults.chatHistory.
+  `
+  ALTER TABLE scopes ADD COLUMN chat_history INTEGER;
+  `,
 ]
 
 /** Applies pending migrations in one transaction; a no-op when the schema is current. */

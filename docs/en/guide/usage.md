@@ -41,6 +41,20 @@ Also:
 
 See the [command reference](./commands) for every command.
 
+## Letting Claude see other messages in the chat
+
+Normally Claude only receives messages addressed to it. To let it take other messages in the chat into account, you have two options:
+
+- **Reply to that message and @mention the bot**: the replied-to message (author, time, text, attachment names) goes to Claude along with yours. For example, reply to an error a teammate pasted and write `@Claude what's wrong here?`. This works on Discord and Telegram; Slack has no "reply to a message" feature, so use the option below there.
+- **Just ask it to look at the conversation**: for example `@Claude summarise the discussion above` or `@Claude tidy up the deploy steps Alice posted earlier`. Claude reads the chat's recent messages itself (up to 50 at a time, and it can page further back), reading only what it needs.
+
+Things to know about reading chat history:
+
+- Discord and Slack support it. **Telegram doesn't let bots read chat history**, so use replies there.
+- In a thread it reads the thread; in a channel it reads the channel.
+- It reads messages from people who didn't @mention the bot. Messages from [banned](./access#ban-ignoring-someone-completely) people are never passed to Claude.
+- To stop Claude from reading chat history: `/coffee channel history off` (replies still work). The default for all channels is `defaults.chatHistory` in `config.yaml`.
+
 ## Sending files to Claude
 
 Attach files directly to your message:

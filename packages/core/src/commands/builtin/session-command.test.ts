@@ -36,6 +36,7 @@ const scope = (ref: ConversationRef, overrides: Partial<ScopeRecord> = {}): Scop
   memory: null,
   showFooter: null,
   botMessageLimit: null,
+  chatHistory: null,
   allowFrom: [],
   admins: [],
   cwd: null,

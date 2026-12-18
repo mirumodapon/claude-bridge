@@ -1,4 +1,4 @@
-import type { AttachmentRef, IncomingMessage } from '@repo/core'
+import type { AttachmentRef, ChatMessage, IncomingMessage } from '@repo/core'
 import { type ChatLocation, toConversationRef, toCoreUserId } from './conversation.js'
 
 export interface TextEntity {
@@ -26,8 +26,36 @@ export interface GateMessage {
   readonly entities: readonly TextEntity[]
   /** Author of the message this one explicitly replies to. */
   readonly replyToAuthorId: number | null
+  /** The message this one replies to, shown to Claude with it. */
+  readonly replyTo?: GateReply | null
   readonly attachments: readonly AttachmentRef[]
   readonly createdAt: Date
+}
+
+export interface GateReply {
+  readonly id: number
+  /** Null for messages sent on behalf of a channel or an anonymous admin. */
+  readonly author: GateAuthor | null
+  readonly text: string
+  readonly createdAt: Date
+  readonly attachmentNames: readonly string[]
+}
+
+const ANONYMOUS_AUTHOR = 'anonymous'
+
+function toChatMessage(reply: GateReply, bot: BotIdentity): ChatMessage {
+  const author = reply.author
+  const isSelf = author?.id === bot.id
+  return {
+    messageId: String(reply.id),
+    author: author
+      ? { id: toCoreUserId(author.id), name: author.name }
+      : { id: ANONYMOUS_AUTHOR, name: ANONYMOUS_AUTHOR },
+    text: reply.text,
+    sentAt: reply.createdAt,
+    attachmentNames: reply.attachmentNames,
+    ...(isSelf ? { fromSelf: true } : author?.isBot === true ? { fromBot: true } : {}),
+  }
 }
 
 export interface BotIdentity {
@@ -63,6 +91,7 @@ export function toIncomingMessage(message: GateMessage, bot: BotIdentity): Incom
     addressedToBot: isAddressed,
     receivedAt: message.createdAt,
     ...(author.isBot ? { fromBot: true } : {}),
+    ...(message.replyTo ? { replyTo: toChatMessage(message.replyTo, bot) } : {}),
   }
 }
 

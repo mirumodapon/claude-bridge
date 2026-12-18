@@ -38,6 +38,8 @@ export interface Limits {
   readonly attachmentMaxBytes: number
   /** Sessions idle this many days are removed from the list (0 keeps them forever). */
   readonly sessionRetentionDays: number
+  /** Most messages Claude may read from the chat in one call. */
+  readonly chatHistoryMaxMessages: number
 }
 
 export interface Config {
@@ -71,6 +73,8 @@ export interface Config {
     readonly showInClaudeResume: boolean
     /** Bot messages answered in a row in a channel before waiting for a person to speak. */
     readonly botMessagesInARow: number
+    /** Let Claude read the chat's earlier messages (where the platform allows it). */
+    readonly chatHistory: boolean
   }
   readonly limits: Limits
   readonly passthrough: {

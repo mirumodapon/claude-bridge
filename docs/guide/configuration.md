@@ -96,6 +96,7 @@ chatSandboxDir: /home/you/.cache/claude-bridge/sandbox
 | `allowBots` | `false` | **之後開放**的頻道是否回應其他 bot，已設定的頻道用 `/coffee channel bots` 改 |
 | `systemPrompt` | `null` | 沒有用 `/coffee system set` 設定自己指示的頻道，使用這段固定指示 |
 | `botMessagesInARow` | `5` | 開放其他 bot 的頻道，連續回應幾則 bot 訊息後要等有人發言（1–100），每個頻道可以用 `/coffee channel bots on <數量>` 改 |
+| `chatHistory` | `true` | 讓 Claude 需要時自己讀取聊天室之前的訊息（Discord、Slack；Telegram 不支援），每個頻道可以用 `/coffee channel history` 改。回覆某則訊息時，那則訊息一律會交給 Claude |
 | `showInClaudeResume` | `true` | 讓電腦上的 `claude --resume` 清單也列出 bot 的對話。見[在電腦上繼續聊天室的對話](./sessions#在電腦上繼續聊天室的對話) |
 
 每個頻道設定都有預設值：`memory`、`footer`、`systemPrompt`、`model`、`permissionMode`、`loadProjectSettings` 在頻道沒有自己設定時隨時套用這裡的值；`requireMention`、`allowBots` 在頻道第一次被設定時決定。頻道開放與否沒有預設值，一律要 Owner 用 `/coffee channel on` 開放，避免 bot 一啟動就回應所有頻道。
@@ -116,6 +117,7 @@ chatSandboxDir: /home/you/.cache/claude-bridge/sandbox
 | `maxTurns` | `100` | 單一回合內 Claude 最多的工具呼叫輪數 |
 | `maxBudgetUsdPerTurn` | `5` | 單一回合的費用上限（美元） |
 | `attachmentMaxBytes` | `26214400`（25 MB） | 附件大小上限 |
+| `chatHistoryMaxMessages` | `50` | Claude 一次最多讀幾則聊天記錄（1–100），要更早的訊息時會再往前翻 |
 | `sessionRetentionDays` | `3` | 閒置超過這麼多天的 session 自動從清單刪除，佔用它的頻道下一則訊息會開始新對話。`0` 表示永不刪除。Claude Code 的對話紀錄檔不會被刪除 |
 
 ### `passthrough`：Claude Code 指令

@@ -3,6 +3,7 @@ import {
   type AdapterHandlers,
   type AskAnswer,
   type AskPrompt,
+  type ChatMessage,
   type Clock,
   type CommandInvocation,
   type CommandSet,
@@ -11,6 +12,7 @@ import {
   splitCommandPath,
   type ConnectionStatus,
   type ConversationRef,
+  type HistoryQuery,
   type IdGenerator,
   type Logger,
   type OutgoingFile,
@@ -31,6 +33,7 @@ import { type CommandShape, describeCommandArgs } from './command-schema.js'
 import { createCommandReplier } from './command-reply.js'
 import { toConversationRef, toCoreUserId, toSlackTarget } from './conversation.js'
 import { toIncomingMessage } from './gate.js'
+import { readSlackHistory } from './history.js'
 import { usageHint } from './manifest.js'
 import { MESSAGES } from './messages.js'
 import { toSlackMrkdwn } from './mrkdwn.js'
@@ -236,6 +239,29 @@ class SlackAdapter implements PlatformAdapter {
       )
     } catch (error) {
       throw new AppError('PLATFORM_API', 'failed to upload file', { cause: error })
+    }
+  }
+
+  async readHistory(ref: ConversationRef, query: HistoryQuery): Promise<readonly ChatMessage[]> {
+    const identity = this.#identity
+    if (!identity) throw new AppError('INVALID_STATE', 'slack adapter is not started')
+    const conversations = this.#web.conversations
+    try {
+      return await readSlackHistory(
+        {
+          history: (args) => conversations.history(args),
+          replies: (args) => conversations.replies(args),
+        },
+        toSlackTarget(ref),
+        query,
+        {
+          botUserId: identity.botUserId,
+          ...(identity.botId === undefined ? {} : { botId: identity.botId }),
+          userName: (userId) => this.#users.name(userId),
+        },
+      )
+    } catch (error) {
+      throw new AppError('PLATFORM_API', 'failed to read chat history', { cause: error })
     }
   }
 

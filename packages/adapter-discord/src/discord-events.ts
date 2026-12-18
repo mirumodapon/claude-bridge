@@ -2,7 +2,7 @@ import type { Channel, Message, User } from 'discord.js'
 import { MessageType } from 'discord.js'
 import { type AttachmentDeps, toAttachmentRef } from './attachments.js'
 import type { ChannelLocation } from './conversation.js'
-import type { GateMessage } from './gate.js'
+import type { GateMessage, ReferencedMessage } from './gate.js'
 
 export function toChannelLocation(
   guildId: string | null,
@@ -36,6 +36,19 @@ export function toGateMessage(message: Message, deps: AttachmentDeps): GateMessa
       ),
     ),
     createdAt: message.createdAt,
+  }
+}
+
+/** A message shown to Claude as context; mentions are written as @names. */
+export function toReferencedMessage(message: Message): ReferencedMessage {
+  return {
+    id: message.id,
+    authorId: message.author.id,
+    authorName: message.member?.displayName ?? userDisplayName(message.author),
+    isAuthorBot: message.author.bot,
+    content: message.cleanContent,
+    createdAt: message.createdAt,
+    attachmentNames: [...message.attachments.values()].map((attachment) => attachment.name),
   }
 }
 

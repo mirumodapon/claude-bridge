@@ -5,7 +5,7 @@ import {
   toFileSources,
 } from './attachments.js'
 import type { ChatLocation, ChatType } from './conversation.js'
-import type { GateMessage, TextEntity } from './gate.js'
+import type { GateMessage, GateReply, TextEntity } from './gate.js'
 
 /** The parts of a Telegram user the adapter reads; a grammy `User` fits this shape. */
 export interface TelegramUser {
@@ -39,10 +39,17 @@ export interface TelegramMessage extends TelegramMessageLocation, MediaFields {
   readonly caption?: string
   readonly entities?: readonly TelegramEntity[]
   readonly caption_entities?: readonly TelegramEntity[]
-  readonly reply_to_message?: {
-    readonly from?: { readonly id: number }
-    readonly forum_topic_created?: unknown
-  }
+  readonly reply_to_message?: TelegramRepliedMessage
+}
+
+/** The message a reply points at, as Telegram includes it in the update. */
+export interface TelegramRepliedMessage extends MediaFields {
+  readonly message_id?: number
+  readonly date?: number
+  readonly from?: TelegramUser
+  readonly text?: string
+  readonly caption?: string
+  readonly forum_topic_created?: unknown
 }
 
 const MS_PER_SECOND = 1000
@@ -73,6 +80,19 @@ export function messageEntities(message: TelegramMessage): readonly TextEntity[]
   }))
 }
 
+function toGateReply(reply: TelegramRepliedMessage): GateReply | null {
+  if (reply.message_id === undefined || reply.date === undefined) return null
+  return {
+    id: reply.message_id,
+    author: reply.from
+      ? { id: reply.from.id, name: displayName(reply.from), isBot: reply.from.is_bot }
+      : null,
+    text: reply.text ?? reply.caption ?? '',
+    createdAt: new Date(reply.date * MS_PER_SECOND),
+    attachmentNames: toFileSources(reply).map((source) => source.name),
+  }
+}
+
 export function toGateMessage(message: TelegramMessage, deps: AttachmentDeps): GateMessage {
   const author = message.from
   const reply = message.reply_to_message
@@ -86,6 +106,7 @@ export function toGateMessage(message: TelegramMessage, deps: AttachmentDeps): G
     text: messageText(message),
     entities: messageEntities(message),
     replyToAuthorId,
+    replyTo: reply && reply.forum_topic_created === undefined ? toGateReply(reply) : null,
     attachments: toFileSources(message).map((source) => toAttachmentRef(source, deps)),
     createdAt: new Date(message.date * MS_PER_SECOND),
   }

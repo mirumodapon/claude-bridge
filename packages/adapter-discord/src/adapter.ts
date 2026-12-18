@@ -3,6 +3,7 @@ import {
   type AdapterHandlers,
   type AskAnswer,
   type AskPrompt,
+  type ChatMessage,
   type Clock,
   type CommandInvocation,
   type CommandSet,
@@ -10,6 +11,7 @@ import {
   commandPath,
   type ConnectionStatus,
   type ConversationRef,
+  type HistoryQuery,
   type IdGenerator,
   type Logger,
   type OutgoingFile,
@@ -39,8 +41,13 @@ import { toCommandData, toReceivedPath } from './command-options.js'
 import { createCommandReplier } from './command-reply.js'
 import { targetChannelId, toConversationRef, toCoreUserId } from './conversation.js'
 import { type DiscordChannel, createDiscordChannel } from './discord-io.js'
-import { toChannelLocation, toGateMessage, userDisplayName } from './discord-events.js'
-import { toIncomingMessage } from './gate.js'
+import {
+  toChannelLocation,
+  toGateMessage,
+  toReferencedMessage,
+  userDisplayName,
+} from './discord-events.js'
+import { type ReferencedMessage, toChatMessage, toIncomingMessage } from './gate.js'
 import { RecentIds } from './recent-ids.js'
 import { SAFETY_MARGIN_CHARS, createLiveRenderer } from './renderer.js'
 import { type TurnButtonPress, handleTurnPress } from './turn-action.js'
@@ -67,6 +74,7 @@ export const DISCORD_CAPABILITIES: PlatformCapabilities = {
 const READY_TIMEOUT_MS = 30_000
 const REST_TIMEOUT_MS = 30_000
 const REFERENCE_FETCH_TIMEOUT_MS = 5000
+const HISTORY_FETCH_TIMEOUT_MS = 10_000
 const RECENT_SENT_IDS = 200
 const CHUNK_LENGTH = DISCORD_CAPABILITIES.maxMessageLength - SAFETY_MARGIN_CHARS
 
@@ -183,6 +191,31 @@ class DiscordAdapter implements PlatformAdapter {
     }
   }
 
+  async readHistory(ref: ConversationRef, query: HistoryQuery): Promise<readonly ChatMessage[]> {
+    const botUserId = this.#client.user?.id ?? ''
+    try {
+      const channel = await this.#client.channels.fetch(targetChannelId(ref))
+      if (!channel?.isTextBased()) {
+        throw new AppError('PLATFORM_API', 'channel is missing or has no messages')
+      }
+      const fetched = await withTimeout(
+        () =>
+          channel.messages.fetch({
+            limit: query.limit,
+            ...(query.beforeMessageId === undefined ? {} : { before: query.beforeMessageId }),
+          }),
+        HISTORY_FETCH_TIMEOUT_MS,
+        { clock: this.#options.clock },
+      )
+      return [...fetched.values()]
+        .filter((message) => !message.system)
+        .map((message) => toChatMessage(toReferencedMessage(message), botUserId))
+        .toSorted((a, b) => a.sentAt.getTime() - b.sentAt.getTime())
+    } catch (error) {
+      throw new AppError('PLATFORM_API', 'failed to read chat history', { cause: error })
+    }
+  }
+
   async notify(ref: ConversationRef, text: string): Promise<void> {
     const sink = this.#channel(ref).messages
     try {
@@ -235,7 +268,7 @@ class DiscordAdapter implements PlatformAdapter {
           botUserId,
           recentIds: this.#recentIds,
           logger: this.#logger,
-          fetchMessageAuthorId: (messageId) => this.#fetchReferencedAuthor(message, messageId),
+          fetchReferencedMessage: (messageId) => this.#fetchReferenced(message, messageId),
         },
       )
       if (incoming) handlers.onMessage(incoming)
@@ -244,13 +277,13 @@ class DiscordAdapter implements PlatformAdapter {
     }
   }
 
-  async #fetchReferencedAuthor(message: Message, messageId: string): Promise<string | null> {
+  async #fetchReferenced(message: Message, messageId: string): Promise<ReferencedMessage> {
     const referenced = await withTimeout(
       () => message.channel.messages.fetch(messageId),
       REFERENCE_FETCH_TIMEOUT_MS,
       { clock: this.#options.clock },
     )
-    return referenced.author.id
+    return toReferencedMessage(referenced)
   }
 
   async #onInteraction(interaction: Interaction): Promise<void> {
