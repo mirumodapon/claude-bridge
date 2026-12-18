@@ -38,6 +38,7 @@ const enabledScope = (overrides: Partial<ScopeRecord> = {}): ScopeRecord => ({
   allowBots: false,
   memory: null,
   showFooter: null,
+  replyStyle: null,
   botMessageLimit: null,
   chatHistory: null,
   allowFrom: [],
@@ -172,6 +173,7 @@ describe('createCore message routing', () => {
       'channel bots',
       'channel memory',
       'channel footer',
+      'channel reply',
       'channel history',
       'member list',
       'member add',
@@ -437,6 +439,36 @@ describe('createCore message routing', () => {
 
     expect(db.scopes.get('discord:g1:c1')?.showFooter).toBe(false)
     expect(adapter.renderers[0]?.options.showFooter).toBe(false)
+  })
+
+  it('sets how replies appear per channel and falls back to the config default', async () => {
+    const { adapter, db } = await setup([
+      [[sdkInit(), sdkResult('success')]],
+      [[sdkResult('success')]],
+    ])
+    db.scopes.upsert(enabledScope())
+
+    const [set] = await run(adapter, 'channel reply', { style: 'quiet' }, 'discord:owner')
+    adapter.emitMessage(message())
+    await flush()
+
+    expect(set?.text).toContain('完成時才送出')
+    expect(set?.ephemeral).toBe(true)
+    expect(db.scopes.get('discord:g1:c1')?.replyStyle).toBe('quiet')
+    expect(adapter.renderers[0]?.options.replyStyle).toBe('quiet')
+    expect(await run(adapter, 'channel show', {}, 'discord:owner')).toEqual([
+      expect.objectContaining({
+        text: expect.stringContaining('**回答方式**：只顯示「正在輸入」'),
+      }),
+    ])
+
+    const [reset] = await run(adapter, 'channel reply', { style: 'default' }, 'discord:owner')
+    adapter.emitMessage(message({ messageId: 'm2' }))
+    await flush()
+
+    expect(reset?.text).toContain('照 config.yaml')
+    expect(db.scopes.get('discord:g1:c1')?.replyStyle).toBeNull()
+    expect(adapter.renderers[1]?.options.replyStyle).toBe('live')
   })
 
   it('answers in an enabled channel and streams the reply', async () => {

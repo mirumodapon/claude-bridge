@@ -26,6 +26,10 @@ defaults:
   memory: true
   # End replies with "✅ 完成 · 5 秒 · $0.04"; per channel: /coffee channel footer
   footer: true
+  # How replies appear; per channel: /coffee channel reply
+  # live: edit the reply as Claude writes | final: show progress, write the text at the end
+  # quiet: only the typing indicator, send the reply when done
+  replyStyle: live
   # For channels opened from now on (each channel can change them later)
   requireMention: true
   allowBots: false

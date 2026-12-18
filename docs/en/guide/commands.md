@@ -112,6 +112,7 @@ Run these in the channel you want to configure. **The bot doesn't respond at all
 | `/coffee channel mention <on\|off>` | Owner | `on`: respond only when @-mentioned (default); `off`: send every message in the channel to Claude |
 | `/coffee channel memory <on\|off\|default>` | Owner | Whether Claude may read and write Claude Code's memory; `default` follows `defaults.memory` in `config.yaml` (on by default) |
 | `/coffee channel footer <on\|off\|default>` | Owner | Whether replies end with `✅ 完成 · 5 秒 · $0.04` ("done · 5 s · $0.04"); `default` follows `defaults.footer` in `config.yaml` |
+| `/coffee channel reply <live\|final\|quiet\|default>` | Owner | How replies appear: `live` edits the reply as Claude writes, `final` writes the text out at the end, `quiet` shows only the typing indicator and sends the reply when done; `default` follows `defaults.replyStyle` (see [Changing how replies appear](./usage#changing-how-replies-appear)) |
 | `/coffee channel history <on\|off\|default>` | Owner | Whether Claude may read the chat's earlier messages itself ([details](./usage#letting-claude-see-other-messages-in-the-chat)); `default` follows `defaults.chatHistory` |
 | `/coffee channel bots <on\|off> [limit]` | Owner | Whether to respond to messages from other bots and apps (default `off`). `limit`: how many bot messages in a row to respond to before waiting for a human (1–100; if omitted, follows `config.yaml`, default 5). See [Access control](./access#other-bots-and-apps) |
 

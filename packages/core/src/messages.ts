@@ -1,3 +1,5 @@
+import type { ReplyStyle } from '@repo/config'
+
 import type { AvailableModel } from './agent/factory.js'
 
 type TaskKind = 'schedule' | 'reminder'
@@ -8,6 +10,13 @@ const PREVIEW_LENGTH = 80
 const preview = (text: string): string => {
   const line = text.replaceAll(/\s+/g, ' ').trim()
   return line.length > PREVIEW_LENGTH ? `${line.slice(0, PREVIEW_LENGTH)}…` : line
+}
+
+/** How each reply style looks, for command replies and `/coffee channel show`. */
+export const REPLY_STYLE_LABELS: Readonly<Record<ReplyStyle, string>> = {
+  live: '邊寫邊顯示（先回「思考中」，再一路編輯）',
+  final: '先顯示進度與工具，完成時才放上文字',
+  quiet: '只顯示「正在輸入」，完成時才送出',
 }
 
 export const MESSAGES = {
@@ -77,6 +86,8 @@ export const MESSAGES = {
   memoryOff: '之後不使用 Claude Code 的記憶，從新的 session 開始。',
   footerOn: '之後回答最後會顯示「✅ 完成 · 時間 · 費用」。',
   footerOff: '之後回答最後不顯示完成列（只有回答本身）。',
+  replyStyleSet: (style: ReplyStyle, isDefault: boolean): string =>
+    `之後的回答：${REPLY_STYLE_LABELS[style]}${isDefault ? '（照 config.yaml）' : ''}。`,
   historyOn: (appliesNow: boolean): string =>
     `📜 Claude 需要時可以讀取這個聊天室之前的訊息${appliesNow ? '，下一則訊息開始生效' : '，這次回答結束後的下一次啟動生效'}。`,
   historyOff: (appliesNow: boolean): string =>

@@ -1,3 +1,5 @@
+import type { ReplyStyle } from '@repo/config'
+
 export type ErrorKind =
   | 'interrupted'
   | 'timeout'
@@ -45,6 +47,12 @@ export interface RendererOptions {
   readonly turnId?: string
   /** Whether the reply ends with the status line, e.g. `✅ 完成 · 5 秒 · $0.04`. Default true. */
   readonly showFooter?: boolean
+  /**
+   * How the reply appears. Default `live`: the reply is edited as Claude writes. `final`: status
+   * and tools update as usual, the text appears when the turn ends. `quiet`: nothing is posted but
+   * the typing indicator until the turn ends, unless it stalls and needs a stop button.
+   */
+  readonly replyStyle?: ReplyStyle
 }
 
 export interface ResponseRenderer {

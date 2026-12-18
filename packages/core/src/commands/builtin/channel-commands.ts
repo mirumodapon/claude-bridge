@@ -1,3 +1,4 @@
+import { REPLY_STYLES } from '@repo/config'
 import { z } from 'zod'
 
 import { MESSAGES } from '../../messages.js'
@@ -116,6 +117,25 @@ export function channelCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
     },
   })
 
+  const reply = defineCommand({
+    ...base,
+    name: 'reply',
+    description: '回答的顯示方式：邊寫邊顯示、完成時才放文字，或只顯示正在輸入',
+    args: z.object({
+      style: z
+        .enum([...REPLY_STYLES, 'default'])
+        .describe(
+          'live：邊寫邊顯示；final：完成時才放文字；quiet：完成才送出；default：照 config.yaml',
+        ),
+    }),
+    async handler(ctx, args) {
+      const setting = args.style === 'default' ? null : args.style
+      store.saveScope({ ...store.scope(ctx), replyStyle: setting })
+      const style = setting ?? deps.config.defaults.replyStyle
+      await ctx.reply(MESSAGES.replyStyleSet(style, setting === null), { ephemeral: true })
+    },
+  })
+
   const history = defineCommand({
     ...base,
     name: 'history',
@@ -139,5 +159,5 @@ export function channelCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
     },
   })
 
-  return [show, on, off, mention, bots, memory, footer, history]
+  return [show, on, off, mention, bots, memory, footer, reply, history]
 }

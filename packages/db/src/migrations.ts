@@ -150,6 +150,10 @@ export const MIGRATIONS: readonly string[] = [
     paused_at INTEGER NOT NULL
   );
   `,
+  // 11: how replies appear (live, final, quiet); null follows defaults.replyStyle.
+  `
+  ALTER TABLE scopes ADD COLUMN reply_style TEXT;
+  `,
 ]
 
 /** Applies pending migrations in one transaction; a no-op when the schema is current. */

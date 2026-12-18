@@ -3,6 +3,7 @@ import type { AccessRecord, ScopeRecord } from '@repo/db'
 
 import type { Platform } from '../../platform.js'
 import { scopeKey } from '../../platform.js'
+import { REPLY_STYLE_LABELS } from '../../messages.js'
 import type { CommandContext } from '../spec.js'
 import type { BuiltinCommandDeps } from './deps.js'
 import { defaultScope } from './scope.js'
@@ -49,6 +50,7 @@ export const describeChannel = (scope: ScopeRecord, config: Config): string =>
     `**其他 bot**：${scope.allowBots ? `@bot 或回覆 bot 時回應（連續 ${scope.botMessageLimit ?? config.defaults.botMessagesInARow} 則後等人發言）` : '不回應'}`,
     `**記憶**：${followsDefault(scope.memory, config.defaults.memory, '讀寫 Claude Code 的記憶', '不使用')}`,
     `**完成列**：${followsDefault(scope.showFooter, config.defaults.footer, '顯示', '不顯示')}`,
+    `**回答方式**：${REPLY_STYLE_LABELS[scope.replyStyle ?? config.defaults.replyStyle]}${scope.replyStyle === null ? '（預設）' : ''}`,
     `**聊天記錄**：${followsDefault(scope.chatHistory, config.defaults.chatHistory, 'Claude 可以讀取', '不讀取')}`,
     `**可使用的人**：${listOr(scope.allowFrom, '頻道裡任何人')}`,
     `**Admin**：${listOr(scope.admins, '無')}`,

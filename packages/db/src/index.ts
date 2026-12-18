@@ -19,6 +19,7 @@ export type {
   SessionRecord,
   SessionRepository,
   StoredDmPolicy,
+  StoredReplyStyle,
   StoredPlatform,
   StoredRef,
   StoredSessionState,

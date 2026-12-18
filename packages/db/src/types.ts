@@ -36,6 +36,8 @@ export interface ScopeRecord {
   readonly memory: boolean | null
   /** Whether replies end with `✅ 完成 · 5 秒 · $0.04`; null follows `defaults.footer`. */
   readonly showFooter: boolean | null
+  /** How replies appear; null follows `defaults.replyStyle`. */
+  readonly replyStyle: StoredReplyStyle | null
   /** Bot messages answered in a row before waiting for a person; null follows `defaults.botMessagesInARow`. */
   readonly botMessageLimit: number | null
   /** Whether Claude may read the chat's earlier messages; null follows `defaults.chatHistory`. */
@@ -48,6 +50,8 @@ export interface ScopeRecord {
   readonly defaultModel: string | null
   readonly loadProjectSettings: boolean | null
 }
+
+export type StoredReplyStyle = 'live' | 'final' | 'quiet'
 
 export type StoredDmPolicy = 'pairing' | 'allowlist' | 'disabled'
 

@@ -12,6 +12,7 @@ import {
   FileConfigSchema,
   type LogLevel,
   type PermissionModeSetting,
+  type ReplyStyle,
 } from './schema.js'
 
 export interface Secrets {
@@ -63,6 +64,11 @@ export interface Config {
     readonly memory: boolean
     /** End replies with `✅ 完成 · 5 秒 · $0.04`. */
     readonly footer: boolean
+    /**
+     * How replies appear: `live` edits the reply as Claude writes, `final` shows progress and
+     * writes the text at the end, `quiet` sends nothing but the typing indicator until done.
+     */
+    readonly replyStyle: ReplyStyle
     /** For channels opened from now on: whether they need an @mention. */
     readonly requireMention: boolean
     /** For channels opened from now on: whether they answer other bots. */

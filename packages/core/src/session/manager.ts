@@ -337,6 +337,7 @@ export class SessionManager {
       permissionTimeoutMs: config.limits.permissionTimeoutMs,
       checkSendable: this.#deps.checkSendable,
       showFooter: () => db.scopes.get(scopeKey(data.ref))?.showFooter ?? config.defaults.footer,
+      replyStyle: () => db.scopes.get(scopeKey(data.ref))?.replyStyle ?? config.defaults.replyStyle,
       approversFor: (initiatorId) => {
         const admins = db.scopes.get(scopeKey(data.ref))?.admins ?? []
         const approvers = [...new Set([initiatorId, ...admins, ...config.owners])]
