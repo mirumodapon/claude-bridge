@@ -16,6 +16,20 @@
 
 改了 `config.yaml` 或 `.env` 都要重新啟動才會生效。用指令（`/coffee channel`、`/coffee cwd`、`/coffee model` 等）改的設定則立即生效。
 
+## 暫停所有頻道
+
+想讓 bot 暫時不回應任何人，又不想停掉程式時（例如額度快用完、要調整設定），Owner 可以下 `/coffee pause`：
+
+- 所有頻道和私訊的新訊息都不會交給 Claude。每個頻道第一次有人找 bot 時，會回一次「⏸️ Bot 暫停中，暫時不會回應。」，之後不再重複
+- `/coffee chat` 和失敗訊息的**重試**按鈕也會被擋下
+- 排程與提醒到時間時直接跳過，恢復後不會補跑；單次提醒跳過後就不會再出現
+- 已經在跑或排隊中的回合會照常跑完；要中斷用 `/coffee stop`
+- 指令照常可以用，各頻道原本的開關設定不會被改掉
+- 暫停狀態存在資料庫，重新啟動後仍然是暫停中
+- `/coffee status` 會顯示暫停中；[健康檢查](#健康檢查)的 `paused` 是 `true`，但仍回傳 200
+
+用 `/coffee resume` 恢復。
+
 ## 更新到新版
 
 ```sh
@@ -50,10 +64,10 @@ curl http://127.0.0.1:8080/healthz
 ```
 
 ```json
-{"ok":true,"adapters":[{"platform":"discord","status":"connected"}],"warmSessions":2,"runningTurns":1,"waitingSessions":0}
+{"ok":true,"adapters":[{"platform":"discord","status":"connected"}],"warmSessions":2,"runningTurns":1,"waitingSessions":0,"paused":false}
 ```
 
-所有平台都連線時回傳 200，有任何平台斷線時回傳 503，可以接上 Uptime Kuma 等監控工具。這個 port 只應該在本機或內網開放。
+所有平台都連線時回傳 200，有任何平台斷線時回傳 503。`paused` 表示 Owner 用 `/coffee pause` 暫停了 bot，不影響狀態碼，可以接上 Uptime Kuma 等監控工具。這個 port 只應該在本機或內網開放。
 
 ## Log
 

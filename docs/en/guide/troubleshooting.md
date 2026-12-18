@@ -17,15 +17,16 @@ First set `LOG_LEVEL` in `.env` to `debug` and restart. Most problems show their
 
 Check these in order:
 
-1. **Is the channel open?** Run `/coffee channel show` in the channel. If it isn't open, run `/coffee channel on`
-2. **Did you @mention the bot?** By default you have to @mention the bot or reply to one of its messages. To skip the @mention, run `/coffee channel mention off`
-3. **Is another bot calling it?** By default the bot ignores other bots. Run `/coffee channel bots on` in the channel, and the other bot still has to @mention or reply to the bot
-4. **Are you on the user list?** When the list isn't empty, only people on it can use the bot. `/coffee member list` shows the list
-5. **Can the bot see messages?**
+1. **Is the bot paused?** If `/coffee status` shows it's paused, ask an Owner to run `/coffee resume` (see [Pausing every channel](./operations#pausing-every-channel))
+2. **Is the channel open?** Run `/coffee channel show` in the channel. If it isn't open, run `/coffee channel on`
+3. **Did you @mention the bot?** By default you have to @mention the bot or reply to one of its messages. To skip the @mention, run `/coffee channel mention off`
+4. **Is another bot calling it?** By default the bot ignores other bots. Run `/coffee channel bots on` in the channel, and the other bot still has to @mention or reply to the bot
+5. **Are you on the user list?** When the list isn't empty, only people on it can use the bot. `/coffee member list` shows the list
+6. **Can the bot see messages?**
    - Discord: turn on **Message Content Intent** in the Developer Portal
    - Telegram: turn off privacy mode for groups (then remove the bot from the group and add it back), or make the bot an admin
    - Slack: add the bot to the channel with `/invite` first
-6. **Check the log**: with `LOG_LEVEL=debug`, ignored messages are logged as `message ignored` with a reason:
+7. **Check the log**: with `LOG_LEVEL=debug`, ignored messages are logged as `message ignored` with a reason:
 
 | `reason` | Meaning |
 |---|---|
@@ -90,7 +91,7 @@ Also, messages from banned users are logged as `message ignored: banned`, and wh
 |---|---|
 | `/coffee schedule` and `/coffee remind` don't appear | `scheduler.enabled: true` isn't set in `config.yaml`. Restart after the change, and press `Ctrl+R` in Discord |
 | Times are off by several hours | Wrong time zone. Set `scheduler.timezone` in `config.yaml`, for example `Asia/Taipei` |
-| Nothing happens at the scheduled time | The channel was closed, or the person who created the task can no longer use the channel or was banned. The log shows `task skipped` |
+| Nothing happens at the scheduled time | The bot was paused with `/coffee pause` (the log shows `task skipped: bot paused`), or the channel was closed, or the person who created the task can no longer use the channel or was banned (the log shows `task skipped`) |
 | A task stops halfway | It's waiting on a permission prompt nobody answered. Use `acceptEdits` or `auto` mode in channels with schedules, or keep tasks to things that don't need a prompt |
 
 ## systemd service

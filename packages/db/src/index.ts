@@ -12,6 +12,8 @@ export type {
   Database,
   PairingRecord,
   PairingRepository,
+  PauseRecord,
+  PauseRepository,
   ScopeRecord,
   ScopeRepository,
   SessionRecord,

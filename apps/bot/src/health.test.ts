@@ -9,6 +9,7 @@ const report = (ok: boolean): HealthReport => ({
   warmSessions: 1,
   runningTurns: 0,
   waitingSessions: 0,
+  paused: false,
 })
 
 const call = (method: string, url: string, ok = true) => {

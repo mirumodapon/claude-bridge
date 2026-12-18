@@ -21,7 +21,7 @@ features:
   slash_commands:
     - command: /coffee
       description: 和 Claude 對話，以及管理這個 bot
-      usage_hint: "help | chat | new | stop | status | model | mode | session | system | cwd | channel | member | dm | ban | schedule | remind | usage"
+      usage_hint: "help | chat | new | stop | status | model | mode | session | system | cwd | channel | member | dm | ban | schedule | remind | usage | pause | resume"
       should_escape: true
 oauth_config:
   scopes:

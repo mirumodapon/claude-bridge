@@ -1,4 +1,5 @@
 import type { ModelCatalog } from '../../agent/models.js'
+import type { PauseControl } from '../../pause.js'
 import type { TranscriptInfo } from '../../agent/transcripts.js'
 import type { Config } from '@repo/config'
 import type { Database, TaskRecord } from '@repo/db'
@@ -12,12 +13,16 @@ import type { RealPath } from '../../workspace/paths.js'
 export type SubmitResult =
   | { readonly kind: 'queued'; readonly position: number }
   | { readonly kind: 'blocked'; readonly name: string }
+  /** An owner paused the bot (/coffee pause); nothing was queued. */
+  | { readonly kind: 'paused' }
 
 export interface BuiltinCommandDeps {
   readonly config: Config
   readonly db: Database
   readonly clock: Clock
   readonly sessions: SessionManager
+  /** Whether the bot is paused everywhere. */
+  readonly pause: PauseControl
   /** Checks names given to /model. */
   readonly models: ModelCatalog
   readonly submit: (msg: IncomingMessage) => Promise<SubmitResult>

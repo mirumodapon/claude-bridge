@@ -22,6 +22,7 @@ describe('migrate', () => {
       'bans',
       'conversations',
       'pairing_codes',
+      'pause',
       'scopes',
       'sessions',
       'tasks',

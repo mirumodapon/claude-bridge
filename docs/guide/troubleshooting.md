@@ -17,15 +17,16 @@
 
 依序檢查：
 
-1. **頻道開放了嗎？** 在頻道執行 `/coffee channel show`。沒開放就 `/coffee channel on`
-2. **有 @bot 嗎？** 預設要 @bot 或回覆 bot 的訊息。不想 @ 就執行 `/coffee channel mention off`
-3. **是其他 bot 在叫它嗎？** 預設不回應其他 bot，要在頻道執行 `/coffee channel bots on`，而且對方要 @bot 或回覆 bot
-4. **你在使用者名單內嗎？** 名單不是空的時，只有名單上的人能用。`/coffee member list` 可以看到名單
-5. **bot 看得到訊息嗎？**
+1. **bot 暫停了嗎？** `/coffee status` 顯示「暫停中」時，請 Owner 用 `/coffee resume` 恢復（見[暫停所有頻道](./operations#暫停所有頻道)）
+2. **頻道開放了嗎？** 在頻道執行 `/coffee channel show`。沒開放就 `/coffee channel on`
+3. **有 @bot 嗎？** 預設要 @bot 或回覆 bot 的訊息。不想 @ 就執行 `/coffee channel mention off`
+4. **是其他 bot 在叫它嗎？** 預設不回應其他 bot，要在頻道執行 `/coffee channel bots on`，而且對方要 @bot 或回覆 bot
+5. **你在使用者名單內嗎？** 名單不是空的時，只有名單上的人能用。`/coffee member list` 可以看到名單
+6. **bot 看得到訊息嗎？**
    - Discord：Developer Portal 的 **Message Content Intent** 要開啟
    - Telegram：群組裡要關閉 privacy mode（然後把 bot 移出再加回群組），或把 bot 設成管理員
    - Slack：bot 要先用 `/invite` 加進頻道
-6. **看 log**：`LOG_LEVEL=debug` 時，被忽略的訊息會記錄 `message ignored` 和原因：
+7. **看 log**：`LOG_LEVEL=debug` 時，被忽略的訊息會記錄 `message ignored` 和原因：
 
 | `reason` | 意思 |
 |---|---|
@@ -90,7 +91,7 @@
 |---|---|
 | 看不到 `/coffee schedule`、`/coffee remind` | `config.yaml` 沒有設定 `scheduler.enabled: true`。改完重新啟動，Discord 按 `Ctrl+R` |
 | 時間差了好幾個小時 | 時區不對。在 `config.yaml` 設定 `scheduler.timezone`，例如 `Asia/Taipei` |
-| 時間到了沒有執行 | 頻道已經關閉，或建立的人已經不能使用這個頻道、被 ban 了。log 會記錄 `task skipped` |
+| 時間到了沒有執行 | bot 被 `/coffee pause` 暫停了（log 記錄 `task skipped: bot paused`），或頻道已經關閉、建立的人已經不能使用這個頻道、被 ban 了（log 記錄 `task skipped`） |
 | 執行到一半停住 | 需要權限確認但沒人按。設定排程的頻道建議用 `acceptEdits` 或 `auto` 模式，或讓任務只做不需要確認的事 |
 
 ## systemd 服務相關

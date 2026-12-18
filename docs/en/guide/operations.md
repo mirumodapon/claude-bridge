@@ -16,6 +16,20 @@ After a restart, the bot posts a notice in each channel whose turn was interrupt
 
 Changes to `config.yaml` or `.env` take effect only after a restart. Settings changed with commands (`/coffee channel`, `/coffee cwd`, `/coffee model` and so on) take effect immediately.
 
+## Pausing every channel
+
+To stop the bot from answering anyone for a while without stopping the program (for example when you're close to your usage limit, or while you adjust settings), an Owner can run `/coffee pause`:
+
+- New messages in every channel and DM are no longer passed to Claude. The first time someone calls the bot in a channel, it replies once with 「⏸️ Bot 暫停中，暫時不會回應。」 ("The bot is paused and won't reply for now.") and doesn't repeat it
+- `/coffee chat` and the **Retry** button on failed replies are blocked too
+- Schedules and reminders that fall due are skipped and not run after resuming; a one-time reminder that was skipped is gone
+- Turns already running or queued finish as usual; use `/coffee stop` to interrupt them
+- Commands keep working, and each channel's own on/off settings are left alone
+- The pause is stored in the database, so the bot is still paused after a restart
+- `/coffee status` shows the pause; the [health check](#health-check) reports `paused: true` but still returns 200
+
+Run `/coffee resume` to resume.
+
 ## Updating to a new version
 
 ```sh
@@ -50,10 +64,10 @@ curl http://127.0.0.1:8080/healthz
 ```
 
 ```json
-{"ok":true,"adapters":[{"platform":"discord","status":"connected"}],"warmSessions":2,"runningTurns":1,"waitingSessions":0}
+{"ok":true,"adapters":[{"platform":"discord","status":"connected"}],"warmSessions":2,"runningTurns":1,"waitingSessions":0,"paused":false}
 ```
 
-It returns 200 when every platform is connected and 503 when any platform is disconnected, so you can hook it up to monitoring tools such as Uptime Kuma. Only expose this port locally or on your internal network.
+It returns 200 when every platform is connected and 503 when any platform is disconnected. `paused` means an Owner paused the bot with `/coffee pause`; it doesn't affect the status code, so you can hook it up to monitoring tools such as Uptime Kuma. Only expose this port locally or on your internal network.
 
 ## Logs
 

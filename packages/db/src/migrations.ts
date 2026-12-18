@@ -142,6 +142,14 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE scopes ADD COLUMN chat_history INTEGER;
   `,
+  // 10: one row while an owner has paused the bot everywhere (/coffee pause).
+  `
+  CREATE TABLE pause (
+    id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+    paused_by TEXT NOT NULL,
+    paused_at INTEGER NOT NULL
+  );
+  `,
 ]
 
 /** Applies pending migrations in one transaction; a no-op when the schema is current. */
