@@ -1,6 +1,12 @@
 import type { PermissionMode, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 
-import type { AgentFactory, AgentQuery, AgentStartParams } from '../agent/factory.js'
+import type {
+  AgentFactory,
+  AgentQuery,
+  AgentStartParams,
+  AvailableModel,
+  ListModelsParams,
+} from '../agent/factory.js'
 import { AppError } from '../shared/errors.js'
 
 /** One batch of SDK messages per user message pushed into the input stream. */
@@ -78,12 +84,20 @@ export class FakeAgentQuery implements AgentQuery {
   }
 }
 
+export interface FakeAgentOptions {
+  /** Offered by listModels; without it the fake cannot tell which models exist. */
+  readonly models?: readonly AvailableModel[]
+}
+
 export class FakeAgent implements AgentFactory {
   readonly #scripts: FakeAgentScript[]
   readonly #queries: FakeAgentQuery[] = []
+  readonly listModels?: (params: ListModelsParams) => Promise<readonly AvailableModel[]>
 
-  constructor(scripts: readonly FakeAgentScript[] = []) {
+  constructor(scripts: readonly FakeAgentScript[] = [], options: FakeAgentOptions = {}) {
     this.#scripts = [...scripts]
+    const { models } = options
+    if (models) this.listModels = () => Promise.resolve(models)
   }
 
   get queries(): readonly FakeAgentQuery[] {

@@ -11,6 +11,7 @@ import type { AgentFactory } from './agent/factory.js'
 import { parsePassthrough } from './agent/passthrough.js'
 import { markForResume } from './agent/resume-listing.js'
 import { lastCliEntryId } from './agent/transcript-mark.js'
+import { ModelCatalog } from './agent/models.js'
 import { findTranscripts, type TranscriptInfo } from './agent/transcripts.js'
 import { createFileAttachmentStore } from './attachments/file-store.js'
 import { type AttachmentStore, prepareContent } from './attachments/prepare.js'
@@ -250,11 +251,19 @@ export function createCore(deps: CoreDeps): Core {
     fire: fireTask,
   })
 
+  const models = new ModelCatalog({
+    list: deps.agent.listModels?.bind(deps.agent),
+    cwd: config.chatSandboxDir,
+    clock,
+    logger,
+  })
+
   for (const spec of builtinCommands({
     config,
     db,
     clock,
     sessions,
+    models,
     submit,
     confirm,
     realpath: deps.realpath ?? realpath,

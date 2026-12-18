@@ -36,7 +36,7 @@ Also:
 | `/coffee new [title]` | Start a new conversation (optionally give it a name) |
 | `/coffee stop` | Stop Claude's current reply; `/coffee stop all` also clears queued messages |
 | `/coffee status` | Current model, permission mode, working directory, cost, and session ID |
-| `/coffee model [name]` | Switch models, e.g. `claude-opus-5-5`; with no argument, shows the current model |
+| `/coffee model [name]` | Switch models, e.g. `opus` or `claude-opus-5-5`; a misspelled name gets a list of the models you can use. With no argument, shows the current model |
 | `/coffee help` | List the commands you can use here |
 
 See the [command reference](./commands) for every command.

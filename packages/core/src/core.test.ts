@@ -3,10 +3,11 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { type CommandInvocation, commandPath } from './commands/spec.js'
 import { READ_HISTORY_TOOL } from './agent/options.js'
+import type { AvailableModel } from './agent/factory.js'
 import { createCore } from './core.js'
 import type { ChatMessage, ConversationRef, IncomingMessage } from './platform.js'
 import { FakeAdapter, type FakeAdapterOptions } from './testing/fake-adapter.js'
-import { FakeAgent, type FakeAgentScript } from './testing/fake-agent.js'
+import { FakeAgent, type FakeAgentOptions, type FakeAgentScript } from './testing/fake-agent.js'
 import { FakeClock } from './testing/fake-clock.js'
 import { sdkInit, sdkResult, sdkTextDelta } from './testing/sdk-messages.js'
 import { testConfig } from './testing/test-config.js'
@@ -57,6 +58,12 @@ const quoteBy = (authorId: string): ChatMessage => ({
   attachmentNames: [],
 })
 
+const MODELS: readonly AvailableModel[] = [
+  { id: 'opus', resolvedId: 'claude-opus-5-5', displayName: 'Opus 5.5' },
+  { id: 'sonnet', resolvedId: 'claude-sonnet-5-5', displayName: 'Sonnet 5.5' },
+  { id: 'claude-opus-4-8', resolvedId: 'claude-opus-4-8', displayName: 'Opus 4.8' },
+]
+
 const databases: Database[] = []
 
 afterEach(() => {
@@ -69,10 +76,11 @@ async function setup(
   clock = new FakeClock(1_000),
   yaml = '',
   adapterOptions: FakeAdapterOptions = {},
+  agentOptions: FakeAgentOptions = {},
 ) {
   databases.push(db)
   const adapter = new FakeAdapter(adapterOptions)
-  const agent = new FakeAgent(scripts)
+  const agent = new FakeAgent(scripts, agentOptions)
   const logger = new TestLogger()
   const core = createCore({
     config: testConfig(yaml),
@@ -464,14 +472,48 @@ describe('built-in commands', () => {
   })
 
   it('switches the model and shows it in /status', async () => {
-    const { adapter, db } = await setup()
+    const { adapter, db } = await setup([], undefined, undefined, '', {}, { models: MODELS })
     db.scopes.upsert(enabledScope())
 
-    await run(adapter, 'model', { name: 'claude-opus-5-5' })
+    const [reply] = await run(adapter, 'model', { name: 'claude-opus-5-5' })
     const [status] = await run(adapter, 'status')
 
+    expect(reply?.text).toBe('🧠 模型已切換為 `claude-opus-5-5`')
     expect(status?.text).toContain('claude-opus-5-5')
     expect(status?.text).toContain('純聊天模式')
+  })
+
+  it('spells a model the way Claude Code lists it', async () => {
+    const { adapter, db, core } = await setup([], undefined, undefined, '', {}, { models: MODELS })
+    db.scopes.upsert(enabledScope())
+
+    const [reply] = await run(adapter, 'model', { name: 'Opus' })
+
+    expect(reply?.text).toBe('🧠 模型已切換為 `opus`')
+    expect(core.sessions.get(channel).snapshot().model).toBe('opus')
+  })
+
+  it('refuses a model that does not exist and lists the ones that do', async () => {
+    const { adapter, db, core } = await setup([], undefined, undefined, '', {}, { models: MODELS })
+    db.scopes.upsert(enabledScope())
+
+    const [reply] = await run(adapter, 'model', { name: 'claude-opus-9' })
+
+    expect(reply?.ephemeral).toBe(true)
+    expect(reply?.text).toContain('找不到 `claude-opus-9` 這個模型，模型沒有變更')
+    expect(reply?.text).toContain('- `opus`：Opus 5.5（`claude-opus-5-5`）')
+    expect(reply?.text).toContain('- `claude-opus-4-8`：Opus 4.8')
+    expect(core.sessions.get(channel).snapshot().model).toBe('claude-sonnet-5-5')
+  })
+
+  it('switches without checking when the model list is unavailable', async () => {
+    const { adapter, db, core } = await setup()
+    db.scopes.upsert(enabledScope())
+
+    const [reply] = await run(adapter, 'model', { name: 'claude-opus-9' })
+
+    expect(reply?.text).toContain('沒有確認這個模型是否存在')
+    expect(core.sessions.get(channel).snapshot().model).toBe('claude-opus-9')
   })
 
   it('says there is nothing to stop when idle', async () => {
