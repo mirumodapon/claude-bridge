@@ -8,7 +8,13 @@ export {
   isDirectMessage,
   resolveLevel,
 } from './access/policy.js'
-export type { AgentFactory, AgentQuery, AgentStartParams } from './agent/factory.js'
+export type {
+  AgentFactory,
+  AgentQuery,
+  AgentStartParams,
+  AvailableModel,
+  ListModelsParams,
+} from './agent/factory.js'
 export { buildQueryOptions, type QueryOptionsInput } from './agent/options.js'
 export { CommandRegistry } from './commands/registry.js'
 export type { SubmitResult } from './commands/builtin/deps.js'
@@ -72,7 +78,12 @@ export {
   type FakeSentFile,
   FakeRenderer,
 } from './testing/fake-adapter.js'
-export { FakeAgent, FakeAgentQuery, type FakeAgentScript } from './testing/fake-agent.js'
+export {
+  FakeAgent,
+  FakeAgentQuery,
+  type FakeAgentOptions,
+  type FakeAgentScript,
+} from './testing/fake-agent.js'
 export { FakeClock } from './testing/fake-clock.js'
 export { testConfig } from './testing/test-config.js'
 export { type LogEntry, type LogLevel, SequentialIds, TestLogger } from './testing/test-logger.js'

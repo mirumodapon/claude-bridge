@@ -45,7 +45,7 @@ Talk to Claude and manage the channel's current conversation.
 | `/coffee new [title]` | User | Start a new conversation, optionally with a name. Find old ones with `session list` |
 | `/coffee stop [all]` | User | Stop Claude's current reply; with `all`, also clear queued messages |
 | `/coffee status` | User | The channel's current model, permission mode, working directory, cost, and session ID |
-| `/coffee model [name]` | User | Switch models, e.g. `claude-opus-5-5`; with no argument, shows the current model |
+| `/coffee model [name]` | User | Switch models by alias (`opus`, `sonnet`, `haiku`) or full ID (`claude-opus-5-5`). A model that doesn't exist is refused, with a list of the ones you can use. With no argument, shows the current model |
 | `/coffee mode [mode]` | User | Switch permission modes; with no argument, shows the current mode (see below) |
 | `/coffee usage` | Owner | How much has been spent today, this week (starting Monday), and this month |
 | `/coffee help` | User | List the commands you can use |

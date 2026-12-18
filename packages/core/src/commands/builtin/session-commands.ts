@@ -116,8 +116,18 @@ export function sessionCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
         await ctx.reply(MESSAGES.modelShown(current), { ephemeral: true })
         return
       }
-      await deps.sessions.get(ctx.ref).setModel(args.name)
-      await ctx.reply(MESSAGES.modelChanged(args.name))
+      const check = await deps.models.check(args.name)
+      if (check.kind === 'unknown') {
+        await ctx.reply(MESSAGES.modelUnknown(args.name, check.available), { ephemeral: true })
+        return
+      }
+      const name = check.kind === 'known' ? check.id : args.name
+      await deps.sessions.get(ctx.ref).setModel(name)
+      await ctx.reply(
+        check.kind === 'known'
+          ? MESSAGES.modelChanged(name)
+          : MESSAGES.modelChangedUnverified(name),
+      )
     },
   })
 

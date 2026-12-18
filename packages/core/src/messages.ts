@@ -1,3 +1,5 @@
+import type { AvailableModel } from './agent/factory.js'
+
 type TaskKind = 'schedule' | 'reminder'
 
 const TASK_LABELS: Readonly<Record<TaskKind, string>> = { schedule: '排程', reminder: '提醒' }
@@ -94,6 +96,17 @@ export const MESSAGES = {
   stoppedAll: '⏹️ 已要求中斷目前的回合，並清空排隊中的訊息。',
   nothingToStop: '目前沒有進行中的回合。',
   modelChanged: (model: string): string => `🧠 模型已切換為 \`${model}\``,
+  modelChangedUnverified: (model: string): string =>
+    `🧠 模型已切換為 \`${model}\`（目前無法取得模型清單，沒有確認這個模型是否存在）`,
+  modelUnknown: (model: string, available: readonly AvailableModel[]): string =>
+    [
+      `❌ 找不到 \`${model}\` 這個模型，模型沒有變更。可以用的模型：`,
+      ...available.map((m) =>
+        m.resolvedId && m.resolvedId !== m.id
+          ? `- \`${m.id}\`：${m.displayName}（\`${m.resolvedId}\`）`
+          : `- \`${m.id}\`：${m.displayName}`,
+      ),
+    ].join('\n'),
   noSessions: '這裡還沒有任何 session。',
   systemShown: (prompt: string | null, fallback: string | null): string => {
     if (prompt) return `目前的自訂指示：\n${prompt}`

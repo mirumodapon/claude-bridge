@@ -56,6 +56,8 @@ Also, messages from banned users are logged as `message ignored: banned`, and wh
 | After updating, Discord still shows the old `/new`, `/access` | All commands now live under `/coffee` (or the name set in `commands.name`). Restart the bot and press `Ctrl+R` to reload Discord; the old commands disappear |
 | 「你沒有使用這個指令的權限。」 ("You don't have permission to use this command.") | The command needs a higher role. See [Commands](./commands) |
 | `/coffee cwd set` is rejected | The path isn't absolute, doesn't exist, or isn't under `workspaceRoots` (symlinks are resolved first). Edit `workspaceRoots` in `config.yaml` and restart |
+| `/coffee model` says it can't find the model | The name isn't in the list of models Claude Code offers. Retype it from the list in the reply. Aliases and full IDs both work, case doesn't matter, and you can add `[1m]` for the 1M context window |
+| `/coffee model` switches but says the model wasn't checked | The bot couldn't get the model list just then (the log shows `listing models failed; the model name goes unchecked`), so it switched without checking. If the name was wrong, Claude reports an error on the next message; switch back with `/coffee model` |
 | `/coffee member add @name` doesn't work on Telegram | Telegram can't look up users by @username. Use the numeric ID instead, or [pair with a pairing code](./access#approving-with-a-pairing-code) |
 
 ## Buttons

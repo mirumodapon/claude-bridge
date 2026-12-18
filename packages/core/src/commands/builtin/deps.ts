@@ -1,3 +1,4 @@
+import type { ModelCatalog } from '../../agent/models.js'
 import type { TranscriptInfo } from '../../agent/transcripts.js'
 import type { Config } from '@repo/config'
 import type { Database, TaskRecord } from '@repo/db'
@@ -17,6 +18,8 @@ export interface BuiltinCommandDeps {
   readonly db: Database
   readonly clock: Clock
   readonly sessions: SessionManager
+  /** Checks names given to /model. */
+  readonly models: ModelCatalog
   readonly submit: (msg: IncomingMessage) => Promise<SubmitResult>
   /** Asks `userId` to confirm in the conversation; false on cancel or timeout. */
   readonly realpath: RealPath

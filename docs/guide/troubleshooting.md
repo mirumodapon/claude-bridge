@@ -56,6 +56,8 @@
 | 更新後 Discord 選單還是舊的 `/new`、`/access` | 指令現在都在 `/coffee`（或 `commands.name` 設定的名字）底下。重新啟動 bot 後按 `Ctrl+R` 重新載入 Discord，舊的指令就會消失 |
 | 「你沒有使用這個指令的權限。」 | 這個指令需要更高的身分，見[指令一覽](./commands) |
 | `/coffee cwd set` 被拒絕 | 路徑不是絕對路徑、不存在，或不在 `workspaceRoots` 底下（symlink 會先解析）。修改 `config.yaml` 的 `workspaceRoots` 後重新啟動 |
+| `/coffee model` 說「找不到這個模型」 | 名稱不在 Claude Code 提供的模型清單裡。照回覆列出的名稱重打；別名和完整 ID 都可以，大小寫不拘，也可以加 `[1m]` 使用 1M context |
+| `/coffee model` 切換成功，但註明「沒有確認這個模型是否存在」 | bot 暫時拿不到模型清單（log 會有 `listing models failed; the model name goes unchecked`），所以沒檢查就切換了。名稱打錯的話，下一則訊息 Claude 會回報錯誤，再用 `/coffee model` 改回來即可 |
 | Telegram 的 `/coffee member add @名字` 沒用 | Telegram 無法用 @username 找到使用者，改用數字 ID，或用[驗證碼配對](./access#用驗證碼核准-pairing) |
 
 ## 按鈕相關

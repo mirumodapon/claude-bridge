@@ -45,7 +45,7 @@ Telegram、Slack 的參數規則：
 | `/coffee new [title]` | User | 開始新的對話，可以順便取名。舊的對話可以用 `session list` 找回 |
 | `/coffee stop [all]` | User | 中斷 Claude 目前的回覆；加 `all` 一併清空排隊中的訊息 |
 | `/coffee status` | User | 這個頻道目前的模型、權限模式、工作目錄、費用與 session ID |
-| `/coffee model [name]` | User | 切換模型，例如 `claude-opus-5-5`；不帶參數時顯示目前的模型 |
+| `/coffee model [name]` | User | 切換模型，可以用別名（`opus`、`sonnet`、`haiku`）或完整 ID（`claude-opus-5-5`）；不存在的模型會被拒絕並列出可用的模型。不帶參數時顯示目前的模型 |
 | `/coffee mode [mode]` | User | 切換權限模式；不帶參數時顯示目前的模式（見下方） |
 | `/coffee usage` | Owner | 今天、本週（週一起算）、本月花了多少錢 |
 | `/coffee help` | User | 列出你能用的指令 |

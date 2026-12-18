@@ -36,7 +36,7 @@ bot 會在原地回覆，邊產生邊更新同一則訊息：
 | `/coffee new [標題]` | 開始新的對話（可以順便取名） |
 | `/coffee stop` | 中斷 Claude 目前的回覆；`/coffee stop all` 連排隊的訊息一起清掉 |
 | `/coffee status` | 目前的模型、權限模式、工作目錄、費用，以及 session ID |
-| `/coffee model [名稱]` | 切換模型，例如 `claude-opus-5-5`；不帶參數時顯示目前的模型 |
+| `/coffee model [名稱]` | 切換模型，例如 `opus` 或 `claude-opus-5-5`；打錯名稱時會列出可用的模型。不帶參數時顯示目前的模型 |
 | `/coffee help` | 列出你在這裡能用的指令 |
 
 所有指令見[指令一覽](./commands)。
