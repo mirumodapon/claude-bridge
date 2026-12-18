@@ -47,13 +47,7 @@ const zhSidebar: DefaultTheme.SidebarItem[] = [
   {
     text: '開發',
     collapsed: true,
-    items: [
-      { text: '開發環境與指令', link: '/guide/development' },
-      { text: '架構決策（ADR）', link: '/adr/' },
-      { text: 'ADR-0001：以 VitePress 撰寫設計文件', link: '/adr/0001-vitepress-design-docs' },
-      { text: 'ADR-0002：改用 VitePress 2.0', link: '/adr/0002-vitepress-2' },
-      { text: 'ADR-0003：以頻道為 session 單位', link: '/adr/0003-channel-sessions' },
-    ],
+    items: [{ text: '開發環境與指令', link: '/guide/development' }],
   },
 ]
 
@@ -104,13 +98,7 @@ const enSidebar: DefaultTheme.SidebarItem[] = [
   {
     text: 'Development',
     collapsed: true,
-    items: [
-      { text: 'Development setup', link: '/en/guide/development' },
-      { text: 'Architecture decisions (ADR)', link: '/en/adr/' },
-      { text: 'ADR-0001: VitePress for design docs', link: '/en/adr/0001-vitepress-design-docs' },
-      { text: 'ADR-0002: Move to VitePress 2.0', link: '/en/adr/0002-vitepress-2' },
-      { text: 'ADR-0003: One session per channel', link: '/en/adr/0003-channel-sessions' },
-    ],
+    items: [{ text: 'Development setup', link: '/en/guide/development' }],
   },
 ]
 
