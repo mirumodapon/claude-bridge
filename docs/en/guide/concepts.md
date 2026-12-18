@@ -54,7 +54,7 @@ Reading and searching need no confirmation. Before editing files or running comm
 
 | Role | How you get it | What you can do |
 |---|---|---|
-| **Owner** | Listed under `owners` in `config.yaml` | Everything: open channels, set working directories, manage lists, view costs |
+| **Owner** | Listed under `owners` in `config.yaml` | Everything: open channels, set working directories, manage lists, view costs, pause the whole bot |
 | **Admin** | Appointed by the Owner with `/coffee member admin`, per channel | Everything a User can, plus standing instructions, `acceptEdits` / `auto` modes, schedules, and resuming this channel's old conversations |
 | **User** | In an opened channel and on the user list (if the list is empty, everyone in the channel) | Talk, `new`, `stop`, `model`, reminders, and so on |
 

@@ -5,6 +5,7 @@ import { auditLogTable } from './audit.js'
 import { bansTable } from './bans.js'
 import { conversationsTable } from './conversations.js'
 import { pairingCodesTable } from './pairing-codes.js'
+import { pauseTable } from './pause.js'
 import { scopesTable } from './scopes.js'
 import { sessionsTable } from './sessions.js'
 import { tasksTable } from './tasks.js'
@@ -16,6 +17,7 @@ export const TABLES: readonly SQLiteTable[] = [
   scopesTable,
   accessTable,
   bansTable,
+  pauseTable,
   pairingCodesTable,
   turnsTable,
   auditLogTable,

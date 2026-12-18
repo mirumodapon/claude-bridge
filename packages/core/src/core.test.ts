@@ -187,6 +187,8 @@ describe('createCore message routing', () => {
       'ban remove',
       'ban list',
       'usage',
+      'pause',
+      'resume',
       'help',
     ])
   })
@@ -289,6 +291,78 @@ describe('createCore message routing', () => {
     adapter.emitMessage(message({ messageId: 'again' }))
     await flush()
     expect(agent.queries).toHaveLength(1)
+  })
+
+  it('pauses every chat until an owner resumes, telling each chat once', async () => {
+    const { adapter, db, agent, core } = await setup([[[sdkInit(), sdkResult('success')]]])
+    db.scopes.upsert(enabledScope())
+    const pausedNotices = (): number =>
+      adapter.notifications.filter((n) => n.text.includes('暫停中')).length
+
+    const [denied] = await run(adapter, 'pause')
+    expect(denied?.text).toContain('權限')
+    expect(db.pause.get()).toBeUndefined()
+
+    const [paused] = await run(adapter, 'pause', {}, 'discord:owner')
+    expect(paused?.text).toContain('已暫停')
+    expect(paused?.ephemeral).toBe(false)
+    expect(db.pause.get()?.pausedBy).toBe('discord:owner')
+    expect(core.health()).toMatchObject({ ok: true, paused: true })
+
+    adapter.emitMessage(message())
+    adapter.emitMessage(message({ messageId: 'm2' }))
+    adapter.emitMessage(
+      message({ messageId: 'b1', author: { id: 'discord:bot', name: 'bot' }, fromBot: true }),
+    )
+    await flush()
+    expect(agent.queries).toHaveLength(0)
+    expect(pausedNotices()).toBe(1)
+
+    const [chat] = await run(adapter, 'chat', { content: 'hi' })
+    expect(chat?.text).toContain('暫停中')
+    expect(chat?.ephemeral).toBe(true)
+    const [status] = await run(adapter, 'status')
+    expect(status?.text).toContain('暫停中')
+    const [again] = await run(adapter, 'pause', {}, 'discord:owner')
+    expect(again?.text).toContain('已經')
+    expect(agent.queries).toHaveLength(0)
+
+    const [resumed] = await run(adapter, 'resume', {}, 'discord:owner')
+    expect(resumed?.text).toContain('已恢復')
+    expect(core.health().paused).toBe(false)
+    adapter.emitMessage(message({ messageId: 'm3' }))
+    await flush()
+    expect(agent.queries).toHaveLength(1)
+
+    const [notPaused] = await run(adapter, 'resume', {}, 'discord:owner')
+    expect(notPaused?.text).toContain('沒有暫停')
+  })
+
+  it('stays paused after a restart', async () => {
+    const db = openDatabase(':memory:')
+    db.pause.set({ pausedBy: 'discord:owner', pausedAt: 1 })
+    const { adapter, agent } = await setup([], db)
+    db.scopes.upsert(enabledScope())
+
+    adapter.emitMessage(message())
+    await flush()
+
+    expect(agent.queries).toHaveLength(0)
+    expect(adapter.notifications.at(-1)?.text).toContain('暫停中')
+  })
+
+  it('lets turns already running finish when paused', async () => {
+    const { adapter, db, agent } = await setup([[[sdkInit()], [sdkResult('success')]]])
+    db.scopes.upsert(enabledScope())
+    adapter.emitMessage(message())
+    await flush()
+
+    await run(adapter, 'pause', {}, 'discord:owner')
+    await flush()
+
+    expect(agent.queries).toHaveLength(1)
+    expect(agent.queries[0]?.interruptCount).toBe(0)
+    expect(agent.queries[0]?.isClosed).toBe(false)
   })
 
   it('shows Claude the replied-to message, unless a banned person wrote it', async () => {
@@ -753,6 +827,7 @@ describe('built-in commands', () => {
       warmSessions: 0,
       runningTurns: 0,
       waitingSessions: 0,
+      paused: false,
     })
   })
 
@@ -837,6 +912,26 @@ describe('createCore scheduler', () => {
     expect(JSON.stringify(sent)).toContain('提醒大家開會')
     expect(adapter.renderers[0]?.ref).toMatchObject({ channelId: 'c1' })
     expect(db.tasks.get('abc123')).toBeUndefined()
+  })
+
+  it('skips a reminder that falls due while the bot is paused', async () => {
+    const clock = new FakeClock(1_000)
+    const { adapter, db, agent, logger } = await setup(
+      [[[sdkInit(), sdkResult('success')]]],
+      openDatabase(':memory:'),
+      clock,
+      SCHEDULER_ON,
+    )
+    db.scopes.upsert(enabledScope())
+
+    await run(adapter, 'remind add', { when: '30m', task: '提醒大家開會' })
+    await run(adapter, 'pause', {}, 'discord:owner')
+    clock.advance(30 * 60_000)
+    await flush()
+
+    expect(agent.queries).toHaveLength(0)
+    expect(adapter.notifications.some((n) => n.text.includes('時間到'))).toBe(false)
+    expect(logger.entries.some((e) => e.msg === 'task skipped: bot paused')).toBe(true)
   })
 
   it('fires a run missed while the bot was down once on start-up, saying so', async () => {

@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { workingDirectoryOf } from '../../agent/options.js'
 import { MESSAGES, STATE_LABELS } from '../../messages.js'
 import { scopeKey } from '../../platform.js'
+import { formatTime } from '../../scheduler/time.js'
 import { defineCommand } from '../define.js'
 import type { CommandSpec } from '../spec.js'
 import type { BuiltinCommandDeps } from './deps.js'
@@ -31,6 +32,10 @@ export function sessionCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
       })
       if (result.kind === 'blocked') {
         await ctx.reply(MESSAGES.passthroughBlocked(result.name), { ephemeral: true })
+        return
+      }
+      if (result.kind === 'paused') {
+        await ctx.reply(MESSAGES.pausedNotice, { ephemeral: true })
         return
       }
       await ctx.reply(
@@ -94,6 +99,12 @@ export function sessionCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
           : []),
       ]
       if (snapshot.title) lines.unshift(`**標題**：${snapshot.title}`)
+      const pause = deps.pause.current
+      if (pause) {
+        lines.unshift(
+          MESSAGES.statusPaused(formatTime(pause.pausedAt, deps.config.scheduler.timezone)),
+        )
+      }
       await ctx.reply(lines.join('\n'), { ephemeral: true })
     },
   })

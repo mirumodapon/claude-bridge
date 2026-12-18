@@ -48,6 +48,8 @@ Telegram、Slack 的參數規則：
 | `/coffee model [name]` | User | 切換模型，可以用別名（`opus`、`sonnet`、`haiku`）或完整 ID（`claude-opus-5-5`）；不存在的模型會被拒絕並列出可用的模型。不帶參數時顯示目前的模型 |
 | `/coffee mode [mode]` | User | 切換權限模式；不帶參數時顯示目前的模式（見下方） |
 | `/coffee usage` | Owner | 今天、本週（週一起算）、本月花了多少錢 |
+| `/coffee pause` | Owner | 暫停 bot：所有頻道和私訊的新訊息都不交給 Claude，排程與提醒到時間也跳過。已經在跑或排隊中的回合會跑完。重啟後仍維持暫停（[說明](./operations#暫停所有頻道)） |
+| `/coffee resume` | Owner | 恢復 bot，繼續回應訊息 |
 | `/coffee help` | User | 列出你能用的指令 |
 
 ### 權限模式（`mode`）

@@ -12,6 +12,7 @@ import { parsePassthrough } from './agent/passthrough.js'
 import { markForResume } from './agent/resume-listing.js'
 import { lastCliEntryId } from './agent/transcript-mark.js'
 import { ModelCatalog } from './agent/models.js'
+import { PauseControl } from './pause.js'
 import { findTranscripts, type TranscriptInfo } from './agent/transcripts.js'
 import { createFileAttachmentStore } from './attachments/file-store.js'
 import { type AttachmentStore, prepareContent } from './attachments/prepare.js'
@@ -80,6 +81,8 @@ export interface HealthReport {
   readonly warmSessions: number
   readonly runningTurns: number
   readonly waitingSessions: number
+  /** An owner paused the bot (/coffee pause); it still counts as healthy. */
+  readonly paused: boolean
 }
 
 export interface StopOptions {
@@ -142,7 +145,10 @@ export function createCore(deps: CoreDeps): Core {
       ),
   })
 
+  const pause = new PauseControl(db)
+
   const submitNow = async (msg: IncomingMessage): Promise<SubmitResult> => {
+    if (pause.isPaused) return { kind: 'paused' }
     const passthrough = parsePassthrough(msg.text, config.passthrough)
     if (passthrough.kind === 'blocked') return passthrough
     const session = sessions.get(msg.ref)
@@ -213,6 +219,10 @@ export function createCore(deps: CoreDeps): Core {
   /** Runs a scheduled task or reminder as its creator's message in its chat. */
   const fireTask = async ({ task, dueAt }: Firing): Promise<void> => {
     const { ref } = task
+    if (pause.isPaused) {
+      logger.info({ taskId: task.id, ref }, 'task skipped: bot paused')
+      return
+    }
     const access = accessContextFor(ref)
     const isChatOpen = isDirectMessage(ref) || access.scope?.enabled === true
     if (isBanned(task.createdBy) || !isChatOpen || !resolveLevel(task.createdBy, ref, access)) {
@@ -263,6 +273,7 @@ export function createCore(deps: CoreDeps): Core {
     db,
     clock,
     sessions,
+    pause,
     models,
     submit,
     confirm,
@@ -323,6 +334,17 @@ export function createCore(deps: CoreDeps): Core {
       if (decision.reason === 'user_not_allowed' && isDirectMessage(msg.ref)) offerPairing(msg)
       return
     }
+    if (pause.isPaused) {
+      logger.debug({ ref: msg.ref, userId: msg.author.id }, 'message ignored: bot paused')
+      if (msg.fromBot !== true && pause.shouldNotify(sessionKey(msg.ref))) {
+        void adapterFor(msg.ref)
+          .notify(msg.ref, MESSAGES.pausedNotice)
+          .catch((error: unknown) => {
+            logger.warn({ err: error, ref: msg.ref }, 'pause notice failed')
+          })
+      }
+      return
+    }
     const key = sessionKey(msg.ref)
     if (msg.fromBot === true) {
       const streak = (botStreaks.get(key) ?? 0) + 1
@@ -362,6 +384,7 @@ export function createCore(deps: CoreDeps): Core {
         return MESSAGES.stopped
       }
       case 'retry': {
+        if (pause.isPaused) return MESSAGES.pausedNotice
         const position = session.retry(action.turnId)
         if (position === null) return MESSAGES.actionUnavailable
         return position > 0 ? MESSAGES.chatQueued(position) : MESSAGES.retrying
@@ -450,6 +473,7 @@ export function createCore(deps: CoreDeps): Core {
         warmSessions: sessions.loaded().filter((s) => s.state !== 'cold').length,
         runningTurns: sessions.runningTurns,
         waitingSessions: sessions.waitingSessions,
+        paused: pause.isPaused,
       }
     },
     async stop(options = {}) {

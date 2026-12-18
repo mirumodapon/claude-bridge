@@ -170,6 +170,21 @@ export interface BanRepository {
   remove(userId: string): boolean
 }
 
+export interface PauseRecord {
+  readonly pausedBy: string
+  readonly pausedAt: number
+}
+
+/** Whether an owner has paused the bot everywhere. */
+export interface PauseRepository {
+  /** Undefined while the bot is not paused. */
+  get(): PauseRecord | undefined
+  /** Keeps the first pause while one is in place. */
+  set(record: PauseRecord): void
+  /** False when the bot was not paused. */
+  clear(): boolean
+}
+
 export interface AccessRepository {
   get(): AccessRecord | undefined
   save(record: AccessRecord): void
@@ -219,6 +234,7 @@ export interface Database {
   readonly scopes: ScopeRepository
   readonly access: AccessRepository
   readonly bans: BanRepository
+  readonly pause: PauseRepository
   readonly tasks: TaskRepository
   readonly turns: TurnRepository
   readonly audit: AuditRepository

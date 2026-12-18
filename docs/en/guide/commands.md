@@ -48,6 +48,8 @@ Talk to Claude and manage the channel's current conversation.
 | `/coffee model [name]` | User | Switch models by alias (`opus`, `sonnet`, `haiku`) or full ID (`claude-opus-5-5`). A model that doesn't exist is refused, with a list of the ones you can use. With no argument, shows the current model |
 | `/coffee mode [mode]` | User | Switch permission modes; with no argument, shows the current mode (see below) |
 | `/coffee usage` | Owner | How much has been spent today, this week (starting Monday), and this month |
+| `/coffee pause` | Owner | Pause the bot: new messages in every channel and DM are no longer passed to Claude, and schedules and reminders that fall due are skipped. Turns already running or queued finish. The pause survives a restart ([details](./operations#pausing-every-channel)) |
+| `/coffee resume` | Owner | Resume the bot so it answers messages again |
 | `/coffee help` | User | List the commands you can use |
 
 ### Permission modes (`mode`)

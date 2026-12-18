@@ -7,6 +7,7 @@ import { dmCommands } from './dm-commands.js'
 import { helpCommand } from './help-command.js'
 import { memberCommands } from './member-commands.js'
 import { modeCommand } from './mode-command.js'
+import { pauseCommands } from './pause-commands.js'
 import { sessionCommands as conversationCommands } from './session-command.js'
 import { sessionCommands } from './session-commands.js'
 import { systemCommands } from './system-command.js'
@@ -27,6 +28,7 @@ export function builtinCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
     ...banCommands(deps),
     ...taskCommands(deps),
     usageCommand(deps),
+    ...pauseCommands(deps),
     helpCommand(deps),
   ]
 }
