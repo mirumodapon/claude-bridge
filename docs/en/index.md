@@ -15,7 +15,7 @@ hero:
 
 features:
   - title: One channel, one conversation
-    details: "@mention the bot in a channel to talk, and the context carries over. Run /coffee new to start fresh at any time; old conversations can be picked up again later."
+    details: "@mention the bot in a channel to talk, and the context carries over. Reply to a message, or ask it to look at the discussion above, and Claude takes other chat messages into account too."
   - title: Code in your own projects
     details: Give a channel a working directory and Claude can read and write files and run commands. Anything risky is confirmed in the chat first.
   - title: Continue with the claude CLI on your computer

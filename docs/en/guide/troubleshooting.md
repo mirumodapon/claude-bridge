@@ -74,6 +74,14 @@ Also, messages from banned users are logged as `message ignored: banned`, and wh
 | Attachment download fails (Telegram) | The file is over Telegram's 20 MB limit |
 | File too large | The file is over `limits.attachmentMaxBytes` (25 MB by default) |
 
+## Chat history
+
+| Symptom | Cause and fix |
+|---|---|
+| Claude says it can't see earlier messages | Chat history is off in this channel (check with `/coffee channel show`, turn it on with `/coffee channel history on`), or you're on Telegram, which doesn't support it. You can also reply to the message and address the bot |
+| Claude doesn't see the message you replied to | Its author is banned, or the bot can't read that message (Discord needs the Read Message History permission). The log shows `referenced message lookup failed` |
+| Reading chat history fails | Discord is missing the Read Message History permission, or the Slack app is missing scopes such as `channels:history`. The log shows `reading chat history failed` |
+
 ## Schedules and reminders
 
 | Symptom | Cause and fix |

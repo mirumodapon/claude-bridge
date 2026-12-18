@@ -15,7 +15,7 @@ hero:
 
 features:
   - title: 一個頻道一段對話
-    details: 在頻道裡 @bot 就能對話，上下文會延續；/coffee new 隨時重新開始，舊的對話可以再接回來。
+    details: 在頻道裡 @bot 就能對話，上下文會延續；回覆某則訊息、或請它看前面的討論，Claude 也能參考聊天室裡的其他訊息。
   - title: 在你的專案裡寫程式
     details: 替頻道指定工作目錄後，Claude 能讀寫檔案、執行指令，有風險的動作都會先在聊天室詢問。
   - title: 和電腦上的 claude 接續
