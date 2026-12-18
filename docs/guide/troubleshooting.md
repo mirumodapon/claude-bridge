@@ -74,6 +74,14 @@
 | 附件下載失敗（Telegram） | 超過 Telegram 的 20 MB 限制 |
 | 檔案太大 | 超過 `limits.attachmentMaxBytes`（預設 25 MB） |
 
+## 聊天記錄相關
+
+| 狀況 | 原因與解法 |
+|---|---|
+| Claude 說它看不到前面的訊息 | 這個頻道關了聊天記錄（`/coffee channel show` 查看，用 `/coffee channel history on` 打開），或是在 Telegram（不支援）。也可以直接回覆那則訊息再叫 bot |
+| 回覆訊息時 Claude 沒看到被回覆的內容 | 被回覆的人被 ban 了，或 bot 讀不到那則訊息（Discord 需要 Read Message History 權限）。log 會有 `referenced message lookup failed` |
+| Claude 讀聊天記錄失敗 | Discord 缺少 Read Message History 權限，或 Slack app 缺少 `channels:history` 等 scope。log 會有 `reading chat history failed` |
+
 ## 排程與提醒相關
 
 | 狀況 | 原因與解法 |

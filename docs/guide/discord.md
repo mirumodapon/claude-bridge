@@ -16,7 +16,7 @@
 | 設定 | 值 | 用途 |
 |---|---|---|
 | Scopes | `bot`、`applications.commands` | 加入伺服器、註冊 slash command |
-| View Channels、Read Message History | 必要 | 讀取頻道訊息 |
+| View Channels、Read Message History | 必要 | 讀取頻道訊息、被回覆的訊息與聊天記錄 |
 | Send Messages、Send Messages in Threads | 必要 | 回覆（包含討論串） |
 | Attach Files | 必要 | 傳送 Claude 產生的檔案 |
 | Use Application Commands | 必要 | slash command |

@@ -32,6 +32,7 @@ The bot runs on **your own machine**. It connects to the chat platforms, passes 
 
 - @mention the bot in a channel and it replies right there, updating the same message as the answer is generated
 - Conversations in the same channel keep their context. Messages sent at the same time are queued and handled in order
+- Claude only receives messages addressed to it. When you reply to a message, that message goes along; Claude can also read earlier chat messages itself when it needs to ([details](./usage#letting-claude-see-other-messages-in-the-chat))
 - `/coffee new` starts a new conversation. The old one stays in the list and you can [pick it up again](./sessions)
 - After the bot restarts, or after an idle conversation is released, the next message resumes it automatically
 

@@ -16,7 +16,7 @@
 | Setting | Value | Purpose |
 |---|---|---|
 | Scopes | `bot`, `applications.commands` | Join the server, register slash commands |
-| View Channels, Read Message History | Required | Read channel messages |
+| View Channels, Read Message History | Required | Read channel messages, replied-to messages and chat history |
 | Send Messages, Send Messages in Threads | Required | Reply (including in threads) |
 | Attach Files | Required | Send files Claude produces |
 | Use Application Commands | Required | Slash commands |
