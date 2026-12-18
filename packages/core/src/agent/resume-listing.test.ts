@@ -1,16 +1,22 @@
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import { markForResume } from './resume-listing.js'
 
 const line = (entrypoint: string, text: string): string =>
   `${JSON.stringify({ type: 'user', entrypoint, message: { content: text } })}\n`
 
+const dirs: string[] = []
+afterEach(async () => {
+  await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })))
+})
+
 async function transcript(content: string): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), 'resume-listing-'))
+  dirs.push(dir)
   const path = join(dir, 'a.jsonl')
   await writeFile(path, content)
   return path

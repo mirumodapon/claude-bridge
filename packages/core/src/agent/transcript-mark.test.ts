@@ -1,13 +1,20 @@
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import { lastCliEntryId } from './transcript-mark.js'
 
+const dirs: string[] = []
+afterEach(() => {
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+
 function transcript(lines: readonly object[], tail = ''): string {
-  const path = join(mkdtempSync(join(tmpdir(), 'transcript-mark-')), 'a.jsonl')
+  const dir = mkdtempSync(join(tmpdir(), 'transcript-mark-'))
+  dirs.push(dir)
+  const path = join(dir, 'a.jsonl')
   writeFileSync(path, lines.map((l) => `${JSON.stringify(l)}\n`).join('') + tail)
   return path
 }
