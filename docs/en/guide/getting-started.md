@@ -137,5 +137,5 @@ Try it: `@YourBot What does this project do?`
 - [Old conversations and the claude CLI](./sessions): find old conversations, continue on your computer, share memory
 - [Access control](./access): let others use the bot, appoint Admins, open up DMs
 - [Command reference](./commands): every command
-- Keep the bot running long-term: [deploy with Docker](./docker) or [run it with systemd](./operations#running-with-systemd)
+- Keep the bot running long-term: [deploy with Docker](./docker) or [run it with systemd](./systemd)
 - Add [Telegram](./telegram) or [Slack](./slack)

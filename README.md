@@ -36,6 +36,7 @@ pnpm docs:dev
 | 存取控制 | [docs/guide/access.md](docs/guide/access.md) |
 | 設定說明 | [docs/guide/configuration.md](docs/guide/configuration.md) |
 | Docker 部署 | [docs/guide/docker.md](docs/guide/docker.md) |
-| 維運（systemd、備份、更新） | [docs/guide/operations.md](docs/guide/operations.md) |
+| 用 systemd 常駐（專用帳號） | [docs/guide/systemd.md](docs/guide/systemd.md) |
+| 維運（備份、更新） | [docs/guide/operations.md](docs/guide/operations.md) |
 | 疑難排解 | [docs/guide/troubleshooting.md](docs/guide/troubleshooting.md) |
 | 開發 | [docs/guide/development.md](docs/guide/development.md) |

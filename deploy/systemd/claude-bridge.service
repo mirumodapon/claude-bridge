@@ -1,0 +1,42 @@
+# Installed by deploy/systemd/install.sh; see docs/guide/systemd.md.
+# Runs the bot as the claude-bridge system user. Everything it writes
+# (database, Claude Code sessions and memory, files Claude edits) belongs to that user.
+
+[Unit]
+Description=Claude Chat Bridge
+Documentation=https://github.com/mirumodapon/claude-discord-bot
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=claude-bridge
+Group=claude-bridge
+WorkingDirectory=/var/lib/claude-bridge
+# Values set here win over the same names in the .env file.
+Environment=NODE_ENV=production
+Environment=HOME=/var/lib/claude-bridge
+Environment=BRIDGE_CONFIG=/etc/claude-bridge/config.yaml
+Environment=BRIDGE_DATA_DIR=/var/lib/claude-bridge/data
+Environment=PATH=/opt/claude-bridge/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/opt/claude-bridge/bin/node --env-file=/etc/claude-bridge/.env --enable-source-maps /opt/claude-bridge/app/dist/index.js
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGTERM
+# The bot gives running turns 30 seconds before it shuts down.
+TimeoutStopSec=50
+UMask=0027
+
+# Hardening. Claude edits files only where the claude-bridge user may write:
+# its home and any workspace you grant it (see the docs).
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

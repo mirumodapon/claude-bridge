@@ -37,7 +37,7 @@ features:
 | 改用或加上 Telegram、Slack | [Telegram](./guide/telegram)、[Slack](./guide/slack) |
 | 學會日常使用 | [和 Claude 對話](./guide/usage) → [工作目錄與權限](./guide/workspace) |
 | 讓其他人使用、管理權限 | [存取控制](./guide/access) |
-| 長期在伺服器上執行 | [Docker 部署](./guide/docker) 或 [用 systemd 常駐](./guide/operations#用-systemd-常駐) |
+| 長期在伺服器上執行 | [Docker 部署](./guide/docker) 或 [用 systemd 常駐](./guide/systemd) |
 | 查某個指令或設定值 | [指令一覽](./guide/commands)、[設定說明](./guide/configuration) |
 | bot 沒有反應或出錯 | [疑難排解](./guide/troubleshooting) |
 | 修改 bot 的程式碼 | [開發環境](./guide/development) |

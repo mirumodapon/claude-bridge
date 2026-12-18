@@ -37,7 +37,7 @@ features:
 | Switch to or add Telegram or Slack | [Telegram](./guide/telegram), [Slack](./guide/slack) |
 | Learn everyday use | [Talking to Claude](./guide/usage) → [Working directories and permissions](./guide/workspace) |
 | Let other people use it and manage permissions | [Access control](./guide/access) |
-| Run it long-term on a server | [Docker deployment](./guide/docker) or [Running with systemd](./guide/operations#running-with-systemd) |
+| Run it long-term on a server | [Docker deployment](./guide/docker) or [Running with systemd](./guide/systemd) |
 | Look up a command or setting | [Command reference](./guide/commands), [Configuration](./guide/configuration) |
 | Fix a bot that doesn't respond or shows errors | [Troubleshooting](./guide/troubleshooting) |
 | Change the bot's code | [Development](./guide/development) |

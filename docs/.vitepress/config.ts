@@ -41,6 +41,7 @@ const zhSidebar: DefaultTheme.SidebarItem[] = [
     text: '部署與維運',
     items: [
       { text: 'Docker 部署', link: '/guide/docker' },
+      { text: '用 systemd 常駐', link: '/guide/systemd' },
       { text: '維運', link: '/guide/operations' },
     ],
   },
@@ -92,6 +93,7 @@ const enSidebar: DefaultTheme.SidebarItem[] = [
     text: 'Deployment and operations',
     items: [
       { text: 'Docker', link: '/en/guide/docker' },
+      { text: 'Running with systemd', link: '/en/guide/systemd' },
       { text: 'Operations', link: '/en/guide/operations' },
     ],
   },

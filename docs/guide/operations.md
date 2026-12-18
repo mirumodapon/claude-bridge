@@ -2,48 +2,7 @@
 
 ## 用 systemd 常駐
 
-不用 Docker 時，可以用 systemd 讓 bot 開機自動啟動、當機自動重啟。以下用「使用者服務」，bot 以你的帳號執行，沿用你的 Claude Code 登入。
-
-1. 先照[快速開始](./getting-started)確認 `pnpm start` 能正常執行，然後 `Ctrl+C` 停掉
-2. 查出 node 的完整路徑：
-
-   ```sh
-   which node
-   ```
-
-3. 建立 `~/.config/systemd/user/claude-bridge.service`，把兩個路徑換成你的：
-
-   ```ini
-   [Unit]
-   Description=Claude Chat Bridge
-   After=network-online.target
-
-   [Service]
-   WorkingDirectory=/home/you/claude-chat-bridge
-   ExecStart=/home/you/.nvm/versions/node/v26.0.0/bin/node --env-file=.env --enable-source-maps apps/bot/dist/index.js
-   Restart=on-failure
-   RestartSec=5
-   KillSignal=SIGTERM
-   TimeoutStopSec=50
-
-   [Install]
-   WantedBy=default.target
-   ```
-
-4. 啟用並啟動：
-
-   ```sh
-   systemctl --user daemon-reload
-   systemctl --user enable --now claude-bridge
-   loginctl enable-linger "$USER"   # 登出後也繼續執行
-   ```
-
-| 要做的事 | 指令 |
-|---|---|
-| 看狀態 | `systemctl --user status claude-bridge` |
-| 看 log | `journalctl --user -u claude-bridge -f` |
-| 重新啟動 | `systemctl --user restart claude-bridge` |
-| 停止 | `systemctl --user stop claude-bridge` |
+見[用 systemd 常駐](./systemd)：用安裝腳本把 bot 註冊成以專用帳號 `claude-bridge` 執行的服務，或以自己的帳號執行使用者服務。
 
 ## 停止與重新啟動
 
@@ -66,17 +25,19 @@ pnpm build
 # 再重新啟動 bot
 ```
 
+用安裝腳本註冊成服務的話，`git pull` 之後再執行一次 `deploy/systemd/install.sh` 就好，它會重新打包並重新啟動服務。
+
 資料庫結構有變動時，啟動時會自動升級。如果資料庫比程式還新（例如換回舊版），bot 會拒絕啟動，避免弄壞資料。
 
 ## 備份
 
 要保留的資料：
 
-| 資料 | 位置（本機執行） | 位置（Docker） |
-|---|---|---|
-| 設定 | `.env`、`config.yaml` | 同左 |
-| 資料庫：頻道權限、session、費用、稽核紀錄 | `data/bridge.db` | volume `bridge-data` |
-| Claude Code 的對話紀錄 | `~/.claude/projects/` | volume `claude-home` |
+| 資料 | 位置（本機執行） | 位置（systemd 服務） | 位置（Docker） |
+|---|---|---|---|
+| 設定 | `.env`、`config.yaml` | `/etc/claude-bridge/` | 同本機執行 |
+| 資料庫：頻道權限、session、費用、稽核紀錄 | `data/bridge.db` | `/var/lib/claude-bridge/data/bridge.db` | volume `bridge-data` |
+| Claude Code 的對話紀錄 | `~/.claude/projects/` | `/var/lib/claude-bridge/.claude/projects/` | volume `claude-home` |
 
 資料庫是 SQLite。最簡單的備份方式是停止 bot 後複製 `data/` 整個資料夾。不想停機時可以用 `sqlite3 data/bridge.db ".backup bridge-backup.db"`。
 
