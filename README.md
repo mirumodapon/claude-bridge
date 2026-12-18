@@ -40,3 +40,7 @@ pnpm docs:dev
 | 維運（備份、更新） | [docs/guide/operations.md](docs/guide/operations.md) |
 | 疑難排解 | [docs/guide/troubleshooting.md](docs/guide/troubleshooting.md) |
 | 開發 | [docs/guide/development.md](docs/guide/development.md) |
+
+## 授權
+
+以 [MIT License](LICENSE) 授權。
