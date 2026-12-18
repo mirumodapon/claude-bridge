@@ -92,6 +92,7 @@ chatSandboxDir: /home/you/.cache/claude-bridge/sandbox
 | `loadProjectSettings` | `false` | 是否載入工作目錄裡的 `CLAUDE.md` 和 `.claude/` 設定 |
 | `memory` | `true` | 是否讓 Claude 讀寫 Claude Code 的記憶（和電腦上的 `claude` 共用），每個頻道可以用 `/coffee channel memory` 改。見[記憶](./sessions#記憶) |
 | `footer` | `true` | 回答最後是否顯示「✅ 完成 · 5 秒 · $0.04」，每個頻道可以用 `/coffee channel footer` 改 |
+| `replyStyle` | `live` | 回答的顯示方式：`live` 邊寫邊編輯、`final` 進度照常更新但完成時才放上文字、`quiet` 只顯示正在輸入，完成才送出。每個頻道可以用 `/coffee channel reply` 改 |
 | `requireMention` | `true` | **之後開放**的頻道是否要 @bot 才回應。已經設定過的頻道不受影響，用 `/coffee channel mention` 改 |
 | `allowBots` | `false` | **之後開放**的頻道是否回應其他 bot，已設定的頻道用 `/coffee channel bots` 改 |
 | `systemPrompt` | `null` | 沒有用 `/coffee system set` 設定自己指示的頻道，使用這段固定指示 |
@@ -99,7 +100,7 @@ chatSandboxDir: /home/you/.cache/claude-bridge/sandbox
 | `chatHistory` | `true` | 讓 Claude 需要時自己讀取聊天室之前的訊息（Discord、Slack；Telegram 不支援），每個頻道可以用 `/coffee channel history` 改。回覆某則訊息時，那則訊息一律會交給 Claude |
 | `showInClaudeResume` | `true` | 讓電腦上的 `claude --resume` 清單也列出 bot 的對話。見[在電腦上繼續聊天室的對話](./sessions#在電腦上繼續聊天室的對話) |
 
-每個頻道設定都有預設值：`memory`、`footer`、`systemPrompt`、`model`、`permissionMode`、`loadProjectSettings` 在頻道沒有自己設定時隨時套用這裡的值；`requireMention`、`allowBots` 在頻道第一次被設定時決定。頻道開放與否沒有預設值，一律要 Owner 用 `/coffee channel on` 開放，避免 bot 一啟動就回應所有頻道。
+每個頻道設定都有預設值：`memory`、`footer`、`replyStyle`、`systemPrompt`、`model`、`permissionMode`、`loadProjectSettings` 在頻道沒有自己設定時隨時套用這裡的值；`requireMention`、`allowBots` 在頻道第一次被設定時決定。頻道開放與否沒有預設值，一律要 Owner 用 `/coffee channel on` 開放，避免 bot 一啟動就回應所有頻道。
 
 ### `limits`：上限與逾時
 

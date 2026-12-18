@@ -32,6 +32,7 @@ const scope = (overrides: Partial<ScopeRecord> = {}): ScopeRecord => ({
   allowBots: false,
   memory: null,
   showFooter: null,
+  replyStyle: null,
   botMessageLimit: null,
   chatHistory: null,
   allowFrom: [],

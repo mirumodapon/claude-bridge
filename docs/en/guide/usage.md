@@ -29,6 +29,21 @@ Also:
 - Messages you send while Claude is still replying are **queued**. The status line shows your place in the queue, and messages are handled in order.
 - To hide the "done" line: `/coffee channel footer off`.
 
+### Changing how replies appear
+
+If you'd rather not watch the message being edited, an Owner can change this channel's reply style with `/coffee channel reply`:
+
+| Style | Command | What you see |
+|---|---|---|
+| Live (default) | `/coffee channel reply live` | As described above: `⏳ 思考中…` first, then the message keeps being edited |
+| Text at the end | `/coffee channel reply final` | `⏳ 思考中…` first and the status and tools update as usual, but the reply text appears all at once when it's done |
+| Typing only | `/coffee channel reply quiet` | Nothing is posted while it works, only the typing indicator; the whole reply is sent when it's done |
+
+- `/coffee channel reply default` goes back to `defaults.replyStyle` in `config.yaml`.
+- A `quiet` reply that stalls still posts its message early, so the **中斷** (Stop) button has somewhere to go.
+- Permission prompts appear as usual, whatever the reply style.
+- Slack has no typing indicator, so on Slack a `quiet` reply shows no sign of activity until it's done.
+
 ## Common commands
 
 | Command | What it does |

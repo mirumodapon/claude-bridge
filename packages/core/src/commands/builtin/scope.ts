@@ -9,6 +9,7 @@ export const defaultScope = (key: string, defaults: Config['defaults']): ScopeRe
   allowBots: defaults.allowBots,
   memory: null,
   showFooter: null,
+  replyStyle: null,
   botMessageLimit: null,
   chatHistory: null,
   allowFrom: [],

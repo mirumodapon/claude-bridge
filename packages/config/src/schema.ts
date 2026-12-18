@@ -15,6 +15,10 @@ export type PermissionModeSetting = (typeof PERMISSION_MODES)[number]
 export const DM_POLICIES = ['pairing', 'allowlist', 'disabled'] as const
 export type DmPolicy = (typeof DM_POLICIES)[number]
 
+/** How replies appear: edited as Claude writes, written out at the end, or sent only when done. */
+export const REPLY_STYLES = ['live', 'final', 'quiet'] as const
+export type ReplyStyle = (typeof REPLY_STYLES)[number]
+
 export const DEFAULT_CONFIG_PATH = './config.yaml'
 export const DEFAULT_DATA_DIR = './data'
 export const DEFAULT_MODEL = 'claude-sonnet-5-5'
@@ -67,6 +71,8 @@ export interface FileConfig {
     readonly loadProjectSettings: boolean
     readonly memory: boolean
     readonly footer: boolean
+    /** How replies appear; per channel: /coffee channel reply */
+    readonly replyStyle: ReplyStyle
     readonly requireMention: boolean
     readonly allowBots: boolean
     readonly systemPrompt: string | null
@@ -165,6 +171,7 @@ export const FileConfigSchema: z.ZodType<FileConfig> = z.strictObject({
       loadProjectSettings: z.boolean().default(false),
       memory: z.boolean().default(true),
       footer: z.boolean().default(true),
+      replyStyle: z.enum(REPLY_STYLES).default('live'),
       requireMention: z.boolean().default(true),
       allowBots: z.boolean().default(false),
       systemPrompt: z.string().min(1).max(4000).nullable().default(null),

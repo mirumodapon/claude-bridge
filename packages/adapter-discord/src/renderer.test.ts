@@ -512,3 +512,71 @@ describe('live renderer turn buttons', () => {
     ).toBe(true)
   })
 })
+
+describe('reply styles', () => {
+  const STOP: MessageButton = { customId: 'turn:stop:t1', label: '中斷', style: 'danger' }
+
+  it('final keeps the text back until the turn ends, while status and tools update', async () => {
+    const { sink, renderer, advance } = setup({ replyStyle: 'final' })
+    renderer.push({ type: 'ack' })
+    renderer.push({ type: 'text_delta', text: 'partial answer' })
+    renderer.push({ type: 'tool_start', id: 'x', name: 'Read', summary: '📖 a.ts' })
+    await advance(1000)
+
+    expect(sink.sends).toHaveLength(1)
+    expect(sink.latest('msg-1')).toContain('📖 a.ts')
+    expect(sink.latest('msg-1')).not.toContain('partial answer')
+
+    renderer.push({ type: 'tool_end', id: 'x', ok: true })
+    renderer.push({ type: 'done', durationMs: 12_000, costUsd: 0.1234, model: 'm' })
+    await renderer.close()
+
+    expect(sink.latest('msg-1')).toContain('✅ 完成 · 12 秒 · $0.12')
+    expect(sink.latest('msg-1')).toContain('partial answer')
+  })
+
+  it('quiet posts nothing until the turn ends, then sends the whole reply', async () => {
+    const { sink, renderer, advance } = setup({ replyStyle: 'quiet' })
+    renderer.push({ type: 'ack' })
+    renderer.push({ type: 'text_delta', text: 'answer' })
+    renderer.push({ type: 'tool_start', id: 'x', name: 'Read', summary: '📖 a.ts' })
+    await advance(5000)
+
+    expect(sink.calls).toHaveLength(0)
+
+    renderer.push({ type: 'tool_end', id: 'x', ok: true })
+    renderer.push({ type: 'done', durationMs: 12_000, costUsd: 0.1234, model: 'm' })
+    await renderer.close()
+
+    expect(sink.sends).toHaveLength(1)
+    expect(sink.edits).toHaveLength(0)
+    expect(sink.sends[0]?.content).toContain('✅ 完成 · 12 秒 · $0.12')
+    expect(sink.sends[0]?.content).toContain('answer')
+  })
+
+  it('quiet shows the reply once it stalls so the stop button can appear', async () => {
+    const { sink, renderer, advance } = setup({ replyStyle: 'quiet', turnId: 't1' })
+    renderer.push({ type: 'ack' })
+    renderer.push({ type: 'text_delta', text: 'answer' })
+    await advance(1000)
+    expect(sink.calls).toHaveLength(0)
+
+    renderer.push({ type: 'stalled', sinceMs: 120_000 })
+    await advance(1000)
+
+    expect(sink.sends).toHaveLength(1)
+    expect(sink.buttonsOf('msg-1')).toEqual([STOP])
+    expect(sink.latest('msg-1')).not.toContain('answer')
+  })
+
+  it('quiet still sends the reply when the renderer closes without a done event', async () => {
+    const { sink, renderer } = setup({ replyStyle: 'quiet' })
+    renderer.push({ type: 'ack' })
+    renderer.push({ type: 'text_delta', text: 'answer' })
+
+    await renderer.close()
+
+    expect(sink.sends).toHaveLength(1)
+    expect(sink.sends[0]?.content).toContain('answer')
+  })
+})

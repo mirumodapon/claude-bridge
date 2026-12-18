@@ -58,6 +58,7 @@ describe('loadConfig', () => {
           loadProjectSettings: false,
           memory: true,
           footer: true,
+          replyStyle: 'live',
           requireMention: true,
           allowBots: false,
           systemPrompt: null,

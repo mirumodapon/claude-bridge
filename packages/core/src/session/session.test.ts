@@ -87,6 +87,7 @@ function setupWith<A extends AgentFactory>(agent: A, data: Partial<SessionData> 
       gate: new TurnGate(Number.POSITIVE_INFINITY),
       approversFor: (initiatorId) => [initiatorId, 'discord:admin'],
       showFooter: () => true,
+      replyStyle: () => 'live',
       transcriptMark: () => transcript.mark,
       checkSendable: (path) =>
         Promise.resolve(path.startsWith('/work/') ? ok(path) : err('forbidden' as const)),
@@ -151,6 +152,7 @@ describe('Session', () => {
       replyToMessageId: 'm-42',
       mentionUserIdOnDone: 'discord:u1',
       showFooter: true,
+      replyStyle: 'live',
     })
   })
 

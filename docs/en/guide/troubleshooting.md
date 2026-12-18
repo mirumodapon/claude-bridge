@@ -17,16 +17,17 @@ First set `LOG_LEVEL` in `.env` to `debug` and restart. Most problems show their
 
 Check these in order:
 
-1. **Is the bot paused?** If `/coffee status` shows it's paused, ask an Owner to run `/coffee resume` (see [Pausing every channel](./operations#pausing-every-channel))
-2. **Is the channel open?** Run `/coffee channel show` in the channel. If it isn't open, run `/coffee channel on`
-3. **Did you @mention the bot?** By default you have to @mention the bot or reply to one of its messages. To skip the @mention, run `/coffee channel mention off`
-4. **Is another bot calling it?** By default the bot ignores other bots. Run `/coffee channel bots on` in the channel, and the other bot still has to @mention or reply to the bot
-5. **Are you on the user list?** When the list isn't empty, only people on it can use the bot. `/coffee member list` shows the list
-6. **Can the bot see messages?**
+1. **Is it working but not done yet?** When the channel's reply style is `quiet`, the bot shows only the typing indicator until it's done (on Slack, not even that), then sends the reply. Check the reply style in `/coffee channel show`; to see progress, run `/coffee channel reply live`
+2. **Is the bot paused?** If `/coffee status` shows it's paused, ask an Owner to run `/coffee resume` (see [Pausing every channel](./operations#pausing-every-channel))
+3. **Is the channel open?** Run `/coffee channel show` in the channel. If it isn't open, run `/coffee channel on`
+4. **Did you @mention the bot?** By default you have to @mention the bot or reply to one of its messages. To skip the @mention, run `/coffee channel mention off`
+5. **Is another bot calling it?** By default the bot ignores other bots. Run `/coffee channel bots on` in the channel, and the other bot still has to @mention or reply to the bot
+6. **Are you on the user list?** When the list isn't empty, only people on it can use the bot. `/coffee member list` shows the list
+7. **Can the bot see messages?**
    - Discord: turn on **Message Content Intent** in the Developer Portal
    - Telegram: turn off privacy mode for groups (then remove the bot from the group and add it back), or make the bot an admin
    - Slack: add the bot to the channel with `/invite` first
-7. **Check the log**: with `LOG_LEVEL=debug`, ignored messages are logged as `message ignored` with a reason:
+8. **Check the log**: with `LOG_LEVEL=debug`, ignored messages are logged as `message ignored` with a reason:
 
 | `reason` | Meaning |
 |---|---|

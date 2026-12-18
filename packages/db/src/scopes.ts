@@ -2,8 +2,12 @@ import { asc, eq } from 'drizzle-orm'
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import { integer, type SQLiteTable, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 
-import { parseJsonColumn, StringListSchema } from './columns.js'
-import type { ScopeRecord, ScopeRepository } from './types.js'
+import { z } from 'zod'
+
+import { parseColumn, parseJsonColumn, StringListSchema } from './columns.js'
+import type { ScopeRecord, ScopeRepository, StoredReplyStyle } from './types.js'
+
+const StoredReplyStyleSchema: z.ZodType<StoredReplyStyle> = z.enum(['live', 'final', 'quiet'])
 
 const scopes = sqliteTable('scopes', {
   scopeKey: text('scope_key').primaryKey(),
@@ -21,6 +25,7 @@ const scopes = sqliteTable('scopes', {
   showFooter: integer('show_footer', { mode: 'boolean' }),
   botMessageLimit: integer('bot_message_limit'),
   chatHistory: integer('chat_history', { mode: 'boolean' }),
+  replyStyle: text('reply_style'),
 })
 
 export const scopesTable: SQLiteTable = scopes
@@ -49,6 +54,7 @@ function toRow(record: ScopeRecord): ScopeRow {
     allowBots: record.allowBots,
     memory: record.memory,
     showFooter: record.showFooter,
+    replyStyle: record.replyStyle,
     botMessageLimit: record.botMessageLimit,
     chatHistory: record.chatHistory,
     allowFromJson: JSON.stringify(record.allowFrom),
@@ -70,6 +76,10 @@ function toRecord(row: ScopeRow): ScopeRecord {
     allowBots: row.allowBots,
     memory: row.memory,
     showFooter: row.showFooter,
+    replyStyle:
+      row.replyStyle === null
+        ? null
+        : parseColumn(StoredReplyStyleSchema, row.replyStyle, location('reply_style')),
     botMessageLimit: row.botMessageLimit,
     chatHistory: row.chatHistory,
     allowFrom: parseJsonColumn(StringListSchema, row.allowFromJson, location('allow_from_json')),

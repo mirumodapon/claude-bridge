@@ -17,16 +17,17 @@
 
 依序檢查：
 
-1. **bot 暫停了嗎？** `/coffee status` 顯示「暫停中」時，請 Owner 用 `/coffee resume` 恢復（見[暫停所有頻道](./operations#暫停所有頻道)）
-2. **頻道開放了嗎？** 在頻道執行 `/coffee channel show`。沒開放就 `/coffee channel on`
-3. **有 @bot 嗎？** 預設要 @bot 或回覆 bot 的訊息。不想 @ 就執行 `/coffee channel mention off`
-4. **是其他 bot 在叫它嗎？** 預設不回應其他 bot，要在頻道執行 `/coffee channel bots on`，而且對方要 @bot 或回覆 bot
-5. **你在使用者名單內嗎？** 名單不是空的時，只有名單上的人能用。`/coffee member list` 可以看到名單
-6. **bot 看得到訊息嗎？**
+1. **其實正在跑，只是還沒送出？** 頻道的顯示方式是 `quiet` 時，bot 完成前只會顯示「正在輸入」（Slack 連這個都沒有），完成後才送出回答。`/coffee channel show` 的「回答方式」可以確認，想看到進度就改成 `/coffee channel reply live`
+2. **bot 暫停了嗎？** `/coffee status` 顯示「暫停中」時，請 Owner 用 `/coffee resume` 恢復（見[暫停所有頻道](./operations#暫停所有頻道)）
+3. **頻道開放了嗎？** 在頻道執行 `/coffee channel show`。沒開放就 `/coffee channel on`
+4. **有 @bot 嗎？** 預設要 @bot 或回覆 bot 的訊息。不想 @ 就執行 `/coffee channel mention off`
+5. **是其他 bot 在叫它嗎？** 預設不回應其他 bot，要在頻道執行 `/coffee channel bots on`，而且對方要 @bot 或回覆 bot
+6. **你在使用者名單內嗎？** 名單不是空的時，只有名單上的人能用。`/coffee member list` 可以看到名單
+7. **bot 看得到訊息嗎？**
    - Discord：Developer Portal 的 **Message Content Intent** 要開啟
    - Telegram：群組裡要關閉 privacy mode（然後把 bot 移出再加回群組），或把 bot 設成管理員
    - Slack：bot 要先用 `/invite` 加進頻道
-7. **看 log**：`LOG_LEVEL=debug` 時，被忽略的訊息會記錄 `message ignored` 和原因：
+8. **看 log**：`LOG_LEVEL=debug` 時，被忽略的訊息會記錄 `message ignored` 和原因：
 
 | `reason` | 意思 |
 |---|---|

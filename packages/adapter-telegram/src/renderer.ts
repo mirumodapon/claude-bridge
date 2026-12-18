@@ -9,6 +9,8 @@ import {
   assertNever,
   withTimeout,
 } from '@repo/core'
+
+type ReplyStyle = NonNullable<RendererOptions['replyStyle']>
 import { type CallbackIds, formatTurnData } from './callback-data.js'
 import { toTelegramUserId } from './conversation.js'
 import {
@@ -120,6 +122,8 @@ class LiveRenderer implements ResponseRenderer {
   #hasPendingBreak = false
   #isFinished = false
   #isClosed = false
+  /** A quiet reply shows up early once it stalls, so the stop button has somewhere to go. */
+  #isRevealed = false
   readonly #messages: LiveMessage[] = []
   readonly #outbox: OutgoingMessage[] = []
   #typing: Disposable | null = null
@@ -216,6 +220,7 @@ class LiveRenderer implements ResponseRenderer {
         this.#status = MESSAGES.statusPermissionWait(event.tool)
         return
       case 'stalled':
+        this.#isRevealed = true
         this.#status = MESSAGES.statusStalled(Math.round(event.sinceMs / MS_PER_SECOND))
         if (!this.#isFinished) this.#action = 'stop'
         return
@@ -290,7 +295,7 @@ class LiveRenderer implements ResponseRenderer {
   }
 
   async #syncOnce(isForced: boolean): Promise<void> {
-    const layout = this.#layout()
+    const layout = this.#isHidden() ? [] : this.#layout()
     for (const [index, desired] of layout.entries()) {
       const existing = this.#messages[index]
       const buttons = this.#buttonsFor(index)
@@ -306,6 +311,22 @@ class LiveRenderer implements ResponseRenderer {
     }
   }
 
+  #replyStyle(): ReplyStyle {
+    return this.#deps.options.replyStyle ?? 'live'
+  }
+
+  /** `quiet` posts nothing until the turn ends, unless it stalls. */
+  #isHidden(): boolean {
+    return (
+      this.#replyStyle() === 'quiet' && !this.#isFinished && !this.#isClosed && !this.#isRevealed
+    )
+  }
+
+  /** Only `live` shows the text while Claude is still writing. */
+  #showsText(): boolean {
+    return this.#replyStyle() === 'live' || this.#isFinished || this.#isClosed
+  }
+
   #layout(): readonly string[] {
     return layoutMessages(
       {
@@ -313,7 +334,7 @@ class LiveRenderer implements ResponseRenderer {
           ? `${this.#deps.options.banner}\n${this.#status}`
           : this.#status,
         tools: this.#tools,
-        text: this.#text,
+        text: this.#showsText() ? this.#text : '',
       },
       this.#limits,
     )

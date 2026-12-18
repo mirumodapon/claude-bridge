@@ -29,6 +29,21 @@ bot 會在原地回覆，邊產生邊更新同一則訊息：
 - Claude 還在回覆時送出的新訊息會**排隊**，狀態列顯示排在第幾位，前一個完成後依序處理
 - 不想看到完成列：`/coffee channel footer off`
 
+### 換一種顯示方式
+
+不想看訊息一直被編輯的話，Owner 可以用 `/coffee channel reply` 換掉這個頻道的顯示方式：
+
+| 方式 | 指令 | 樣子 |
+|---|---|---|
+| 邊寫邊顯示（預設） | `/coffee channel reply live` | 上面說的方式：先回「思考中」，再一路編輯 |
+| 完成時才放文字 | `/coffee channel reply final` | 一樣先回「思考中」，狀態和工具照常更新，但回答文字等完成時才一次放上去 |
+| 只顯示正在輸入 | `/coffee channel reply quiet` | 跑的過程中不送任何訊息，只顯示「正在輸入」，完成後才送出整則回答 |
+
+- `/coffee channel reply default` 回到 `config.yaml` 的 `defaults.replyStyle`
+- `quiet` 的回答卡住太久時，仍然會先送出訊息，好放「中斷」按鈕
+- 需要確認權限時，確認按鈕照常會跳出來，不受顯示方式影響
+- Slack 沒有「正在輸入」的提示，所以 Slack 上的 `quiet` 在完成前完全看不到動靜
+
 ## 常用指令
 
 | 指令 | 用途 |

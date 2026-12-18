@@ -1,6 +1,7 @@
 import { basename } from 'node:path'
 
 import type { Options, PermissionMode, PermissionResult } from '@anthropic-ai/claude-agent-sdk'
+import type { ReplyStyle } from '@repo/config'
 
 import type { AgentFactory, AgentQuery } from '../agent/factory.js'
 import {
@@ -147,6 +148,8 @@ export interface SessionDeps {
   readonly approversFor: (initiatorId: string) => readonly string[]
   /** Whether replies here end with the done line (channel setting or `defaults.footer`). */
   readonly showFooter: () => boolean
+  /** How replies here appear (channel setting or `defaults.replyStyle`). */
+  readonly replyStyle: () => ReplyStyle
   readonly checkSendable: (path: string) => Promise<Result<string, NotSendable>>
   readonly buildOptions: (session: SessionData) => Options
   readonly onChange: (snapshot: SessionSnapshot) => void
@@ -248,6 +251,7 @@ export class Session {
       ...(msg.messageId ? { replyToMessageId: msg.messageId } : {}),
       mentionUserIdOnDone: msg.author.id,
       showFooter: this.#deps.showFooter(),
+      replyStyle: this.#deps.replyStyle(),
       ...(this.#data.permissionMode === 'bypassPermissions'
         ? { banner: MESSAGES.bypassBanner }
         : {}),
