@@ -25,6 +25,7 @@ The bot replies in place and keeps updating the same message as it writes:
 Also:
 
 - Long replies are split into several messages automatically.
+- Links in replies don't unfurl into preview cards (on Discord, Telegram and Slack alike), so the chat stays tidy.
 - If a turn takes longer than 30 seconds, the bot @-mentions you when it finishes so you get a notification.
 - Messages you send while Claude is still replying are **queued**. The status line shows your place in the queue, and messages are handled in order.
 - To hide the "done" line: `/coffee channel footer off`.
