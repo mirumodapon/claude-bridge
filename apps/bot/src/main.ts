@@ -39,6 +39,7 @@ function createAdapters(config: Config, logger: AppLogger): PlatformAdapter[] {
         clock: systemClock,
         ids: randomIdGenerator,
         doneMentionThresholdMs: config.limits.doneMentionThresholdMs,
+        linkPreviews: config.defaults.linkPreviews,
       }),
     )
   }
@@ -51,6 +52,7 @@ function createAdapters(config: Config, logger: AppLogger): PlatformAdapter[] {
         clock: systemClock,
         ids: randomIdGenerator,
         doneMentionThresholdMs: config.limits.doneMentionThresholdMs,
+        linkPreviews: config.defaults.linkPreviews,
       }),
     )
   }
@@ -63,6 +65,7 @@ function createAdapters(config: Config, logger: AppLogger): PlatformAdapter[] {
         clock: systemClock,
         ids: randomIdGenerator,
         doneMentionThresholdMs: config.limits.doneMentionThresholdMs,
+        linkPreviews: config.defaults.linkPreviews,
       }),
     )
   }

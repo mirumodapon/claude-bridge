@@ -59,6 +59,8 @@ export interface SlackAdapterOptions {
   readonly clock: Clock
   readonly ids: IdGenerator
   readonly doneMentionThresholdMs: number
+  /** Let links in the bot's messages unfurl into previews (`defaults.linkPreviews`). Default true. */
+  readonly linkPreviews?: boolean
 }
 
 export const SLACK_CAPABILITIES: PlatformCapabilities = {
@@ -348,7 +350,12 @@ class SlackAdapter implements PlatformAdapter {
   }
 
   #channel(ref: ConversationRef): SlackChannel {
-    return createSlackChannel(this.#web, toSlackTarget(ref), this.#botMessages)
+    return createSlackChannel(
+      this.#web,
+      toSlackTarget(ref),
+      this.#botMessages,
+      this.#options.linkPreviews ?? true,
+    )
   }
 
   async #lookupUserName(userId: string): Promise<string | null> {

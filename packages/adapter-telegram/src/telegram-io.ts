@@ -16,6 +16,8 @@ import type { MessageButton, MessageSink } from './renderer.js'
 export interface TelegramIo {
   readonly api: Api
   readonly clock: Clock
+  /** Let links in the bot's messages unfurl into previews (`defaults.linkPreviews`). */
+  readonly linkPreviews: boolean
 }
 
 export interface TextOptions {
@@ -32,6 +34,13 @@ export interface ChatChannel {
 const BUTTONS_PER_ROW = 3
 const CAPTION_MAX_LENGTH = 1000
 const NO_LINK_PREVIEW: LinkPreviewOptions = { is_disabled: true }
+
+/** Send and edit options for `defaults.linkPreviews`: nothing, or previews turned off. */
+export function previewOptions(linkPreviews: boolean): {
+  readonly link_preview_options?: LinkPreviewOptions
+} {
+  return linkPreviews ? {} : { link_preview_options: NO_LINK_PREVIEW }
+}
 
 const BUTTON_STYLES: Readonly<
   Record<AskChoiceStyle, InlineKeyboardButton.CallbackButton['style']>
@@ -81,7 +90,7 @@ export async function sendText(
         return io.api.sendMessage(target.chatId, body.text, {
           ...topicOptions(target),
           ...(body.parse_mode ? { parse_mode: body.parse_mode } : {}),
-          link_preview_options: NO_LINK_PREVIEW,
+          ...previewOptions(io.linkPreviews),
           ...(options.isSilent ? { disable_notification: true } : {}),
           ...(options.replyToMessageId === undefined
             ? {}
@@ -116,7 +125,7 @@ export async function editText(
           const body = formatted(text, format)
           return io.api.editMessageText(chatId, messageId, body.text, {
             ...(body.parse_mode ? { parse_mode: body.parse_mode } : {}),
-            link_preview_options: NO_LINK_PREVIEW,
+            ...previewOptions(io.linkPreviews),
             reply_markup: toKeyboard(buttons),
           })
         }),

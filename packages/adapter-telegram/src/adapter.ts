@@ -61,6 +61,8 @@ export interface TelegramAdapterOptions {
   readonly clock: Clock
   readonly ids: IdGenerator
   readonly doneMentionThresholdMs: number
+  /** Let links in the bot's messages unfurl into previews (`defaults.linkPreviews`). Default true. */
+  readonly linkPreviews?: boolean
 }
 
 export const TELEGRAM_CAPABILITIES: PlatformCapabilities = {
@@ -107,7 +109,11 @@ class TelegramAdapter implements PlatformAdapter {
     this.#options = options
     this.#logger = options.logger.child({ adapter: 'telegram' })
     this.#bot = new Bot(options.token)
-    this.#io = { api: this.#bot.api, clock: options.clock }
+    this.#io = {
+      api: this.#bot.api,
+      clock: options.clock,
+      linkPreviews: options.linkPreviews ?? true,
+    }
     this.#attachments = {
       clock: options.clock,
       files: {

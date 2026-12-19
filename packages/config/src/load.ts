@@ -69,6 +69,8 @@ export interface Config {
      * writes the text at the end, `quiet` sends nothing but the typing indicator until done.
      */
     readonly replyStyle: ReplyStyle
+    /** Let links in the bot's messages unfurl into previews, on every platform and channel. */
+    readonly linkPreviews: boolean
     /** For channels opened from now on: whether they need an @mention. */
     readonly requireMention: boolean
     /** For channels opened from now on: whether they answer other bots. */

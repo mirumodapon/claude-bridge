@@ -40,7 +40,7 @@ import { chunkMarkdown } from './chunk.js'
 import { toCommandData, toReceivedPath } from './command-options.js'
 import { createCommandReplier } from './command-reply.js'
 import { targetChannelId, toConversationRef, toCoreUserId } from './conversation.js'
-import { type DiscordChannel, NO_LINK_PREVIEWS, createDiscordChannel } from './discord-io.js'
+import { type DiscordChannel, createDiscordChannel, previewFlags } from './discord-io.js'
 import {
   toChannelLocation,
   toGateMessage,
@@ -60,6 +60,8 @@ export interface DiscordAdapterOptions {
   readonly clock: Clock
   readonly ids: IdGenerator
   readonly doneMentionThresholdMs: number
+  /** Let links in the bot's messages unfurl into previews (`defaults.linkPreviews`). Default true. */
+  readonly linkPreviews?: boolean
 }
 
 export const DISCORD_CAPABILITIES: PlatformCapabilities = {
@@ -86,6 +88,7 @@ class DiscordAdapter implements PlatformAdapter {
   readonly platform = 'discord'
   readonly capabilities: PlatformCapabilities = DISCORD_CAPABILITIES
   readonly #options: DiscordAdapterOptions
+  readonly #linkPreviews: boolean
   readonly #logger: Logger
   readonly #client: Client
   #isStopped = false
@@ -96,6 +99,7 @@ class DiscordAdapter implements PlatformAdapter {
 
   constructor(options: DiscordAdapterOptions) {
     this.#options = options
+    this.#linkPreviews = options.linkPreviews ?? true
     this.#logger = options.logger.child({ adapter: 'discord' })
     // DMs arrive on partial channels; messageCreate never fires for them without Partials.Channel.
     this.#client = new Client({
@@ -251,7 +255,12 @@ class DiscordAdapter implements PlatformAdapter {
   }
 
   #channel(ref: ConversationRef): DiscordChannel {
-    return createDiscordChannel(this.#client, targetChannelId(ref), this.#recentIds)
+    return createDiscordChannel(
+      this.#client,
+      targetChannelId(ref),
+      this.#recentIds,
+      this.#linkPreviews,
+    )
   }
 
   async #onMessage(message: Message): Promise<void> {
@@ -291,12 +300,16 @@ class DiscordAdapter implements PlatformAdapter {
       if (interaction.isChatInputCommand()) {
         this.#onCommand(interaction)
       } else if (interaction.isButton()) {
-        const isTurnPress = await handleTurnPress(toTurnButtonPress(interaction), {
-          logger: this.#logger,
-          maxLength: CHUNK_LENGTH,
-          onAction: (action) => this.#handlers?.onAction(action),
-        })
-        if (!isTurnPress) await this.#asks.handlePress(toButtonPress(interaction))
+        const isTurnPress = await handleTurnPress(
+          toTurnButtonPress(interaction, this.#linkPreviews),
+          {
+            logger: this.#logger,
+            maxLength: CHUNK_LENGTH,
+            onAction: (action) => this.#handlers?.onAction(action),
+          },
+        )
+        if (!isTurnPress)
+          await this.#asks.handlePress(toButtonPress(interaction, this.#linkPreviews))
       }
     } catch (error) {
       this.#logger.error(
@@ -315,10 +328,10 @@ class DiscordAdapter implements PlatformAdapter {
     const reply = createCommandReplier({
       target: {
         reply: async (text, isEphemeral) => {
-          await interaction.reply(replyPayload(text, isEphemeral))
+          await interaction.reply(replyPayload(text, isEphemeral, this.#linkPreviews))
         },
         followUp: async (text, isEphemeral) => {
-          await interaction.followUp(replyPayload(text, isEphemeral))
+          await interaction.followUp(replyPayload(text, isEphemeral, this.#linkPreviews))
         },
         deferReply: async (isEphemeral) => {
           await interaction.deferReply(isEphemeral ? { flags: MessageFlags.Ephemeral } : {})
@@ -327,7 +340,7 @@ class DiscordAdapter implements PlatformAdapter {
           await interaction.editReply({
             content: text,
             allowedMentions: { parse: [] },
-            flags: NO_LINK_PREVIEWS,
+            ...(this.#linkPreviews ? {} : { flags: previewFlags(false) }),
           })
         },
       },
@@ -355,11 +368,16 @@ class DiscordAdapter implements PlatformAdapter {
   }
 }
 
-function replyPayload(text: string, isEphemeral: boolean): InteractionReplyOptions {
+function replyPayload(
+  text: string,
+  isEphemeral: boolean,
+  linkPreviews: boolean,
+): InteractionReplyOptions {
+  const flags = previewFlags(linkPreviews)
   return {
     content: text,
     allowedMentions: { parse: [] },
-    flags: isEphemeral ? [MessageFlags.Ephemeral, NO_LINK_PREVIEWS] : NO_LINK_PREVIEWS,
+    flags: isEphemeral ? [MessageFlags.Ephemeral, ...flags] : flags,
   }
 }
 
@@ -369,7 +387,7 @@ function pressUserName(interaction: ButtonInteraction): string {
     : userDisplayName(interaction.user)
 }
 
-function toTurnButtonPress(interaction: ButtonInteraction): TurnButtonPress {
+function toTurnButtonPress(interaction: ButtonInteraction, linkPreviews: boolean): TurnButtonPress {
   return {
     customId: interaction.customId,
     userId: interaction.user.id,
@@ -379,27 +397,27 @@ function toTurnButtonPress(interaction: ButtonInteraction): TurnButtonPress {
       await interaction.deferUpdate()
     },
     followUpEphemeral: async (text: string): Promise<void> => {
-      await interaction.followUp(replyPayload(text, true))
+      await interaction.followUp(replyPayload(text, true, linkPreviews))
     },
   }
 }
 
-function toButtonPress(interaction: ButtonInteraction): ButtonPress {
+function toButtonPress(interaction: ButtonInteraction, linkPreviews: boolean): ButtonPress {
   return {
     customId: interaction.customId,
     userId: interaction.user.id,
     userName: pressUserName(interaction),
     replyEphemeral: async (text: string): Promise<void> => {
       const [first = '', ...rest] = chunkMarkdown(text, { maxLength: CHUNK_LENGTH })
-      await interaction.reply(replyPayload(first, true))
-      for (const chunk of rest) await interaction.followUp(replyPayload(chunk, true))
+      await interaction.reply(replyPayload(first, true, linkPreviews))
+      for (const chunk of rest) await interaction.followUp(replyPayload(chunk, true, linkPreviews))
     },
     update: async (content: string): Promise<void> => {
       await interaction.update({
         content,
         components: [],
         allowedMentions: { parse: [] },
-        flags: NO_LINK_PREVIEWS,
+        ...(linkPreviews ? {} : { flags: previewFlags(false) }),
       })
     },
   }
