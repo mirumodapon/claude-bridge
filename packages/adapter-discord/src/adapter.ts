@@ -40,7 +40,7 @@ import { chunkMarkdown } from './chunk.js'
 import { toCommandData, toReceivedPath } from './command-options.js'
 import { createCommandReplier } from './command-reply.js'
 import { targetChannelId, toConversationRef, toCoreUserId } from './conversation.js'
-import { type DiscordChannel, createDiscordChannel } from './discord-io.js'
+import { type DiscordChannel, NO_LINK_PREVIEWS, createDiscordChannel } from './discord-io.js'
 import {
   toChannelLocation,
   toGateMessage,
@@ -324,7 +324,11 @@ class DiscordAdapter implements PlatformAdapter {
           await interaction.deferReply(isEphemeral ? { flags: MessageFlags.Ephemeral } : {})
         },
         editReply: async (text) => {
-          await interaction.editReply({ content: text, allowedMentions: { parse: [] } })
+          await interaction.editReply({
+            content: text,
+            allowedMentions: { parse: [] },
+            flags: NO_LINK_PREVIEWS,
+          })
         },
       },
       clock: this.#options.clock,
@@ -352,8 +356,11 @@ class DiscordAdapter implements PlatformAdapter {
 }
 
 function replyPayload(text: string, isEphemeral: boolean): InteractionReplyOptions {
-  const payload: InteractionReplyOptions = { content: text, allowedMentions: { parse: [] } }
-  return isEphemeral ? { ...payload, flags: MessageFlags.Ephemeral } : payload
+  return {
+    content: text,
+    allowedMentions: { parse: [] },
+    flags: isEphemeral ? [MessageFlags.Ephemeral, NO_LINK_PREVIEWS] : NO_LINK_PREVIEWS,
+  }
 }
 
 function pressUserName(interaction: ButtonInteraction): string {
@@ -388,7 +395,12 @@ function toButtonPress(interaction: ButtonInteraction): ButtonPress {
       for (const chunk of rest) await interaction.followUp(replyPayload(chunk, true))
     },
     update: async (content: string): Promise<void> => {
-      await interaction.update({ content, components: [], allowedMentions: { parse: [] } })
+      await interaction.update({
+        content,
+        components: [],
+        allowedMentions: { parse: [] },
+        flags: NO_LINK_PREVIEWS,
+      })
     },
   }
 }

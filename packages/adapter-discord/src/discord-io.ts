@@ -6,6 +6,7 @@ import {
   type Client,
   type MessageCreateOptions,
   type MessageEditOptions,
+  MessageFlags,
   type SendableChannels,
 } from 'discord.js'
 import type { AskMessageHandle, AskSink } from './ask.js'
@@ -18,6 +19,8 @@ export interface DiscordChannel {
 }
 
 const BUTTONS_PER_ROW = 5
+/** Links in the bot's messages never unfurl into previews, as on Telegram and Slack. */
+export const NO_LINK_PREVIEWS: MessageFlags.SuppressEmbeds = MessageFlags.SuppressEmbeds
 
 const BUTTON_STYLES: Readonly<Record<AskChoiceStyle, ButtonStyle>> = {
   primary: ButtonStyle.Primary,
@@ -48,8 +51,11 @@ export function createDiscordChannel(
     },
     async edit(messageId, content, buttons) {
       const channel = await resolve()
-      const options: MessageEditOptions =
-        buttons === undefined ? { content } : { content, components: toButtonRows(buttons) }
+      const options: MessageEditOptions = {
+        content,
+        flags: NO_LINK_PREVIEWS,
+        ...(buttons === undefined ? {} : { components: toButtonRows(buttons) }),
+      }
       await channel.messages.edit(messageId, options)
     },
     async sendTyping() {
@@ -65,11 +71,12 @@ export function createDiscordChannel(
         content,
         components: toButtonRows(buttons),
         allowedMentions: { parse: [] },
+        flags: NO_LINK_PREVIEWS,
       })
       recentIds.add(sent.id)
       return {
         async finish(text) {
-          await sent.edit({ content: text, components: [] })
+          await sent.edit({ content: text, components: [], flags: NO_LINK_PREVIEWS })
         },
       }
     },
@@ -86,10 +93,11 @@ async function fetchSendable(client: Client, channelId: string): Promise<Sendabl
   return channel
 }
 
-function toCreateOptions(message: OutgoingMessage): MessageCreateOptions {
+export function toCreateOptions(message: OutgoingMessage): MessageCreateOptions {
   const options: MessageCreateOptions = {
     content: message.content,
     allowedMentions: { parse: [], users: [...message.mentionUserIds], repliedUser: false },
+    flags: NO_LINK_PREVIEWS,
     ...(message.files
       ? { files: message.files.map((file) => ({ attachment: file.path, name: file.name })) }
       : {}),
