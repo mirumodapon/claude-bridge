@@ -14,7 +14,31 @@ When the bot receives a stop signal (`Ctrl+C`, `systemctl stop`, `docker compose
 
 After a restart, the bot posts a notice in each channel whose turn was interrupted. Each channel's conversation continues automatically; nothing needs to start over.
 
-Changes to `config.yaml` or `.env` take effect only after a restart. Settings changed with commands (`/coffee channel`, `/coffee cwd`, `/coffee model` and so on) take effect immediately.
+Changes to `.env` take effect only after a restart. Changes to `config.yaml` can be applied with [`/coffee reload`](#reloading-the-config-file) without a restart. Settings changed with commands (`/coffee channel`, `/coffee cwd`, `/coffee model` and so on) take effect immediately.
+
+## Reloading the config file
+
+After editing `config.yaml`, an Owner can run `/coffee reload` to have the bot read it again without restarting:
+
+- If the file has errors (broken YAML or invalid values), **none of it is applied**. The reply lists what's wrong, and the bot keeps its current settings
+- On success, the reply lists the settings that were applied, such as `defaults.footer` or `owners`
+- The settings below are fixed at startup, so changing them still **requires a restart**. `reload` keeps their current values and lists them in the reply:
+
+| Setting | Why |
+|---|---|
+| `adapters`, tokens in `.env` | Platform connections are made at startup |
+| `chatSandboxDir`, the data directory, `CLAUDE_CONFIG_DIR` | Directories created and used at startup |
+| `commands.name` | Commands are registered with each platform at startup |
+| `scheduler` | The scheduler is created at startup |
+| `defaults.linkPreviews`, `limits.doneMentionThresholdMs` | Set when the platform connections are made |
+| `limits.maxConcurrentTurns` | The limit on simultaneous turns is fixed at startup |
+| `LOG_LEVEL`, `HEALTH_PORT` | They come from environment variables, not `config.yaml` |
+
+Everything else applies after `reload`, with a few things to keep in mind:
+
+- Settings Claude reads when it starts, such as the model, tools and system prompt, apply the **next time Claude starts** in each channel. To apply them right away, run `/coffee new` in that channel, or wait for it to go idle and hibernate
+- Timeouts in `limits` (`stallWarningMs`, `turnTimeoutMs`, `permissionTimeoutMs`) keep their old values for sessions already in memory; new sessions use the new values
+- `defaults.requireMention` and `defaults.allowBots` only ever affect channels opened later
 
 ## Pausing every channel
 

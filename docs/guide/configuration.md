@@ -68,6 +68,8 @@ chatSandboxDir: /home/you/.cache/claude-bridge/sandbox
 
 未知的 key 會被拒絕，避免打錯字而沒發現。
 
+改完後，Owner 可以用 `/coffee reload` 讓 bot 重新讀取，大部分設定不用重啟就會生效（哪些要重啟見[重新讀取設定檔](./operations#重新讀取設定檔)）。
+
 ### 必填
 
 | 欄位 | 說明 |
@@ -92,7 +94,7 @@ chatSandboxDir: /home/you/.cache/claude-bridge/sandbox
 | `loadProjectSettings` | `false` | 是否載入工作目錄裡的 `CLAUDE.md` 和 `.claude/` 設定 |
 | `memory` | `true` | 是否讓 Claude 讀寫 Claude Code 的記憶（和電腦上的 `claude` 共用），每個頻道可以用 `/coffee channel memory` 改。見[記憶](./sessions#記憶) |
 | `footer` | `true` | 回答最後是否顯示「✅ 完成 · 5 秒 · $0.04」，每個頻道可以用 `/coffee channel footer` 改 |
-| `linkPreviews` | `true` | bot 訊息裡的網址是否展開成預覽卡片（Discord、Telegram、Slack 都適用）。這個設定套用到所有頻道，沒有頻道指令可以改，改完要重啟 bot |
+| `linkPreviews` | `true` | bot 訊息裡的網址是否展開成預覽卡片（Discord、Telegram、Slack 都適用）。這個設定套用到所有頻道，沒有頻道指令可以改，改完要重啟 bot（`/coffee reload` 不會套用） |
 | `replyStyle` | `live` | 回答的顯示方式：`live` 邊寫邊編輯、`final` 進度照常更新但完成時才放上文字、`quiet` 只顯示正在輸入，完成才送出。每個頻道可以用 `/coffee channel reply` 改 |
 | `requireMention` | `true` | **之後開放**的頻道是否要 @bot 才回應。已經設定過的頻道不受影響，用 `/coffee channel mention` 改 |
 | `allowBots` | `false` | **之後開放**的頻道是否回應其他 bot，已設定的頻道用 `/coffee channel bots` 改 |
@@ -134,7 +136,7 @@ chatSandboxDir: /home/you/.cache/claude-bridge/sandbox
 
 | 欄位 | 預設 | 說明 |
 |---|---|---|
-| `name` | `coffee` | 所有指令都在 `/<name>` 底下，例如改成 `claude` 就是 `/claude new`。1–32 個小寫英文、數字或底線。改了要重新啟動；Slack 還要改 app manifest 裡的指令名稱 |
+| `name` | `coffee` | 所有指令都在 `/<name>` 底下，例如改成 `claude` 就是 `/claude new`。1–32 個小寫英文、數字或底線。改了要重新啟動（`/coffee reload` 不會套用）；Slack 還要改 app manifest 裡的指令名稱 |
 
 ### `scheduler`：排程與提醒
 

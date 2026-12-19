@@ -8,6 +8,7 @@ import { helpCommand } from './help-command.js'
 import { memberCommands } from './member-commands.js'
 import { modeCommand } from './mode-command.js'
 import { pauseCommands } from './pause-commands.js'
+import { reloadCommand } from './reload-command.js'
 import { sessionCommands as conversationCommands } from './session-command.js'
 import { sessionCommands } from './session-commands.js'
 import { systemCommands } from './system-command.js'
@@ -29,6 +30,7 @@ export function builtinCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
     ...taskCommands(deps),
     usageCommand(deps),
     ...pauseCommands(deps),
+    reloadCommand(deps),
     helpCommand(deps),
   ]
 }

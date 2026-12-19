@@ -108,6 +108,7 @@ export async function main(env: Readonly<Record<string, string | undefined>>): P
     clock: systemClock,
     ids: randomIdGenerator,
     logger,
+    reloadConfig: () => loadConfig({ env, readFile: readConfigFile }),
   })
 
   let health: AsyncDisposable | null = null

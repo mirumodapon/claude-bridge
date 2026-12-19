@@ -50,6 +50,7 @@ Talk to Claude and manage the channel's current conversation.
 | `/coffee usage` | Owner | How much has been spent today, this week (starting Monday), and this month |
 | `/coffee pause` | Owner | Pause the bot: new messages in every channel and DM are no longer passed to Claude, and schedules and reminders that fall due are skipped. Turns already running or queued finish. The pause survives a restart ([details](./operations#pausing-every-channel)) |
 | `/coffee resume` | Owner | Resume the bot so it answers messages again |
+| `/coffee reload` | Owner | Read `config.yaml` again without restarting the bot. If the file has errors, none of it is applied; settings fixed at startup (platforms, command name, scheduler and so on) are listed and need a restart ([details](./operations#reloading-the-config-file)) |
 | `/coffee help` | User | List the commands you can use |
 
 ### Permission modes (`mode`)

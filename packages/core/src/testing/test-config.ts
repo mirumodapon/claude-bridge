@@ -1,4 +1,4 @@
-import { type Config, loadConfig } from '@repo/config'
+import { type Config, type LoadConfigResult, loadConfig } from '@repo/config'
 
 import { AppError } from '../shared/errors.js'
 
@@ -10,11 +10,13 @@ adapters:
     enabled: false
 `
 
+/** Loads the test config with `extraYaml` appended, reporting problems instead of throwing. */
+export function loadTestConfig(extraYaml = ''): LoadConfigResult {
+  return loadConfig({ env: { HOME: '/home/bot' }, readFile: () => `${BASE_YAML}${extraYaml}` })
+}
+
 export function testConfig(extraYaml = ''): Config {
-  const result = loadConfig({
-    env: { HOME: '/home/bot' },
-    readFile: () => `${BASE_YAML}${extraYaml}`,
-  })
+  const result = loadTestConfig(extraYaml)
   if (!result.ok) {
     throw new AppError('CONFIG_INVALID', `invalid test config: ${result.issues.join('; ')}`)
   }

@@ -50,6 +50,7 @@ Telegram、Slack 的參數規則：
 | `/coffee usage` | Owner | 今天、本週（週一起算）、本月花了多少錢 |
 | `/coffee pause` | Owner | 暫停 bot：所有頻道和私訊的新訊息都不交給 Claude，排程與提醒到時間也跳過。已經在跑或排隊中的回合會跑完。重啟後仍維持暫停（[說明](./operations#暫停所有頻道)） |
 | `/coffee resume` | Owner | 恢復 bot，繼續回應訊息 |
+| `/coffee reload` | Owner | 重新讀取 `config.yaml`，不用重啟 bot。設定檔有錯就整份不套用；只能在啟動時決定的設定（平台、指令名稱、排程器等）會列出來，要重啟才生效（[說明](./operations#重新讀取設定檔)） |
 | `/coffee help` | User | 列出你能用的指令 |
 
 ### 權限模式（`mode`）
