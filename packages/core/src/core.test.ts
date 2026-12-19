@@ -10,7 +10,7 @@ import { FakeAdapter, type FakeAdapterOptions } from './testing/fake-adapter.js'
 import { FakeAgent, type FakeAgentOptions, type FakeAgentScript } from './testing/fake-agent.js'
 import { FakeClock } from './testing/fake-clock.js'
 import { sdkInit, sdkResult, sdkTextDelta } from './testing/sdk-messages.js'
-import { testConfig } from './testing/test-config.js'
+import { loadTestConfig, testConfig } from './testing/test-config.js'
 import { SequentialIds, TestLogger } from './testing/test-logger.js'
 
 const flush = async (): Promise<void> => {
@@ -191,6 +191,7 @@ describe('createCore message routing', () => {
       'usage',
       'pause',
       'resume',
+      'reload',
       'help',
     ])
   })
@@ -1019,5 +1020,80 @@ describe('createCore scheduler', () => {
     await flush()
     expect(agent.queries).toHaveLength(1)
     expect(logger.entries.some((e) => e.msg.startsWith('task skipped'))).toBe(true)
+  })
+})
+
+async function setupReloadable() {
+  const db = openDatabase(':memory:')
+  databases.push(db)
+  const adapter = new FakeAdapter()
+  const file = { yaml: '' }
+  const core = createCore({
+    config: testConfig(),
+    db,
+    agent: new FakeAgent([[[sdkInit(), sdkResult('success')]]]),
+    adapters: [adapter],
+    clock: new FakeClock(1_000),
+    ids: new SequentialIds('turn'),
+    logger: new TestLogger(),
+    reloadConfig: () => loadTestConfig(file.yaml),
+  })
+  await core.start()
+  db.scopes.upsert(enabledScope())
+  return { adapter, file }
+}
+
+describe('/coffee reload', () => {
+  it('applies changed settings and lists the ones that need a restart', async () => {
+    const { adapter, file } = await setupReloadable()
+    file.yaml = 'defaults:\n  footer: false\ncommands:\n  name: tea\n'
+
+    const [reply] = await run(adapter, 'reload', {}, 'discord:owner')
+    adapter.emitMessage(message())
+    await flush()
+
+    expect(reply?.ephemeral).toBe(true)
+    expect(reply?.text).toContain('`defaults.footer`')
+    expect(reply?.text).toContain('重啟')
+    expect(reply?.text).toContain('`commands.name`')
+    expect(adapter.renderers[0]?.options.showFooter).toBe(false)
+    expect(adapter.root).toBe('coffee')
+  })
+
+  it('keeps the running settings when the file has errors', async () => {
+    const { adapter, file } = await setupReloadable()
+    file.yaml = 'defaults:\n  footer: maybe\n'
+
+    const [reply] = await run(adapter, 'reload', {}, 'discord:owner')
+    adapter.emitMessage(message())
+    await flush()
+
+    expect(reply?.text).toContain('沒有套用任何變更')
+    expect(reply?.text).toContain('defaults.footer')
+    expect(adapter.renderers[0]?.options.showFooter).toBe(true)
+  })
+
+  it('says when nothing changed', async () => {
+    const { adapter } = await setupReloadable()
+
+    const [reply] = await run(adapter, 'reload', {}, 'discord:owner')
+
+    expect(reply?.text).toContain('沒有變更')
+  })
+
+  it('is for owners only', async () => {
+    const { adapter } = await setupReloadable()
+
+    const [reply] = await run(adapter, 'reload', {}, 'discord:u1')
+
+    expect(reply?.text).toBe('你沒有使用這個指令的權限。')
+  })
+
+  it('says so when the bot cannot read the file again', async () => {
+    const { adapter } = await setup()
+
+    const [reply] = await run(adapter, 'reload', {}, 'discord:owner')
+
+    expect(reply?.text).toContain('不支援')
   })
 })

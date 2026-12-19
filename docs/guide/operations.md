@@ -14,7 +14,31 @@
 
 重新啟動後，原本被中斷的回合會在對應的頻道通知。各頻道的對話會自動接續，不用重新開始。
 
-改了 `config.yaml` 或 `.env` 都要重新啟動才會生效。用指令（`/coffee channel`、`/coffee cwd`、`/coffee model` 等）改的設定則立即生效。
+改了 `.env` 要重新啟動才會生效。改了 `config.yaml` 可以用 [`/coffee reload`](#重新讀取設定檔) 套用，不用重啟。用指令（`/coffee channel`、`/coffee cwd`、`/coffee model` 等）改的設定則立即生效。
+
+## 重新讀取設定檔
+
+改完 `config.yaml` 後，Owner 可以下 `/coffee reload`，bot 不用重啟就會重新讀取：
+
+- 設定檔有錯（YAML 格式錯、值不合法）時，**整份都不套用**，回覆會列出錯在哪裡，bot 繼續用原本的設定
+- 成功時會列出套用了哪些設定，例如 `defaults.footer`、`owners`
+- 下面這些設定在啟動時就固定了，改了也要**重啟才會生效**。`reload` 會保留原本的值，並在回覆裡列出來：
+
+| 設定 | 原因 |
+|---|---|
+| `adapters`、`.env` 裡的 token | 平台連線在啟動時建立 |
+| `chatSandboxDir`、資料目錄、`CLAUDE_CONFIG_DIR` | 啟動時建立和使用的目錄 |
+| `commands.name` | 指令在啟動時註冊到各平台 |
+| `scheduler` | 排程器在啟動時建立 |
+| `defaults.linkPreviews`、`limits.doneMentionThresholdMs` | 平台連線建立時就設定好了 |
+| `limits.maxConcurrentTurns` | 同時回合數的上限在啟動時決定 |
+| `LOG_LEVEL`、`HEALTH_PORT` | 來自環境變數，不在 `config.yaml` 裡 |
+
+其他設定 `reload` 後就會套用，但要注意：
+
+- 模型、工具、系統提示這類 Claude 啟動時就決定的設定，從各頻道**下一次啟動 Claude** 時才套用。要馬上套用，可以在該頻道下 `/coffee new`，或等它閒置休眠
+- `limits` 裡的逾時設定（`stallWarningMs`、`turnTimeoutMs`、`permissionTimeoutMs`），已經在記憶體裡的 session 繼續用舊值，新的 session 才用新值
+- `defaults.requireMention`、`defaults.allowBots` 本來就只影響之後才開放的頻道
 
 ## 暫停所有頻道
 

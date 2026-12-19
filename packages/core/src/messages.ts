@@ -6,6 +6,10 @@ type TaskKind = 'schedule' | 'reminder'
 
 const TASK_LABELS: Readonly<Record<TaskKind, string>> = { schedule: '排程', reminder: '提醒' }
 
+/** One `- item` line per entry, each in code style. */
+const bullets = (items: readonly string[]): string =>
+  items.map((item) => `- \`${item}\``).join('\n')
+
 const PREVIEW_LENGTH = 80
 const preview = (text: string): string => {
   const line = text.replaceAll(/\s+/g, ' ').trim()
@@ -164,6 +168,18 @@ export const MESSAGES = {
     `⏸️ Bot 已暫停：所有頻道和私訊的新訊息都不會交給 Claude，已經在跑或排隊中的回合會跑完。用 \`/${root} resume\` 恢復。`,
   alreadyPaused: (by: string, since: string, root: string): string =>
     `Bot 已經在 ${since} 由 ${by} 暫停了，用 \`/${root} resume\` 恢復。`,
+  reloaded: (applied: readonly string[], pending: readonly string[]): string =>
+    [
+      applied.length === 0 && pending.length === 0
+        ? '🔄 已重新讀取設定檔，沒有變更。'
+        : applied.length === 0
+          ? '🔄 已重新讀取設定檔，沒有可以立即套用的變更。'
+          : `🔄 已重新讀取設定檔，套用了：\n${bullets(applied)}`,
+      ...(pending.length === 0 ? [] : [`⚠️ 這些設定要重啟 bot 才會生效：\n${bullets(pending)}`]),
+    ].join('\n\n'),
+  reloadInvalid: (issues: readonly string[]): string =>
+    `❌ 設定檔有錯，沒有套用任何變更：\n${bullets(issues)}`,
+  reloadUnavailable: '這個環境不支援重新讀取設定檔，請重啟 bot。',
   resumed: '▶️ Bot 已恢復，會繼續回應訊息。',
   notPaused: 'Bot 目前沒有暫停。',
   pausedNotice: '⏸️ Bot 暫停中，暫時不會回應。',

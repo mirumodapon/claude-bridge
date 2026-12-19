@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { realpath, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import type { Config } from '@repo/config'
+import type { Config, LoadConfigResult } from '@repo/config'
 import type { Database } from '@repo/db'
 
 import { issuePairingCode, randomPairingCode } from './access/pairing.js'
@@ -13,12 +13,13 @@ import { markForResume } from './agent/resume-listing.js'
 import { lastCliEntryId } from './agent/transcript-mark.js'
 import { ModelCatalog } from './agent/models.js'
 import { PauseControl } from './pause.js'
+import { createLiveConfig } from './live-config.js'
 import { findTranscripts, type TranscriptInfo } from './agent/transcripts.js'
 import { createFileAttachmentStore } from './attachments/file-store.js'
 import { type AttachmentStore, prepareContent } from './attachments/prepare.js'
 import { builtinCommands } from './commands/builtin/index.js'
 import { CommandRegistry } from './commands/registry.js'
-import type { SubmitResult } from './commands/builtin/deps.js'
+import type { ReloadResult, SubmitResult } from './commands/builtin/deps.js'
 import type { CommandSet } from './commands/spec.js'
 import { MESSAGES } from './messages.js'
 import { type Firing, Scheduler } from './scheduler/scheduler.js'
@@ -71,6 +72,8 @@ export interface CoreDeps {
   readonly taskId?: () => string
   /** Defaults to reading the transcript's tail (see agent/transcript-mark.ts). */
   readonly readTranscriptMark?: (transcriptPath: string) => string | null
+  /** Reads and checks `config.yaml` again for /reload; without it the command says it can't. */
+  readonly reloadConfig?: () => LoadConfigResult
 }
 
 const nodeSendableFs: SendableFs = { realpath, stat }
@@ -99,7 +102,10 @@ export interface Core {
 }
 
 export function createCore(deps: CoreDeps): Core {
-  const { config, db, clock, logger } = deps
+  const { db, clock, logger } = deps
+  /** Every part of the bot reads this one object, so /reload reaches them all. */
+  const live = createLiveConfig(deps.config)
+  const { config } = live
   const inboxDir = join(config.dataDir, 'inbox')
   const attachments = deps.attachments ?? createFileAttachmentStore(inboxDir, clock)
   const adapters = new Map<Platform, PlatformAdapter>(deps.adapters.map((a) => [a.platform, a]))
@@ -282,6 +288,17 @@ export function createCore(deps: CoreDeps): Core {
       deps.findTranscripts ?? ((prefix) => findTranscripts(config.claudeDir, prefix)),
     notify: (ref, text) => adapterFor(ref).notify(ref, text),
     commandSet: () => registry.set(),
+    reloadConfig: (): ReloadResult => {
+      if (deps.reloadConfig === undefined) return { kind: 'unavailable' }
+      const loaded = deps.reloadConfig()
+      if (!loaded.ok) {
+        logger.warn({ issues: loaded.issues }, 'config reload rejected')
+        return { kind: 'invalid', issues: loaded.issues }
+      }
+      const outcome = live.reload(loaded.config)
+      logger.info(outcome, 'config reloaded')
+      return { kind: 'reloaded', ...outcome }
+    },
     tasks: {
       newId: deps.taskId ?? randomTaskId,
       runNow: (task) => fireTask({ task, dueAt: clock.now() }),
