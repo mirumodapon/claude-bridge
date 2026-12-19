@@ -179,6 +179,8 @@ interface Turn {
   readonly log: Logger
   isInterruptRequested: boolean
   isTimedOut: boolean
+  /** Claude called skip_reply: the turn ends without posting a reply. */
+  isSkipped: boolean
   hasRetriedStart: boolean
   forceStop: Disposable | null
   stallTimer: Disposable | null
@@ -403,6 +405,15 @@ export class Session {
     }
   }
 
+  /** Claude decided the current message needs no reply (skip_reply); false outside a turn. */
+  skipReply(reason: string | undefined): boolean {
+    const turn = this.#turn
+    if (!turn) return false
+    turn.isSkipped = true
+    turn.log.info({ reason }, 'reply skipped by Claude')
+    return true
+  }
+
   /** Reads earlier messages where the current turn was asked (read_chat_history). */
   async readHistory(query: HistoryQuery): Promise<ReadHistoryResult> {
     const turn = this.#turn
@@ -473,6 +484,7 @@ export class Session {
       log: this.#log.child({ turnId: next.id }),
       isInterruptRequested: false,
       isTimedOut: false,
+      isSkipped: false,
       hasRetriedStart: false,
       forceStop: null,
       stallTimer: null,
@@ -580,7 +592,9 @@ export class Session {
   #resultEvent(turn: Turn, result: TurnResult, durationMs: number, costUsd: number): RenderEvent {
     switch (result.kind) {
       case 'success':
-        return { type: 'done', durationMs, costUsd, model: this.#data.model }
+        return turn.isSkipped
+          ? { type: 'skipped' }
+          : { type: 'done', durationMs, costUsd, model: this.#data.model }
       case 'max_turns':
         return errorEvent('max_turns', MESSAGES.maxTurns, false)
       case 'budget':
@@ -681,7 +695,10 @@ export class Session {
     closeRenderer(turn.renderer, turn.log)
     const durationMs = this.#deps.clock.now() - turn.startedAt
     const outcome = event.type === 'error' ? event.kind : 'done'
-    turn.log.info({ outcome, durationMs, costUsd }, 'turn finished')
+    turn.log.info(
+      { outcome: event.type === 'skipped' ? 'skipped' : outcome, durationMs, costUsd },
+      'turn finished',
+    )
     this.#data = {
       ...this.#data,
       totalCostUsd: this.#data.totalCostUsd + (costUsd ?? 0),

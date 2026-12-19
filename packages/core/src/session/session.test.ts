@@ -530,6 +530,36 @@ describe('Session', () => {
     })
   })
 
+  describe('skipping a reply', () => {
+    it('ends the turn with skipped instead of done once Claude calls skip_reply', async () => {
+      const { session, adapter, turns, logger } = setup([
+        [[sdkInit('agent-1'), sdkTextDelta('ignored'), sdkResult('success', 0.01)]],
+      ])
+
+      session.enqueue(message('thanks'), 'thanks')
+      expect(session.skipReply('only thanks')).toBe(true)
+      await flush()
+
+      expect(eventTypes(adapter, 0)).toEqual(['ack', 'text_delta', 'skipped'])
+      expect(adapter.renderers[0]?.isClosed).toBe(true)
+      expect(turns).toMatchObject([{ outcome: 'done', costUsd: 0.01 }])
+      expect(logger.entries.some((entry) => entry.msg === 'reply skipped by Claude')).toBe(true)
+    })
+
+    it('still reports an error after skip_reply, and refuses outside a turn', async () => {
+      const { session, adapter } = setup([
+        [[sdkInit('agent-1'), sdkResult('error_max_budget_usd')]],
+      ])
+
+      expect(session.skipReply(undefined)).toBe(false)
+      session.enqueue(message('hi'), 'hi')
+      session.skipReply(undefined)
+      await flush()
+
+      expect(eventTypes(adapter, 0)).toEqual(['ack', 'error'])
+    })
+  })
+
   describe('watchdog', () => {
     it('warns once the turn makes no progress for stallWarningMs', async () => {
       const { session, adapter, clock } = await running()

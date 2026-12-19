@@ -179,6 +179,10 @@ export function createChatChannel(io: TelegramIo, ref: ConversationRef): ChatCha
     async edit(messageId, content, buttons) {
       await editText(io, target().chatId, Number(messageId), content, buttons)
     },
+    async delete(messageId) {
+      const chatId = target().chatId
+      await withFloodRetry(() => io.api.deleteMessage(chatId, Number(messageId)), io.clock)
+    },
     async sendTyping() {
       await sendTyping(io, target())
     },

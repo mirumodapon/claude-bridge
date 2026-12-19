@@ -14,6 +14,7 @@ interface SinkCall {
 
 class FakeSink implements MessageSink {
   readonly calls: SinkCall[] = []
+  readonly deleted: string[] = []
   isFailing = false
   readonly #clock: FakeClock
   /** What Slack would show: the buttons currently attached to each message. */
@@ -47,6 +48,12 @@ class FakeSink implements MessageSink {
     this.calls.push({ kind: 'send', at: this.#clock.now(), id, content: message.content, message })
     this.#buttons.set(id, message.buttons ?? [])
     return Promise.resolve(id)
+  }
+
+  delete(id: string): Promise<void> {
+    if (this.isFailing) return Promise.reject(new Error('platform down'))
+    this.deleted.push(id)
+    return Promise.resolve()
   }
 
   edit(id: string, content: string, buttons?: readonly MessageButton[]): Promise<void> {
@@ -555,5 +562,44 @@ describe('reply styles', () => {
 
     expect(sink.sends).toHaveLength(1)
     expect(sink.sends[0]?.content).toContain('answer')
+  })
+})
+
+describe('skipped replies', () => {
+  it('removes what was posted and sends nothing more, not even the done mention', async () => {
+    const { sink, renderer, advance } = setup({ mentionUserIdOnDone: 'slack:U42' })
+    renderer.push({ type: 'ack' })
+    renderer.push({ type: 'text_delta', text: 'not needed' })
+    await advance(1000)
+    expect(sink.sends).toHaveLength(1)
+
+    renderer.push({ type: 'skipped' })
+    await renderer.close()
+
+    expect(sink.deleted).toEqual(['msg-1'])
+    expect(sink.sends).toHaveLength(1)
+  })
+
+  it('quiet posts nothing at all', async () => {
+    const { sink, renderer, advance } = setup({ replyStyle: 'quiet' })
+    renderer.push({ type: 'ack' })
+    renderer.push({ type: 'text_delta', text: 'not needed' })
+    await advance(5000)
+    renderer.push({ type: 'skipped' })
+    await renderer.close()
+
+    expect(sink.calls).toHaveLength(0)
+    expect(sink.deleted).toEqual([])
+  })
+
+  it('logs a failed delete instead of throwing', async () => {
+    const { sink, renderer, logger, advance } = setup()
+    renderer.push({ type: 'ack' })
+    await advance(1000)
+    sink.isFailing = true
+    renderer.push({ type: 'skipped' })
+    await renderer.close()
+
+    expect(logger.entries.some((entry) => entry.msg === 'failed to delete message')).toBe(true)
   })
 })

@@ -2,7 +2,7 @@ import { type Database, openDatabase, type ScopeRecord } from '@repo/db'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { type CommandInvocation, commandPath } from './commands/spec.js'
-import { READ_HISTORY_TOOL } from './agent/options.js'
+import { READ_HISTORY_TOOL, SKIP_REPLY_TOOL } from './agent/options.js'
 import type { AvailableModel } from './agent/factory.js'
 import { createCore } from './core.js'
 import type { ChatMessage, ConversationRef, IncomingMessage } from './platform.js'
@@ -41,6 +41,7 @@ const enabledScope = (overrides: Partial<ScopeRecord> = {}): ScopeRecord => ({
   replyStyle: null,
   botMessageLimit: null,
   chatHistory: null,
+  skipReply: null,
   allowFrom: [],
   admins: [],
   cwd: null,
@@ -175,6 +176,7 @@ describe('createCore message routing', () => {
       'channel footer',
       'channel reply',
       'channel history',
+      'channel skip',
       'member list',
       'member add',
       'member remove',
@@ -418,6 +420,29 @@ describe('createCore message routing', () => {
     expect(agent.queries[1]?.params.options.allowedTools).not.toContain(READ_HISTORY_TOOL)
     expect(await run(adapter, 'channel show', {}, 'discord:owner')).toEqual([
       expect.objectContaining({ text: expect.stringContaining('**聊天記錄**：不讀取') }),
+    ])
+  })
+
+  it('lets Claude skip replies in channels that turn it on', async () => {
+    const { adapter, db, agent } = await setup([
+      [[sdkInit(), sdkResult('success')]],
+      [[sdkInit(), sdkResult('success')]],
+    ])
+    db.scopes.upsert(enabledScope())
+
+    adapter.emitMessage(message())
+    await flush()
+    const [on] = await run(adapter, 'channel skip', { state: 'on' }, 'discord:owner')
+    adapter.emitMessage(message({ messageId: 'm2' }))
+    await flush()
+
+    expect(agent.queries[0]?.params.options.allowedTools).not.toContain(SKIP_REPLY_TOOL)
+    expect(db.scopes.get('discord:g1:c1')?.skipReply).toBe(true)
+    expect(on?.text).toContain('可以不回')
+    expect(on?.ephemeral).toBe(true)
+    expect(agent.queries[1]?.params.options.allowedTools).toContain(SKIP_REPLY_TOOL)
+    expect(await run(adapter, 'channel show', {}, 'discord:owner')).toEqual([
+      expect.objectContaining({ text: expect.stringContaining('**不回覆**：Claude 可以選擇不回') }),
     ])
   })
 

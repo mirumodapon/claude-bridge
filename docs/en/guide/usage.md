@@ -71,6 +71,22 @@ Things to know about reading chat history:
 - It reads messages from people who didn't @mention the bot. Messages from [banned](./access#ban-ignoring-someone-completely) people are never passed to Claude.
 - To stop Claude from reading chat history: `/coffee channel history off` (replies still work). The default for all channels is `defaults.chatHistory` in `config.yaml`.
 
+## Letting Claude skip a reply
+
+By default every message passed to Claude gets a reply. In a channel that doesn't need an @mention (`/coffee channel mention off`), a bot that chimes in on every line gets noisy, so you can let Claude decide:
+
+```
+/coffee channel skip on
+```
+
+Once it's on, Claude may leave a message unanswered when a reply would add nothing (a plain "thanks", a message meant for someone else, chatter that doesn't involve it):
+
+- The "thinking" message and progress it already posted are deleted, and there's no done line or done notification
+- Pair it with `/coffee channel reply quiet` for the quietest result: only the typing indicator shows until the turn ends, and a skipped message leaves nothing behind
+- When someone asks it something, gives it a task, or it's unsure, it replies as usual
+- A skipped turn still costs money; the log records `reply skipped by Claude` with the reason
+- To turn it off: `/coffee channel skip off`. The default for all channels is `defaults.skipReply` in `config.yaml` (off)
+
 ## Sending files to Claude
 
 Attach files directly to your message:

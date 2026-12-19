@@ -154,6 +154,10 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE scopes ADD COLUMN reply_style TEXT;
   `,
+  // 12: whether Claude may leave a message unanswered; null follows defaults.skipReply.
+  `
+  ALTER TABLE scopes ADD COLUMN skip_reply INTEGER;
+  `,
 ]
 
 /** Applies pending migrations in one transaction; a no-op when the schema is current. */

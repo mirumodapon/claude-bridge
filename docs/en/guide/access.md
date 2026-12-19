@@ -35,6 +35,7 @@ Once it's open, you can adjust:
 | Send the reply in one go when it's done instead of editing it as it goes | `/coffee channel reply final` or `quiet` (see [Changing how replies appear](./usage#changing-how-replies-appear)) |
 | Stop Claude from reading and writing memory | `/coffee channel memory off` |
 | Stop Claude from reading the chat history | `/coffee channel history off` |
+| Let Claude leave some messages unanswered | `/coffee channel skip on` (see [Letting Claude skip a reply](./usage#letting-claude-skip-a-reply)) |
 | Close the channel | `/coffee channel off` |
 
 ## Deciding who can use it

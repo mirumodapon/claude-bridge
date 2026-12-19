@@ -57,6 +57,9 @@ export function createSlackChannel(
   const messages: MessageSink = {
     send: (message) => post(message.content, message.buttons),
     edit: update,
+    async delete(ts) {
+      await web.chat.delete({ channel: target.channel, ts })
+    },
   }
 
   const asks: AskSink = {

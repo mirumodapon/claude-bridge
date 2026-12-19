@@ -66,6 +66,7 @@ describe('loadConfig', () => {
           showInClaudeResume: true,
           botMessagesInARow: 5,
           chatHistory: true,
+          skipReply: false,
         },
         limits: {
           maxWarmSessions: 8,
