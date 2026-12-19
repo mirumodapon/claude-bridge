@@ -92,6 +92,7 @@ Unknown keys are rejected, so typos don't go unnoticed.
 | `loadProjectSettings` | `false` | Whether to load `CLAUDE.md` and `.claude/` settings from the working directory |
 | `memory` | `true` | Whether Claude can read and write Claude Code's memory (shared with the `claude` CLI on your computer). Change it per channel with `/coffee channel memory`. See [Memory](./sessions#memory) |
 | `footer` | `true` | Whether to show `✅ 完成 · 5 秒 · $0.04` ("done · 5 s · $0.04") at the end of each reply. Change it per channel with `/coffee channel footer` |
+| `linkPreviews` | `true` | Whether links in the bot's messages unfurl into preview cards (Discord, Telegram and Slack). It applies to every channel, has no channel command, and takes effect after a restart |
 | `replyStyle` | `live` | How replies appear: `live` edits the reply as Claude writes, `final` keeps updating the progress but writes the text out at the end, `quiet` shows only the typing indicator and sends the reply when done. Change it per channel with `/coffee channel reply` |
 | `requireMention` | `true` | Whether channels opened **from now on** require an @mention of the bot. Channels already set up are not affected; change those with `/coffee channel mention` |
 | `allowBots` | `false` | Whether channels opened **from now on** respond to other bots. For channels already set up, use `/coffee channel bots` |

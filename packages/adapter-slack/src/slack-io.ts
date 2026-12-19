@@ -12,10 +12,19 @@ export interface SlackChannel {
   readonly asks: AskSink
 }
 
+/** `chat.postMessage` options for `defaults.linkPreviews`. */
+export function unfurlOptions(linkPreviews: boolean): {
+  readonly unfurl_links: boolean
+  readonly unfurl_media: boolean
+} {
+  return { unfurl_links: linkPreviews, unfurl_media: linkPreviews }
+}
+
 export function createSlackChannel(
   web: webApi.WebClient,
   target: SlackTarget,
   botMessages: RecentIds,
+  linkPreviews: boolean,
 ): SlackChannel {
   const thread = target.threadTs === undefined ? {} : { thread_ts: target.threadTs }
 
@@ -24,8 +33,7 @@ export function createSlackChannel(
       channel: target.channel,
       ...thread,
       ...toMessagePayload(content, buttons),
-      unfurl_links: false,
-      unfurl_media: false,
+      ...unfurlOptions(linkPreviews),
     }
     // oxlint-disable-next-line unicorn/require-post-message-target-origin -- Slack Web API, not window.postMessage
     const response = await web.chat.postMessage(message)

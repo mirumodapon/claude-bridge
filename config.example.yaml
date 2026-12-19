@@ -30,6 +30,8 @@ defaults:
   # live: edit the reply as Claude writes | final: show progress, write the text at the end
   # quiet: only the typing indicator, send the reply when done
   replyStyle: live
+  # Let links in the bot's messages unfurl into previews (Discord, Telegram, Slack)
+  linkPreviews: true
   # For channels opened from now on (each channel can change them later)
   requireMention: true
   allowBots: false

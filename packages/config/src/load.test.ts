@@ -59,6 +59,7 @@ describe('loadConfig', () => {
           memory: true,
           footer: true,
           replyStyle: 'live',
+          linkPreviews: true,
           requireMention: true,
           allowBots: false,
           systemPrompt: null,

@@ -19,8 +19,10 @@ export interface DiscordChannel {
 }
 
 const BUTTONS_PER_ROW = 5
-/** Links in the bot's messages never unfurl into previews, as on Telegram and Slack. */
-export const NO_LINK_PREVIEWS: MessageFlags.SuppressEmbeds = MessageFlags.SuppressEmbeds
+/** Message flags for `defaults.linkPreviews`: none, or the one that keeps links from unfurling. */
+export function previewFlags(linkPreviews: boolean): readonly MessageFlags.SuppressEmbeds[] {
+  return linkPreviews ? [] : [MessageFlags.SuppressEmbeds]
+}
 
 const BUTTON_STYLES: Readonly<Record<AskChoiceStyle, ButtonStyle>> = {
   primary: ButtonStyle.Primary,
@@ -32,7 +34,9 @@ export function createDiscordChannel(
   client: Client,
   channelId: string,
   recentIds: RecentIds,
+  linkPreviews: boolean,
 ): DiscordChannel {
+  const flags = previewFlags(linkPreviews)
   let cached: Promise<SendableChannels> | null = null
   const resolve = (): Promise<SendableChannels> => {
     cached ??= fetchSendable(client, channelId).catch((error: unknown) => {
@@ -45,7 +49,7 @@ export function createDiscordChannel(
   const messages: MessageSink = {
     async send(message) {
       const channel = await resolve()
-      const sent = await channel.send(toCreateOptions(message))
+      const sent = await channel.send(toCreateOptions(message, linkPreviews))
       recentIds.add(sent.id)
       return sent.id
     },
@@ -53,7 +57,7 @@ export function createDiscordChannel(
       const channel = await resolve()
       const options: MessageEditOptions = {
         content,
-        flags: NO_LINK_PREVIEWS,
+        ...(flags.length > 0 ? { flags } : {}),
         ...(buttons === undefined ? {} : { components: toButtonRows(buttons) }),
       }
       await channel.messages.edit(messageId, options)
@@ -71,12 +75,16 @@ export function createDiscordChannel(
         content,
         components: toButtonRows(buttons),
         allowedMentions: { parse: [] },
-        flags: NO_LINK_PREVIEWS,
+        flags,
       })
       recentIds.add(sent.id)
       return {
         async finish(text) {
-          await sent.edit({ content: text, components: [], flags: NO_LINK_PREVIEWS })
+          await sent.edit({
+            content: text,
+            components: [],
+            ...(flags.length > 0 ? { flags } : {}),
+          })
         },
       }
     },
@@ -93,11 +101,14 @@ async function fetchSendable(client: Client, channelId: string): Promise<Sendabl
   return channel
 }
 
-export function toCreateOptions(message: OutgoingMessage): MessageCreateOptions {
+export function toCreateOptions(
+  message: OutgoingMessage,
+  linkPreviews: boolean,
+): MessageCreateOptions {
   const options: MessageCreateOptions = {
     content: message.content,
     allowedMentions: { parse: [], users: [...message.mentionUserIds], repliedUser: false },
-    flags: NO_LINK_PREVIEWS,
+    flags: previewFlags(linkPreviews),
     ...(message.files
       ? { files: message.files.map((file) => ({ attachment: file.path, name: file.name })) }
       : {}),

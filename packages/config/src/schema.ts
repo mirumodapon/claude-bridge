@@ -73,6 +73,8 @@ export interface FileConfig {
     readonly footer: boolean
     /** How replies appear; per channel: /coffee channel reply */
     readonly replyStyle: ReplyStyle
+    /** Let links in the bot's messages unfurl into previews, on every platform */
+    readonly linkPreviews: boolean
     readonly requireMention: boolean
     readonly allowBots: boolean
     readonly systemPrompt: string | null
@@ -172,6 +174,7 @@ export const FileConfigSchema: z.ZodType<FileConfig> = z.strictObject({
       memory: z.boolean().default(true),
       footer: z.boolean().default(true),
       replyStyle: z.enum(REPLY_STYLES).default('live'),
+      linkPreviews: z.boolean().default(true),
       requireMention: z.boolean().default(true),
       allowBots: z.boolean().default(false),
       systemPrompt: z.string().min(1).max(4000).nullable().default(null),

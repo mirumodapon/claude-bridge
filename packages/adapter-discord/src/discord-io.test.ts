@@ -1,15 +1,25 @@
 import { MessageFlags } from 'discord.js'
 import { describe, expect, it } from 'vitest'
 
-import { toCreateOptions } from './discord-io.js'
+import { previewFlags, toCreateOptions } from './discord-io.js'
 
 describe('toCreateOptions', () => {
-  it('turns off link previews on every message the bot sends', () => {
-    expect(toCreateOptions({ content: 'see https://example.com', mentionUserIds: [] }).flags).toBe(
-      MessageFlags.SuppressEmbeds,
-    )
-    expect(toCreateOptions({ content: 'x', mentionUserIds: [], replyToMessageId: '1' }).flags).toBe(
-      MessageFlags.SuppressEmbeds,
-    )
+  it('lets links unfurl when previews are on', () => {
+    expect(
+      toCreateOptions({ content: 'https://example.com', mentionUserIds: [] }, true).flags,
+    ).toEqual([])
+  })
+
+  it('suppresses link previews when they are off', () => {
+    expect(
+      toCreateOptions({ content: 'x', mentionUserIds: [], replyToMessageId: '1' }, false).flags,
+    ).toEqual([MessageFlags.SuppressEmbeds])
+  })
+})
+
+describe('previewFlags', () => {
+  it('adds the suppress flag only when previews are off', () => {
+    expect(previewFlags(true)).toEqual([])
+    expect(previewFlags(false)).toEqual([MessageFlags.SuppressEmbeds])
   })
 })
