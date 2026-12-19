@@ -27,19 +27,29 @@ export interface QueryOptionsInput {
   readonly canReadHistory?: boolean
 }
 
-/** The bridge's own tools: send_file needs a working directory, read_chat_history the setting. */
+/**
+ * The bridge's own tools: send_file needs a working directory, read_chat_history and skip_reply
+ * their settings.
+ */
 export interface BridgeTools {
   readonly sendFile: boolean
   readonly readHistory: boolean
+  readonly skipReply: boolean
 }
 
 export const BRIDGE_SERVER_NAME = 'bridge'
 export const SEND_FILE_TOOL = 'mcp__bridge__send_file'
 export const READ_HISTORY_TOOL = 'mcp__bridge__read_chat_history'
+export const SKIP_REPLY_TOOL = 'mcp__bridge__skip_reply'
 
 /** Whether Claude may read the chat's earlier messages here. */
 export function chatHistoryEnabled(config: Config, scope: ScopeRecord | undefined): boolean {
   return scope?.chatHistory ?? config.defaults.chatHistory
+}
+
+/** Whether Claude may leave a message here unanswered. */
+export function skipReplyEnabled(config: Config, scope: ScopeRecord | undefined): boolean {
+  return scope?.skipReply ?? config.defaults.skipReply
 }
 
 export function workingDirectoryOf(
@@ -96,15 +106,17 @@ export function buildQueryOptions(input: QueryOptionsInput): Options {
   const bridgeTools: BridgeTools = {
     sendFile: !isChatOnly,
     readHistory: input.canReadHistory === true && chatHistoryEnabled(config, scope),
+    skipReply: skipReplyEnabled(config, scope),
   }
   const bridgeServer =
-    input.bridgeServer && (bridgeTools.sendFile || bridgeTools.readHistory)
+    input.bridgeServer && (bridgeTools.sendFile || bridgeTools.readHistory || bridgeTools.skipReply)
       ? input.bridgeServer(bridgeTools)
       : undefined
   const bridgeAllowed = bridgeServer
     ? [
         ...(bridgeTools.sendFile ? [SEND_FILE_TOOL] : []),
         ...(bridgeTools.readHistory ? [READ_HISTORY_TOOL] : []),
+        ...(bridgeTools.skipReply ? [SKIP_REPLY_TOOL] : []),
       ]
     : []
 
@@ -121,6 +133,7 @@ export function buildQueryOptions(input: QueryOptionsInput): Options {
       scopeInstructions: scope?.systemPrompt ?? config.defaults.systemPrompt,
       hasMemory: memoryDir !== null,
       hasChatHistory: bridgeServer !== undefined && bridgeTools.readHistory,
+      canSkipReply: bridgeServer !== undefined && bridgeTools.skipReply,
     }),
     settings:
       memoryDir === null

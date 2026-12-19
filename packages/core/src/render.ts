@@ -28,6 +28,8 @@ export type RenderEvent =
       readonly costUsd?: number
       readonly model: string
     }
+  /** Claude chose not to reply: remove what the turn posted and send nothing more. */
+  | { readonly type: 'skipped' }
   | {
       readonly type: 'error'
       readonly kind: ErrorKind

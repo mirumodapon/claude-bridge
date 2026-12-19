@@ -52,6 +52,7 @@ export const describeChannel = (scope: ScopeRecord, config: Config): string =>
     `**完成列**：${followsDefault(scope.showFooter, config.defaults.footer, '顯示', '不顯示')}`,
     `**回答方式**：${REPLY_STYLE_LABELS[scope.replyStyle ?? config.defaults.replyStyle]}${scope.replyStyle === null ? '（預設）' : ''}`,
     `**聊天記錄**：${followsDefault(scope.chatHistory, config.defaults.chatHistory, 'Claude 可以讀取', '不讀取')}`,
+    `**不回覆**：${followsDefault(scope.skipReply, config.defaults.skipReply, 'Claude 可以選擇不回', '每則都回')}`,
     `**可使用的人**：${listOr(scope.allowFrom, '頻道裡任何人')}`,
     `**Admin**：${listOr(scope.admins, '無')}`,
   ].join('\n')

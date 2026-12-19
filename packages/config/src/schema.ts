@@ -82,6 +82,8 @@ export interface FileConfig {
     readonly botMessagesInARow: number
     /** Let Claude read the chat's earlier messages; per channel: /coffee channel history */
     readonly chatHistory: boolean
+    /** Let Claude leave a message unanswered; per channel: /coffee channel skip */
+    readonly skipReply: boolean
   }
   readonly limits: {
     readonly maxWarmSessions: number
@@ -181,6 +183,7 @@ export const FileConfigSchema: z.ZodType<FileConfig> = z.strictObject({
       showInClaudeResume: z.boolean().default(true),
       botMessagesInARow: z.int().min(1).max(100).default(5),
       chatHistory: z.boolean().default(true),
+      skipReply: z.boolean().default(false),
     })
     .prefault({}),
   limits: z

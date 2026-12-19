@@ -71,6 +71,22 @@ Claude 平常只收到對它說的話。想讓它參考聊天室裡的其他訊�
 - 會讀到沒有 @bot 的人說的話；被 [ban](./access#ban-完全無視某人) 的人的訊息不會交給 Claude
 - 不想讓 Claude 讀聊天記錄：`/coffee channel history off`（回覆訊息的方式仍然有效）；全部頻道的預設值是 `config.yaml` 的 `defaults.chatHistory`
 
+## 讓 Claude 自己決定要不要回
+
+預設每則交給 Claude 的訊息都會有回覆。在不用 @bot 的頻道（`/coffee channel mention off`），大家聊天時 bot 每句都插話會很吵，這時可以讓 Claude 自己判斷：
+
+```
+/coffee channel skip on
+```
+
+開啟後，Claude 覺得回覆沒有幫助時（例如只是道謝、在跟別人說話、跟它無關的閒聊）可以選擇不回：
+
+- 已經送出的「思考中」和進度會被刪掉，也不會有完成列和完成通知
+- 搭配 `/coffee channel reply quiet` 最安靜：完成前只顯示「正在輸入」，決定不回時什麼都不會留下
+- 有人問它問題、交代事情，或它不確定時，照常回覆
+- 不回的那一回合仍然會算費用，log 會記錄 `reply skipped by Claude` 和原因
+- 關閉：`/coffee channel skip off`；全部頻道的預設值是 `config.yaml` 的 `defaults.skipReply`（預設關）
+
 ## 傳檔案給 Claude
 
 直接在訊息裡附上檔案：

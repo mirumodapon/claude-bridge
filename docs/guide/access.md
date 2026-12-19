@@ -35,6 +35,7 @@ bot 預設只聽 Owner 的，所有頻道都是關閉的。這頁說明怎麼開
 | 回答完成時才一次送出，不要一路編輯 | `/coffee channel reply final` 或 `quiet`（見[換一種顯示方式](./usage#換一種顯示方式)） |
 | 不讓 Claude 讀寫記憶 | `/coffee channel memory off` |
 | 不讓 Claude 讀取聊天記錄 | `/coffee channel history off` |
+| 讓 Claude 自己判斷某些訊息不用回 | `/coffee channel skip on`（見[讓 Claude 自己決定要不要回](./usage#讓-claude-自己決定要不要回)） |
 | 關閉頻道 | `/coffee channel off` |
 
 ## 決定誰能用

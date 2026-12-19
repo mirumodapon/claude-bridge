@@ -45,6 +45,7 @@ export interface MessageSink {
    * Telegram drops the keyboard of a message edited without one.
    */
   edit(messageId: string, content: string, buttons: readonly MessageButton[]): Promise<void>
+  delete(messageId: string): Promise<void>
   sendTyping(): Promise<void>
 }
 
@@ -124,6 +125,8 @@ class LiveRenderer implements ResponseRenderer {
   #isClosed = false
   /** A quiet reply shows up early once it stalls, so the stop button has somewhere to go. */
   #isRevealed = false
+  /** Claude chose not to reply: what the turn posted is removed. */
+  #isSkipped = false
   readonly #messages: LiveMessage[] = []
   readonly #outbox: OutgoingMessage[] = []
   #typing: Disposable | null = null
@@ -233,6 +236,11 @@ class LiveRenderer implements ResponseRenderer {
         )
         this.#queueDoneMention(event.durationMs)
         return
+      case 'skipped':
+        this.#isSkipped = true
+        this.#action = null
+        this.#finish('')
+        return
       case 'error':
         this.#finish(MESSAGES.statusError(event.message))
         this.#action = event.retryable ? 'retry' : null
@@ -295,6 +303,10 @@ class LiveRenderer implements ResponseRenderer {
   }
 
   async #syncOnce(isForced: boolean): Promise<void> {
+    if (this.#isSkipped) {
+      await this.#removeAll()
+      return
+    }
     const layout = this.#isHidden() ? [] : this.#layout()
     for (const [index, desired] of layout.entries()) {
       const existing = this.#messages[index]
@@ -392,6 +404,17 @@ class LiveRenderer implements ResponseRenderer {
       await this.#deps.sink.edit(id, content, buttons)
     } catch (error) {
       this.#deps.logger.warn({ err: error, messageId: id }, 'failed to edit live message')
+    }
+  }
+
+  async #removeAll(): Promise<void> {
+    for (const message of this.#messages.splice(0)) {
+      if (message.id === null) continue
+      try {
+        await this.#deps.sink.delete(message.id)
+      } catch (error) {
+        this.#deps.logger.warn({ err: error, messageId: message.id }, 'failed to delete message')
+      }
     }
   }
 

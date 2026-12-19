@@ -62,6 +62,10 @@ export function createDiscordChannel(
       }
       await channel.messages.edit(messageId, options)
     },
+    async delete(messageId) {
+      const channel = await resolve()
+      await channel.messages.delete(messageId)
+    },
     async sendTyping() {
       const channel = await resolve()
       await channel.sendTyping()

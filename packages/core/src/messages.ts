@@ -98,6 +98,10 @@ export const MESSAGES = {
     `之後 Claude 不會讀取聊天記錄${appliesNow ? '' : '（這次回答結束後的下一次啟動生效）'}；回覆某則訊息時，那則訊息仍會一起傳給 Claude。`,
   historyUnsupported:
     '已設定，但這個平台不讓 bot 讀取聊天記錄（Telegram）。回覆某則訊息時，那則訊息仍會一起傳給 Claude。',
+  skipOn: (appliesNow: boolean): string =>
+    `🤐 之後 Claude 覺得不需要回覆的訊息（例如只是道謝、在跟別人說話）可以不回，已經送出的「思考中」也會刪掉${appliesNow ? '' : '（這次回答結束後的下一次啟動生效）'}。`,
+  skipOff: (appliesNow: boolean): string =>
+    `之後每則交給 Claude 的訊息都會回覆${appliesNow ? '' : '（這次回答結束後的下一次啟動生效）'}。`,
   projectSettingsOn: '之後會讀取專案裡的 CLAUDE.md 與 .claude/ 設定，並從新的 session 開始。',
   projectSettingsOff: '之後不讀取專案設定，並從新的 session 開始。',
   forbidden: '你沒有使用這個指令的權限。',

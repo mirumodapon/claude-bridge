@@ -6,6 +6,7 @@ import { testConfig } from '../testing/test-config.js'
 import {
   type BridgeTools,
   READ_HISTORY_TOOL,
+  SKIP_REPLY_TOOL,
   SEND_FILE_TOOL,
   buildQueryOptions,
 } from './options.js'
@@ -35,6 +36,7 @@ const scope = (overrides: Partial<ScopeRecord> = {}): ScopeRecord => ({
   replyStyle: null,
   botMessageLimit: null,
   chatHistory: null,
+  skipReply: null,
   allowFrom: [],
   admins: [],
   cwd: null,
@@ -185,7 +187,7 @@ describe('buildQueryOptions bridge tools', () => {
   it('offers chat history in chat-only channels too, without asking', () => {
     const { options, requested } = withBridge(session(), scope(), true)
 
-    expect(requested).toEqual([{ sendFile: false, readHistory: true }])
+    expect(requested).toEqual([{ sendFile: false, readHistory: true, skipReply: false }])
     expect(options.mcpServers).toHaveProperty('bridge')
     expect(options.allowedTools).toContain(READ_HISTORY_TOOL)
     expect(options.allowedTools).not.toContain(SEND_FILE_TOOL)
@@ -196,14 +198,14 @@ describe('buildQueryOptions bridge tools', () => {
     const workspace = scope({ cwd: '/srv/app' })
 
     expect(withBridge(session(), workspace, false).requested).toEqual([
-      { sendFile: true, readHistory: false },
+      { sendFile: true, readHistory: false, skipReply: false },
     ])
     expect(
       withBridge(session(), scope({ cwd: '/srv/app', chatHistory: false }), true).requested,
-    ).toEqual([{ sendFile: true, readHistory: false }])
+    ).toEqual([{ sendFile: true, readHistory: false, skipReply: false }])
     expect(
       withBridge(session(), workspace, true, 'defaults:\n  chatHistory: false\n').requested,
-    ).toEqual([{ sendFile: true, readHistory: false }])
+    ).toEqual([{ sendFile: true, readHistory: false, skipReply: false }])
     expect(
       withBridge(
         session(),
@@ -211,7 +213,25 @@ describe('buildQueryOptions bridge tools', () => {
         true,
         'defaults:\n  chatHistory: false\n',
       ).requested,
-    ).toEqual([{ sendFile: true, readHistory: true }])
+    ).toEqual([{ sendFile: true, readHistory: true, skipReply: false }])
+  })
+
+  it('offers skip_reply only where the setting allows it', () => {
+    const off = withBridge(session(), scope({ chatHistory: false }), true)
+    const on = withBridge(session(), scope({ chatHistory: false, skipReply: true }), true)
+    const byDefault = withBridge(
+      session(),
+      scope({ chatHistory: false }),
+      true,
+      'defaults:\n  skipReply: true\n',
+    )
+
+    expect(off.options.allowedTools).not.toContain(SKIP_REPLY_TOOL)
+    expect(on.requested).toEqual([{ sendFile: false, readHistory: false, skipReply: true }])
+    expect(on.options.allowedTools).toContain(SKIP_REPLY_TOOL)
+    expect(JSON.stringify(on.options.systemPrompt)).toContain('skip_reply')
+    expect(JSON.stringify(off.options.systemPrompt)).not.toContain('skip_reply')
+    expect(byDefault.options.allowedTools).toContain(SKIP_REPLY_TOOL)
   })
 
   it('starts no bridge server when no bridge tool applies', () => {

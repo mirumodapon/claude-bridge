@@ -159,5 +159,27 @@ export function channelCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
     },
   })
 
-  return [show, on, off, mention, bots, memory, footer, reply, history]
+  const skip = defineCommand({
+    ...base,
+    name: 'skip',
+    description: '是否讓 Claude 自己判斷某些訊息不需要回覆（例如道謝、在跟別人說話）',
+    args: z.object({
+      state: z
+        .enum(ON_OFF_DEFAULT)
+        .describe('on：可以不回；off：每則都回；default：照 config.yaml'),
+    }),
+    async handler(ctx, args) {
+      const setting = args.state === 'default' ? null : args.state === 'on'
+      store.saveScope({ ...store.scope(ctx), skipReply: setting })
+      // The tool list is fixed when Claude starts: restart an idle one so the change applies now.
+      const session = deps.sessions.get(ctx.ref)
+      const appliesNow = session.state === 'cold' || session.hibernate()
+      const isOn = setting ?? deps.config.defaults.skipReply
+      await ctx.reply(isOn ? MESSAGES.skipOn(appliesNow) : MESSAGES.skipOff(appliesNow), {
+        ephemeral: true,
+      })
+    },
+  })
+
+  return [show, on, off, mention, bots, memory, footer, reply, history, skip]
 }

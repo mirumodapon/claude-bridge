@@ -82,6 +82,11 @@ const READ_HISTORY_DESCRIPTION =
 
 const DEFAULT_HISTORY_LIMIT = 20
 
+const SKIP_REPLY_DESCRIPTION =
+  'Leave the current message unanswered: nothing from this turn is posted to the chat. Call it only when a reply would add nothing, then end your turn without writing anything.'
+const SKIP_REPLY_DONE = 'No reply will be posted. End your turn now without writing anything.'
+const SKIP_REPLY_NO_TURN = 'There is no message to skip right now.'
+
 const HISTORY_ERRORS: Readonly<Record<'no_turn' | 'unsupported' | 'platform_error', string>> = {
   no_turn: 'Chat history can only be read while answering a message.',
   unsupported: 'This platform does not let bots read chat history.',
@@ -149,8 +154,27 @@ function bridgeServerFor(deps: BridgeServerDeps): ReturnType<typeof createSdkMcp
           ]
         : []),
       ...(tools.sendFile ? [sendFileTool(holder)] : []),
+      ...(tools.skipReply ? [skipReplyTool(holder)] : []),
     ],
   })
+}
+
+function skipReplyTool(holder: { session?: Session }) {
+  return tool(
+    'skip_reply',
+    SKIP_REPLY_DESCRIPTION,
+    {
+      reason: z.string().max(200).optional().describe('Why no reply is needed, for the bot log'),
+    },
+    (args) => {
+      const isSkipped = holder.session?.skipReply(args.reason) === true
+      return Promise.resolve(
+        isSkipped
+          ? { content: [{ type: 'text' as const, text: SKIP_REPLY_DONE }] }
+          : { content: [{ type: 'text' as const, text: SKIP_REPLY_NO_TURN }], isError: true },
+      )
+    },
+  )
 }
 
 function sendFileTool(holder: { session?: Session }) {

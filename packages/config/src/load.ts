@@ -83,6 +83,8 @@ export interface Config {
     readonly botMessagesInARow: number
     /** Let Claude read the chat's earlier messages (where the platform allows it). */
     readonly chatHistory: boolean
+    /** Let Claude decide a message needs no reply and post nothing. */
+    readonly skipReply: boolean
   }
   readonly limits: Limits
   readonly passthrough: {

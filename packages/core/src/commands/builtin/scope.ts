@@ -12,6 +12,7 @@ export const defaultScope = (key: string, defaults: Config['defaults']): ScopeRe
   replyStyle: null,
   botMessageLimit: null,
   chatHistory: null,
+  skipReply: null,
   allowFrom: [],
   admins: [],
   cwd: null,

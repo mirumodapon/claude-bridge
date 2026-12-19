@@ -26,6 +26,7 @@ const scopes = sqliteTable('scopes', {
   botMessageLimit: integer('bot_message_limit'),
   chatHistory: integer('chat_history', { mode: 'boolean' }),
   replyStyle: text('reply_style'),
+  skipReply: integer('skip_reply', { mode: 'boolean' }),
 })
 
 export const scopesTable: SQLiteTable = scopes
@@ -57,6 +58,7 @@ function toRow(record: ScopeRecord): ScopeRow {
     replyStyle: record.replyStyle,
     botMessageLimit: record.botMessageLimit,
     chatHistory: record.chatHistory,
+    skipReply: record.skipReply,
     allowFromJson: JSON.stringify(record.allowFrom),
     adminsJson: JSON.stringify(record.admins),
     cwd: record.cwd,
@@ -82,6 +84,7 @@ function toRecord(row: ScopeRow): ScopeRecord {
         : parseColumn(StoredReplyStyleSchema, row.replyStyle, location('reply_style')),
     botMessageLimit: row.botMessageLimit,
     chatHistory: row.chatHistory,
+    skipReply: row.skipReply,
     allowFrom: parseJsonColumn(StringListSchema, row.allowFromJson, location('allow_from_json')),
     admins: parseJsonColumn(StringListSchema, row.adminsJson, location('admins_json')),
     cwd: row.cwd,
