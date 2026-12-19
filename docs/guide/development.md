@@ -42,6 +42,19 @@ docs/                這個文件網站（VitePress）
 - 多行的物件、陣列、參數列，結尾一律加 `,`
 - 以上由 oxfmt 處理，不需要手動調整
 
+## 相依套件更新
+
+根目錄的 `renovate.json` 是 [Renovate](https://docs.renovatebot.com/) 的設定。在 GitHub repo 安裝 [Renovate GitHub App](https://github.com/apps/renovate) 後，它會開 PR 更新相依套件：
+
+- 每週一早上 9 點前（台北時間）開 PR，每週也會更新一次 `pnpm-lock.yaml`
+- 新版本發佈滿 3 天才會更新，避開被撤回或有問題的版本
+- 會更新 `pnpm-workspace.yaml` 的 `catalog`、`package.json` 的 `packageManager`、`Dockerfile`、GitHub Actions
+- `Dockerfile` 安裝的 pnpm 版本會和 `packageManager` 一起更新
+- 同一組的套件合成一個 PR：oxlint／oxfmt／oxlint-tsgolint、所有 GitHub Actions、Node.js 和 `@types/node` 的大版本
+- 不會自動合併，合併前先在本機跑 `pnpm check`
+
+所有 PR 的狀態會列在 repo 的 **Dependency Dashboard** issue。
+
 ## 文件網站
 
 文件在 `docs/`，用 VitePress 撰寫，提供繁體中文（`docs/`）與英文（`docs/en/`）兩種語言，兩邊的檔案結構相同。修改文件時請一起更新兩種語言。

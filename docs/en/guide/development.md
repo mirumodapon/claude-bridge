@@ -42,6 +42,19 @@ Internal packages expose their API only through their own `src/index.ts`. Depend
 - Multi-line objects, arrays and parameter lists always end with a trailing `,`
 - oxfmt handles all of this; no manual formatting needed
 
+## Dependency updates
+
+`renovate.json` in the repo root configures [Renovate](https://docs.renovatebot.com/). Once the [Renovate GitHub App](https://github.com/apps/renovate) is installed on the GitHub repo, it opens PRs that update dependencies:
+
+- PRs open before 9 a.m. on Mondays (Taipei time); `pnpm-lock.yaml` is also refreshed once a week
+- A new version must be at least 3 days old before it's picked up, which skips releases that get pulled or turn out broken
+- It updates the `catalog` in `pnpm-workspace.yaml`, `packageManager` in `package.json`, the `Dockerfile` and GitHub Actions
+- The pnpm version installed in the `Dockerfile` is updated together with `packageManager`
+- Related packages share one PR: oxlint/oxfmt/oxlint-tsgolint, all GitHub Actions, and Node.js with `@types/node` for major versions
+- Nothing is merged automatically; run `pnpm check` locally before merging
+
+The **Dependency Dashboard** issue in the repo lists every PR and its status.
+
 ## Documentation site
 
 The docs live in `docs/` and are written with VitePress. They come in two languages: Traditional Chinese (`docs/`) and English (`docs/en/`), with the same file structure on both sides. When you change the docs, update both languages.
