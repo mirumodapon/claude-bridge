@@ -39,7 +39,8 @@ defaults:
   systemPrompt: null
   # Let `claude --resume` list the bot's sessions
   showInClaudeResume: true
-  # Bot messages answered in a row before waiting for a person; per channel: /coffee channel bots on <n>
+  # Bot messages answered in a row before waiting for a person (1-9999, -1 = no limit);
+  # per channel: /coffee channel bots on <n>
   botMessagesInARow: 5
   # Let Claude read the chat's earlier messages (Discord, Slack); per channel: /coffee channel history
   chatHistory: true

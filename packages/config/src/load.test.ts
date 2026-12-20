@@ -139,6 +139,22 @@ access:
     })
   })
 
+  it('accepts 1-9999 bot messages in a row, or -1 for no limit', () => {
+    const limitOf = (value: string): number | undefined => {
+      const result = loadYaml(`${MINIMAL_YAML}defaults:\n  botMessagesInARow: ${value}\n`)
+      return result.ok ? result.config.defaults.botMessagesInARow : undefined
+    }
+
+    expect(limitOf('9999')).toBe(9999)
+    expect(limitOf('-1')).toBe(-1)
+    expect(limitOf('0')).toBeUndefined()
+    expect(limitOf('10000')).toBeUndefined()
+    expect(limitOf('-2')).toBeUndefined()
+    expect(issuesOf(loadYaml(`${MINIMAL_YAML}defaults:\n  botMessagesInARow: 0\n`))).toEqual([
+      expect.stringContaining('-1 for no limit'),
+    ])
+  })
+
   it('rejects command names the platforms would not accept', () => {
     const result = loadYaml(`${MINIMAL_YAML}commands:\n  name: Coffee-Bot\n`)
 

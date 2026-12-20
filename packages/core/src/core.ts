@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { realpath, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import type { Config, LoadConfigResult } from '@repo/config'
+import { BOT_MESSAGES_UNLIMITED, type Config, type LoadConfigResult } from '@repo/config'
 import type { Database } from '@repo/db'
 
 import { issuePairingCode, randomPairingCode } from './access/pairing.js'
@@ -367,7 +367,7 @@ export function createCore(deps: CoreDeps): Core {
       const streak = (botStreaks.get(key) ?? 0) + 1
       const limit =
         db.scopes.get(scopeKey(msg.ref))?.botMessageLimit ?? config.defaults.botMessagesInARow
-      if (streak > limit) {
+      if (limit !== BOT_MESSAGES_UNLIMITED && streak > limit) {
         logger.info(
           { ref: msg.ref, userId: msg.author.id },
           'bot message ignored: too many in a row',

@@ -1,4 +1,4 @@
-import type { Config } from '@repo/config'
+import { BOT_MESSAGES_UNLIMITED, type Config } from '@repo/config'
 import type { AccessRecord, ScopeRecord } from '@repo/db'
 
 import type { Platform } from '../../platform.js'
@@ -44,10 +44,13 @@ const followsDefault = (
   off: string,
 ): string => `${(value ?? fallback) ? on : off}${value === null ? '（預設）' : ''}`
 
+const describeBotLimit = (limit: number): string =>
+  limit === BOT_MESSAGES_UNLIMITED ? '不限連續則數' : `連續 ${limit} 則後等人發言`
+
 export const describeChannel = (scope: ScopeRecord, config: Config): string =>
   [
     `**頻道**：${scope.enabled ? '✅ 已開放' : '⛔ 未開放'}，${scope.requireMention ? '要 @bot 才回應' : '不用 @bot 也回應'}`,
-    `**其他 bot**：${scope.allowBots ? `@bot 或回覆 bot 時回應（連續 ${scope.botMessageLimit ?? config.defaults.botMessagesInARow} 則後等人發言）` : '不回應'}`,
+    `**其他 bot**：${scope.allowBots ? `@bot 或回覆 bot 時回應（${describeBotLimit(scope.botMessageLimit ?? config.defaults.botMessagesInARow)}）` : '不回應'}`,
     `**記憶**：${followsDefault(scope.memory, config.defaults.memory, '讀寫 Claude Code 的記憶', '不使用')}`,
     `**完成列**：${followsDefault(scope.showFooter, config.defaults.footer, '顯示', '不顯示')}`,
     `**回答方式**：${REPLY_STYLE_LABELS[scope.replyStyle ?? config.defaults.replyStyle]}${scope.replyStyle === null ? '（預設）' : ''}`,

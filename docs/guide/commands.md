@@ -116,7 +116,7 @@ Claude 修改檔案、執行指令之前要不要先問你，詳見[工作目錄
 | `/coffee channel reply <live\|final\|quiet\|default>` | Owner | 回答的顯示方式：`live` 邊寫邊顯示、`final` 完成時才放上文字、`quiet` 只顯示正在輸入，完成才送出；`default` 照 `defaults.replyStyle`（見[換一種顯示方式](./usage#換一種顯示方式)） |
 | `/coffee channel skip <on\|off\|default>` | Owner | 是否讓 Claude 自己判斷某些訊息不需要回覆（[說明](./usage#讓-claude-自己決定要不要回)）；`default` 照 `defaults.skipReply`（預設關） |
 | `/coffee channel history <on\|off\|default>` | Owner | 是否讓 Claude 自己讀取聊天室之前的訊息（[說明](./usage#讓-claude-看聊天室裡的其他訊息)）；`default` 照 `defaults.chatHistory` |
-| `/coffee channel bots <on\|off> [limit]` | Owner | 是否回應其他 bot 與 app 的訊息（預設 `off`）。`limit`：連續回應幾則 bot 訊息後要等有人發言（1–100，不填照 `config.yaml`，預設 5）。見[存取控制](./access#其他-bot-與-app) |
+| `/coffee channel bots <on\|off> [limit]` | Owner | 是否回應其他 bot 與 app 的訊息（預設 `off`）。`limit`：連續回應幾則 bot 訊息後要等有人發言（1–9999，`-1` 不限制；不填照 `config.yaml`，預設 5）。見[存取控制](./access#其他-bot-與-app) |
 
 ## member：誰能用這個頻道
 
