@@ -71,7 +71,7 @@ See [Old conversations and the claude CLI](./sessions).
 
 ## Costs
 
-The cost of every turn is recorded. The Owner can run `/coffee usage` to see totals for today, this week, and this month. A single turn is capped at `limits.maxBudgetUsdPerTurn` (default: 5 USD).
+The cost of every turn is recorded. The Owner can run `/coffee usage` to see totals for today, this week, and this month. Spending is capped by `limits.maxBudgetUsdPerTurn` (default: 5 USD, `-1` for no limit), which counts everything one Claude Code process has spent since it started; see [Configuration](./configuration#limits-limits-and-timeouts).
 
 How you're billed depends on how Claude Code signs in: with an API key you pay per use; with a Claude subscription account, usage counts against your subscription limits.
 

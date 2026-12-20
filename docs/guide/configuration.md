@@ -108,22 +108,24 @@ chatSandboxDir: /home/you/.cache/claude-bridge/sandbox
 
 ### `limits`：上限與逾時
 
-時間的單位都是毫秒。
+時間的單位都是毫秒。除了 `chatHistoryMaxMessages`，每一項都可以設成 `-1` 表示不限制，下表列出各項設成 `-1` 的效果。
 
-| 欄位 | 預設 | 說明 |
-|---|---|---|
-| `maxWarmSessions` | `8` | 同時保持啟動的 session 數，超過時讓最久沒用的休眠 |
-| `maxConcurrentTurns` | `4` | 同時執行的回合數，超過的排隊 |
-| `idleTimeoutMs` | `900000`（15 分） | session 閒置多久後休眠（下次說話會自動接續） |
-| `stallWarningMs` | `90000`（90 秒） | 多久沒進度就顯示「⚠️ 似乎卡住了」與 **中斷** 按鈕 |
-| `turnTimeoutMs` | `1800000`（30 分） | 單一回合的時間上限 |
-| `permissionTimeoutMs` | `300000`（5 分） | 權限詢問多久沒回應就視為拒絕 |
-| `doneMentionThresholdMs` | `30000`（30 秒） | 回合超過這個時間才在完成時 @ 提問者 |
-| `maxTurns` | `100` | 單一回合內 Claude 最多的工具呼叫輪數 |
-| `maxBudgetUsdPerTurn` | `5` | 單一回合的費用上限（美元） |
-| `attachmentMaxBytes` | `26214400`（25 MB） | 附件大小上限 |
-| `chatHistoryMaxMessages` | `50` | Claude 一次最多讀幾則聊天記錄（1–100），要更早的訊息時會再往前翻 |
-| `sessionRetentionDays` | `3` | 閒置超過這麼多天的 session 自動從清單刪除，佔用它的頻道下一則訊息會開始新對話。`0` 表示永不刪除。Claude Code 的對話紀錄檔不會被刪除 |
+| 欄位 | 預設 | 說明 | 設成 `-1` |
+|---|---|---|---|
+| `maxWarmSessions` | `8` | 同時保持啟動的 session 數，超過時讓最久沒用的休眠 | 不因數量休眠 |
+| `maxConcurrentTurns` | `4` | 同時執行的回合數，超過的排隊 | 不排隊，全部同時執行 |
+| `idleTimeoutMs` | `900000`（15 分） | session 閒置多久後休眠（下次說話會自動接續） | 閒置也不休眠 |
+| `stallWarningMs` | `90000`（90 秒） | 多久沒進度就顯示「⚠️ 似乎卡住了」與 **中斷** 按鈕 | 不顯示卡住警告 |
+| `turnTimeoutMs` | `1800000`（30 分） | 單一回合的時間上限 | 回合不會逾時 |
+| `permissionTimeoutMs` | `300000`（5 分） | 權限詢問多久沒回應就視為拒絕 | 一直等到有人回應 |
+| `doneMentionThresholdMs` | `30000`（30 秒） | 回合超過這個時間才在完成時 @ 提問者 | 完成時一律不 @ |
+| `maxTurns` | `100` | 單一回合內 Claude 最多的工具呼叫輪數 | 不限輪數 |
+| `maxBudgetUsdPerTurn` | `5` | 費用上限（美元，Claude Code 估算的金額）。注意它算的是同一個 Claude Code 程序從啟動起的累計花費：頻道連續聊天、中間沒閒置到休眠時，多則訊息會一起累計，見下方說明 | 不限費用 |
+| `attachmentMaxBytes` | `26214400`（25 MB） | 附件大小上限，包括使用者上傳的附件和 Claude 傳出的檔案 | 不限大小，但仍受各平台本身的上傳限制 |
+| `chatHistoryMaxMessages` | `50` | Claude 一次最多讀幾則聊天記錄（1–100），要更早的訊息時會再往前翻 | 不支援，平台一次最多只給 100 則 |
+| `sessionRetentionDays` | `3` | 閒置超過這麼多天的 session 自動從清單刪除，佔用它的頻道下一則訊息會開始新對話。Claude Code 的對話紀錄檔不會被刪除 | 永不刪除（`0` 也是） |
+
+`maxBudgetUsdPerTurn` 的累計會在 Claude Code 程序重新啟動時歸零，例如 session 閒置超過 `idleTimeoutMs` 休眠、`/coffee new`、切換工作目錄、bot 重新啟動，或在頻道傳 `!clear`。如果把 `idleTimeoutMs` 設成 `-1`，程序不會因閒置而重啟，累計就會一直加上去，建議同時把 `maxBudgetUsdPerTurn` 設成 `-1` 或調高。
 
 ### `passthrough`：Claude Code 指令
 
@@ -145,7 +147,7 @@ chatSandboxDir: /home/you/.cache/claude-bridge/sandbox
 |---|---|---|
 | `enabled` | `false` | 是否開啟排程與提醒（`/coffee schedule`、`/coffee remind`）。關閉時指令不會出現，已設定的任務也不會執行 |
 | `timezone` | `null` | 任務時間用的時區，例如 `Asia/Taipei`。不填就用 `TZ` 環境變數，再沒有就用系統時區 |
-| `maxTasksPerChannel` | `20` | 每個聊天室最多幾個排程加提醒（1–200） |
+| `maxTasksPerChannel` | `20` | 每個聊天室最多幾個排程加提醒（1–200；`-1` 表示不限制） |
 
 用法見[排程與提醒](./scheduler)。
 

@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 
 import { createSdkMcpServer, type PermissionMode, tool } from '@anthropic-ai/claude-agent-sdk'
-import type { Config } from '@repo/config'
+import { comparableLimit, type Config, UNLIMITED } from '@repo/config'
 import type { ConversationRecord, Database, SessionRecord } from '@repo/db'
 import { z } from 'zod'
 
@@ -203,7 +203,7 @@ export class SessionManager {
 
   constructor(deps: SessionManagerDeps) {
     this.#deps = deps
-    this.#gate = new TurnGate(deps.config.limits.maxConcurrentTurns)
+    this.#gate = new TurnGate(comparableLimit(deps.config.limits.maxConcurrentTurns))
   }
 
   /** Whether the chat's platform lets the bot read earlier messages (not Telegram). */
@@ -231,7 +231,8 @@ export class SessionManager {
     let hibernated = 0
     for (const session of this.#sessions.values()) {
       const snapshot = session.snapshot()
-      if (snapshot.state === 'idle' && now - snapshot.lastActivityAt >= idleTimeoutMs) {
+      const idleMs = now - snapshot.lastActivityAt
+      if (snapshot.state === 'idle' && idleMs >= comparableLimit(idleTimeoutMs)) {
         if (session.hibernate()) hibernated += 1
       }
     }
@@ -247,7 +248,7 @@ export class SessionManager {
   expireConversations(): number {
     const { config, db, clock, logger } = this.#deps
     const days = config.limits.sessionRetentionDays
-    if (days === 0) return 0
+    if (days === 0 || days === UNLIMITED) return 0
     let expired = 0
     for (const conversation of db.conversations.idleBefore(clock.now() - days * DAY_MS)) {
       const result = this.release(conversation.id)
@@ -260,7 +261,7 @@ export class SessionManager {
 
   #enforceWarmLimit(limit: number): number {
     const warm = [...this.#sessions.values()].filter((s) => s.state !== 'cold')
-    let excess = warm.length - limit
+    let excess = warm.length - comparableLimit(limit)
     if (excess <= 0) return 0
     const idle = warm
       .filter((s) => s.state === 'idle')

@@ -37,7 +37,7 @@ export interface Limits {
   readonly maxTurns: number
   readonly maxBudgetUsdPerTurn: number
   readonly attachmentMaxBytes: number
-  /** Sessions idle this many days are removed from the list (0 keeps them forever). */
+  /** Sessions idle this many days are removed from the list (0 or -1 keeps them forever). */
   readonly sessionRetentionDays: number
   /** Most messages Claude may read from the chat in one call. */
   readonly chatHistoryMaxMessages: number

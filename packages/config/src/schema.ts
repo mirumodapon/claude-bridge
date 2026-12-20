@@ -19,16 +19,28 @@ export type DmPolicy = (typeof DM_POLICIES)[number]
 export const REPLY_STYLES = ['live', 'final', 'quiet'] as const
 export type ReplyStyle = (typeof REPLY_STYLES)[number]
 
-/** `botMessagesInARow` / `/coffee channel bots on <limit>`: answer other bots without a limit. */
-export const BOT_MESSAGES_UNLIMITED = -1
+/** The value that turns a limit off (`limits.*`, `botMessagesInARow`, `maxTasksPerChannel`). */
+export const UNLIMITED = -1
 export const MAX_BOT_MESSAGES_IN_A_ROW = 9999
 
+/** A limit as a number to compare against: -1 becomes Infinity. */
+export function comparableLimit(value: number): number {
+  return value === UNLIMITED ? Number.POSITIVE_INFINITY : value
+}
+export const MAX_TASKS_PER_CHANNEL = 200
+
+/** A whole-number limit of at least 1 (at most `max`), or -1 for no limit. */
+function intLimit(max: number = Number.MAX_SAFE_INTEGER): z.ZodInt {
+  const range = max === Number.MAX_SAFE_INTEGER ? 'a positive whole number' : `1-${max}`
+  return z
+    .int()
+    .min(UNLIMITED)
+    .max(max)
+    .refine((value) => value !== 0, `expected ${range}, or -1 for no limit`)
+}
+
 /** 1-9999 bot messages in a row, or -1 for no limit. */
-export const BotMessageLimitSchema: z.ZodInt = z
-  .int()
-  .min(BOT_MESSAGES_UNLIMITED)
-  .max(MAX_BOT_MESSAGES_IN_A_ROW)
-  .refine((value) => value !== 0, `expected 1-${MAX_BOT_MESSAGES_IN_A_ROW}, or -1 for no limit`)
+export const BotMessageLimitSchema: z.ZodInt = intLimit(MAX_BOT_MESSAGES_IN_A_ROW)
 
 export const DEFAULT_CONFIG_PATH = './config.yaml'
 export const DEFAULT_DATA_DIR = './data'
@@ -170,7 +182,6 @@ export const EnvSchema: z.ZodType<Env> = z.object({
 
 const nonEmptyString = z.string().min(1, 'must not be empty')
 const userId = z.string().regex(USER_ID_PATTERN, USER_ID_MESSAGE)
-const positiveInt = z.int().positive()
 const stringList = (fallback: readonly string[]) =>
   z.array(nonEmptyString).default(() => [...fallback])
 
@@ -200,17 +211,23 @@ export const FileConfigSchema: z.ZodType<FileConfig> = z.strictObject({
     .prefault({}),
   limits: z
     .strictObject({
-      maxWarmSessions: positiveInt.default(8),
-      maxConcurrentTurns: positiveInt.default(4),
-      idleTimeoutMs: positiveInt.default(900_000),
-      stallWarningMs: positiveInt.default(90_000),
-      turnTimeoutMs: positiveInt.default(1_800_000),
-      permissionTimeoutMs: positiveInt.default(300_000),
-      doneMentionThresholdMs: positiveInt.default(30_000),
-      maxTurns: positiveInt.default(100),
-      maxBudgetUsdPerTurn: z.number().positive().default(5),
-      attachmentMaxBytes: positiveInt.default(25 * MEBIBYTE),
-      sessionRetentionDays: z.int().min(0).default(3),
+      maxWarmSessions: intLimit().default(8),
+      maxConcurrentTurns: intLimit().default(4),
+      idleTimeoutMs: intLimit().default(900_000),
+      stallWarningMs: intLimit().default(90_000),
+      turnTimeoutMs: intLimit().default(1_800_000),
+      permissionTimeoutMs: intLimit().default(300_000),
+      doneMentionThresholdMs: intLimit().default(30_000),
+      maxTurns: intLimit().default(100),
+      maxBudgetUsdPerTurn: z
+        .number()
+        .refine(
+          (value) => value === UNLIMITED || value > 0,
+          'expected a positive amount, or -1 for no limit',
+        )
+        .default(5),
+      attachmentMaxBytes: intLimit().default(25 * MEBIBYTE),
+      sessionRetentionDays: z.int().min(UNLIMITED).default(3),
       chatHistoryMaxMessages: z.int().min(1).max(100).default(50),
     })
     .prefault({}),
@@ -237,7 +254,7 @@ export const FileConfigSchema: z.ZodType<FileConfig> = z.strictObject({
         .refine(isTimeZone, 'expected an IANA time zone such as Asia/Taipei')
         .nullable()
         .default(null),
-      maxTasksPerChannel: z.int().min(1).max(200).default(20),
+      maxTasksPerChannel: intLimit(MAX_TASKS_PER_CHANNEL).default(20),
     })
     .prefault({}),
   access: z

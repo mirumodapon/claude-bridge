@@ -1,4 +1,4 @@
-import { BOT_MESSAGES_UNLIMITED, type Config } from '@repo/config'
+import { UNLIMITED, type Config } from '@repo/config'
 import type { AccessRecord, ScopeRecord } from '@repo/db'
 
 import type { Platform } from '../../platform.js'
@@ -45,7 +45,7 @@ const followsDefault = (
 ): string => `${(value ?? fallback) ? on : off}${value === null ? '（預設）' : ''}`
 
 const describeBotLimit = (limit: number): string =>
-  limit === BOT_MESSAGES_UNLIMITED ? '不限連續則數' : `連續 ${limit} 則後等人發言`
+  limit === UNLIMITED ? '不限連續則數' : `連續 ${limit} 則後等人發言`
 
 export const describeChannel = (scope: ScopeRecord, config: Config): string =>
   [

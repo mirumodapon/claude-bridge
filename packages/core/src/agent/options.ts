@@ -1,5 +1,5 @@
 import type { CanUseTool, McpServerConfig, Options } from '@anthropic-ai/claude-agent-sdk'
-import type { Config } from '@repo/config'
+import { type Config, UNLIMITED } from '@repo/config'
 import type { ScopeRecord } from '@repo/db'
 
 import type { SessionData } from '../session/session.js'
@@ -145,8 +145,10 @@ export function buildQueryOptions(input: QueryOptionsInput): Options {
         ? input.canUseTool
         : withMemoryAccess(input.canUseTool, memoryDir, isChatOnly),
     includePartialMessages: true,
-    maxTurns: config.limits.maxTurns,
-    maxBudgetUsd: config.limits.maxBudgetUsdPerTurn,
+    ...(config.limits.maxTurns === UNLIMITED ? {} : { maxTurns: config.limits.maxTurns }),
+    ...(config.limits.maxBudgetUsdPerTurn === UNLIMITED
+      ? {}
+      : { maxBudgetUsd: config.limits.maxBudgetUsdPerTurn }),
     ...(session.agentSessionId ? { resume: session.agentSessionId } : {}),
   }
 }

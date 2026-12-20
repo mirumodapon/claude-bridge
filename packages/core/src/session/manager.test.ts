@@ -167,6 +167,21 @@ describe('SessionManager', () => {
     expect(manager.get(channel).snapshot().agentSessionId).toBeNull()
   })
 
+  it('keeps conversations forever when sessionRetentionDays is -1', async () => {
+    const { manager, clock } = setup(
+      [[[sdkInit('a'), sdkResult('success')]]],
+      openDatabase(':memory:'),
+      'limits:\n  sessionRetentionDays: -1\n',
+    )
+    manager.get(channel).enqueue(message(channel), 'hi')
+    await flush()
+
+    clock.advance(10_000 * 24 * 60 * 60 * 1000)
+
+    expect(manager.expireConversations()).toBe(0)
+    expect(manager.get(channel).snapshot().agentSessionId).toBe('a')
+  })
+
   it('marks the transcript for claude --resume after each turn', async () => {
     const marked: string[] = []
     const record = (path: string): Promise<boolean> => {
@@ -216,5 +231,39 @@ describe('SessionManager', () => {
 
     expect(manager.get(channel).state).toBe('cold')
     expect(manager.get(c2).state).toBe('idle')
+  })
+
+  it('keeps sessions warm with idleTimeoutMs and maxWarmSessions at -1', async () => {
+    const c2: ConversationRef = { platform: 'discord', spaceId: 'g1', channelId: 'c2' }
+    const { manager, clock } = setup(
+      [[[sdkInit('a'), sdkResult('success')]], [[sdkInit('b'), sdkResult('success')]]],
+      openDatabase(':memory:'),
+      'limits:\n  idleTimeoutMs: -1\n  maxWarmSessions: -1\n',
+    )
+    manager.get(channel).enqueue(message(channel), 'one')
+    await flush()
+    manager.get(c2).enqueue(message(c2), 'two')
+    await flush()
+
+    clock.advance(24 * 60 * 60 * 1000)
+
+    expect(manager.sweep()).toBe(0)
+    expect(manager.get(channel).state).toBe('idle')
+    expect(manager.get(c2).state).toBe('idle')
+  })
+
+  it('runs any number of turns at once when maxConcurrentTurns is -1', async () => {
+    const c2: ConversationRef = { platform: 'discord', spaceId: 'g1', channelId: 'c2' }
+    const { manager } = setup(
+      [[[sdkInit('a')]], [[sdkInit('b')]]],
+      openDatabase(':memory:'),
+      'limits:\n  maxConcurrentTurns: -1\n',
+    )
+    manager.get(channel).enqueue(message(channel), 'one')
+    manager.get(c2).enqueue(message(c2), 'two')
+    await flush()
+
+    expect(manager.waitingSessions).toBe(0)
+    expect(manager.get(c2).state).toBe('running')
   })
 })

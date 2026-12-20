@@ -1,7 +1,7 @@
 import { basename } from 'node:path'
 
 import type { Options, PermissionMode, PermissionResult } from '@anthropic-ai/claude-agent-sdk'
-import type { ReplyStyle } from '@repo/config'
+import { type ReplyStyle, UNLIMITED } from '@repo/config'
 
 import type { AgentFactory, AgentQuery } from '../agent/factory.js'
 import {
@@ -491,10 +491,10 @@ export class Session {
       timeoutTimer: null,
     }
     this.#turn = turn
-    turn.timeoutTimer = this.#deps.clock.setTimeout(
-      () => this.#onTurnTimeout(turn),
-      this.#deps.turnTimeoutMs,
-    )
+    turn.timeoutTimer =
+      this.#deps.turnTimeoutMs === UNLIMITED
+        ? null
+        : this.#deps.clock.setTimeout(() => this.#onTurnTimeout(turn), this.#deps.turnTimeoutMs)
     this.#armStallTimer(turn)
     safePush(turn.renderer, { type: 'ack' }, turn.log)
     turn.log.info(
@@ -732,7 +732,7 @@ export class Session {
   #armStallTimer(turn: Turn): void {
     turn.stallTimer?.[Symbol.dispose]()
     turn.stallTimer = null
-    if (this.#state === 'waiting_permission') return
+    if (this.#state === 'waiting_permission' || this.#deps.stallWarningMs === UNLIMITED) return
     turn.stallTimer = this.#deps.clock.setTimeout(() => {
       if (this.#turn !== turn) return
       turn.log.warn({ stallWarningMs: this.#deps.stallWarningMs }, 'turn stalled')

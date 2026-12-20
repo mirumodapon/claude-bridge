@@ -7,9 +7,11 @@ export {
   type Secrets,
 } from './load.js'
 export {
-  BOT_MESSAGES_UNLIMITED,
+  comparableLimit,
+  UNLIMITED,
   BotMessageLimitSchema,
   MAX_BOT_MESSAGES_IN_A_ROW,
+  MAX_TASKS_PER_CHANNEL,
   DEFAULT_ALLOWED_TOOLS,
   DEFAULT_CHAT_ALLOWED_TOOLS,
   DEFAULT_MODEL,

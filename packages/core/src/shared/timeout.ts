@@ -1,3 +1,5 @@
+import { UNLIMITED } from '@repo/config'
+
 import type { Clock } from './clock.js'
 import { AppError } from './errors.js'
 
@@ -6,6 +8,7 @@ export interface WithTimeoutOptions {
   readonly signal?: AbortSignal
 }
 
+/** Runs `work`, failing with TIMEOUT after `ms` (-1: never times out) or when `signal` aborts. */
 export function withTimeout<T>(
   work: (signal: AbortSignal) => Promise<T>,
   ms: number,
@@ -23,7 +26,7 @@ export function withTimeout<T>(
     const settle = (finish: () => void): void => {
       if (isSettled) return
       isSettled = true
-      timer[Symbol.dispose]()
+      timer?.[Symbol.dispose]()
       signal?.removeEventListener('abort', onAbort)
       finish()
     }
@@ -39,9 +42,12 @@ export function withTimeout<T>(
       if (signal) fail(abortedError(signal))
     }
 
-    const timer = clock.setTimeout(() => {
-      fail(new AppError('TIMEOUT', `operation timed out after ${ms}ms`))
-    }, ms)
+    const timer =
+      ms === UNLIMITED
+        ? null
+        : clock.setTimeout(() => {
+            fail(new AppError('TIMEOUT', `operation timed out after ${ms}ms`))
+          }, ms)
     signal?.addEventListener('abort', onAbort, { once: true })
 
     Promise.try(() => work(controller.signal)).then(

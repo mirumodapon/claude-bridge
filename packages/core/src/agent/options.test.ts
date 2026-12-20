@@ -126,6 +126,17 @@ describe('buildQueryOptions', () => {
     expect(options.resume).toBeUndefined()
   })
 
+  it('leaves maxTurns and maxBudgetUsd out when they are -1', () => {
+    const options = build(
+      session(),
+      scope(),
+      'limits:\n  maxTurns: -1\n  maxBudgetUsdPerTurn: -1\n',
+    )
+
+    expect(options).not.toHaveProperty('maxTurns')
+    expect(options).not.toHaveProperty('maxBudgetUsd')
+  })
+
   it('resumes the saved agent session', () => {
     expect(build(session({ agentSessionId: 'agent-1' }), scope()).resume).toBe('agent-1')
   })

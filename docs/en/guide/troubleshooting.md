@@ -46,7 +46,7 @@ Also, messages from banned users are logged as `message ignored: banned`, and wh
 |---|---|
 | Every turn fails, and the log mentions login, authentication or 401 | Claude Code has no way to sign in. When running locally, run `claude` and sign in first, or set `ANTHROPIC_API_KEY` in `.env`. For Docker, see [How Claude signs in](./docker#_3-how-claude-signs-in); for the systemd service, see [How Claude signs in](./systemd#how-claude-signs-in) |
 | Nothing changes after editing `.env` | You need to restart the bot |
-| 「已達單一回合的費用上限，已停止。」 ("Reached the cost limit for a single turn; stopped.") | The turn exceeded `limits.maxBudgetUsdPerTurn`. Raise it if needed |
+| 「已達單一回合的費用上限，已停止。」 ("Reached the cost limit for a single turn; stopped.") | Spending passed `limits.maxBudgetUsdPerTurn`. It counts everything the Claude Code process has spent since it started, so several messages in a busy channel add up. `/coffee new` or `!clear` starts the count over; you can also raise it, or set it to `-1` for no limit |
 | 「似乎卡住了」 ("seems stuck") | Claude made no progress for a long time. Press **中斷** (Stop) or run `/coffee stop`, then try asking a different way |
 
 ## Commands
