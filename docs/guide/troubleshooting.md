@@ -46,7 +46,7 @@
 |---|---|
 | 每次都失敗，log 提到登入、認證、401 | Claude Code 沒有登入方式。本機執行時先執行 `claude` 登入，或在 `.env` 填 `ANTHROPIC_API_KEY`；Docker 見[登入方式](./docker#_3-claude-的登入方式)，systemd 服務見[登入方式](./systemd#claude-的登入方式) |
 | 改完 `.env` 還是一樣 | 要重新啟動 bot |
-| 「已達單一回合的費用上限，已停止。」 | 單一回合超過 `limits.maxBudgetUsdPerTurn`，視需要調高 |
+| 「已達單一回合的費用上限，已停止。」 | 超過 `limits.maxBudgetUsdPerTurn`。它算的是 Claude Code 程序啟動以來的累計，連續聊天時多則訊息會一起算。用 `/coffee new` 或傳 `!clear` 會重新計算；也可以調高，或設成 `-1` 不限制 |
 | 「似乎卡住了」 | Claude 長時間沒有進展，按 **中斷** 或 `/coffee stop`，再換個方式提問 |
 
 ## 指令相關

@@ -11,7 +11,7 @@ This feature is off by default. Turn it on in `config.yaml` first:
 scheduler:
   enabled: true
   timezone: Asia/Taipei # leave empty to use the system time zone (or the TZ env var)
-  maxTasksPerChannel: 20
+  maxTasksPerChannel: 20 # per chat (1-200, or -1 for no limit)
 ```
 
 Restart the bot and reload Discord once (`Ctrl+R` on Windows and Linux, `Cmd+R` on Mac, or reopen the mobile app). You'll then see `/coffee schedule` and `/coffee remind`.

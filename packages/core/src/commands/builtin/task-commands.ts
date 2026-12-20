@@ -1,3 +1,4 @@
+import { comparableLimit } from '@repo/config'
 import type { TaskRecord } from '@repo/db'
 import { z } from 'zod'
 
@@ -65,7 +66,7 @@ export function taskCommands(deps: BuiltinCommandDeps): readonly CommandSpec[] {
     fields: Pick<TaskRecord, 'kind' | 'cron' | 'prompt' | 'nextRunAt'>,
   ): Promise<string | null> => {
     const key = scopeKey(ctx.ref)
-    if (db.tasks.listByScope(key).length >= maxTasksPerChannel) {
+    if (db.tasks.listByScope(key).length >= comparableLimit(maxTasksPerChannel)) {
       await ctx.reply(MESSAGES.taskLimit(maxTasksPerChannel), { ephemeral: true })
       return null
     }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { type ConfigInput, loadConfig, type LoadConfigResult } from './load.js'
+import { comparableLimit } from './schema.js'
 
 const TOKEN = 'secret-bot-token-value'
 const API_KEY = 'secret-anthropic-key-value'
@@ -330,12 +331,15 @@ passthrough:
     ])
   })
 
-  it('rejects non-positive and fractional limits', () => {
+  it('rejects zero, negative and fractional limits other than -1', () => {
     const yaml = `${MINIMAL_YAML}
 limits:
   maxWarmSessions: 0
   idleTimeoutMs: 1.5
-  maxBudgetUsdPerTurn: -1
+  maxBudgetUsdPerTurn: -2
+  sessionRetentionDays: -2
+scheduler:
+  maxTasksPerChannel: 201
 `
 
     const result = loadYaml(yaml)
@@ -344,7 +348,51 @@ limits:
       'config.yaml: limits.maxWarmSessions',
       'config.yaml: limits.idleTimeoutMs',
       'config.yaml: limits.maxBudgetUsdPerTurn',
+      'config.yaml: limits.sessionRetentionDays',
+      'config.yaml: scheduler.maxTasksPerChannel',
     ])
+  })
+
+  it('compares -1 as no limit at all', () => {
+    expect(comparableLimit(-1)).toBe(Number.POSITIVE_INFINITY)
+    expect(comparableLimit(25)).toBe(25)
+  })
+
+  it('accepts -1 for every limit that can be turned off', () => {
+    const yaml = `${MINIMAL_YAML}
+limits:
+  maxWarmSessions: -1
+  maxConcurrentTurns: -1
+  idleTimeoutMs: -1
+  stallWarningMs: -1
+  turnTimeoutMs: -1
+  permissionTimeoutMs: -1
+  doneMentionThresholdMs: -1
+  maxTurns: -1
+  maxBudgetUsdPerTurn: -1
+  attachmentMaxBytes: -1
+  sessionRetentionDays: -1
+scheduler:
+  maxTasksPerChannel: -1
+`
+
+    const result = loadYaml(yaml)
+
+    expect(result.ok && result.config.limits).toEqual({
+      maxWarmSessions: -1,
+      maxConcurrentTurns: -1,
+      idleTimeoutMs: -1,
+      stallWarningMs: -1,
+      turnTimeoutMs: -1,
+      permissionTimeoutMs: -1,
+      doneMentionThresholdMs: -1,
+      maxTurns: -1,
+      maxBudgetUsdPerTurn: -1,
+      attachmentMaxBytes: -1,
+      sessionRetentionDays: -1,
+      chatHistoryMaxMessages: 50,
+    })
+    expect(result.ok && result.config.scheduler.maxTasksPerChannel).toBe(-1)
   })
 
   it('takes the scheduler time zone from config, then TZ, and rejects unknown zones', () => {

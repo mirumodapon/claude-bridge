@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { createDiscordAdapter } from '@repo/adapter-discord'
 import { createSlackAdapter } from '@repo/adapter-slack'
 import { createTelegramAdapter } from '@repo/adapter-telegram'
-import { type Config, loadConfig } from '@repo/config'
+import { comparableLimit, type Config, loadConfig } from '@repo/config'
 import { createCore, type PlatformAdapter, randomIdGenerator, systemClock } from '@repo/core'
 import { openDatabase } from '@repo/db'
 
@@ -38,7 +38,7 @@ function createAdapters(config: Config, logger: AppLogger): PlatformAdapter[] {
         logger: logger.child({ platform: 'discord' }),
         clock: systemClock,
         ids: randomIdGenerator,
-        doneMentionThresholdMs: config.limits.doneMentionThresholdMs,
+        doneMentionThresholdMs: comparableLimit(config.limits.doneMentionThresholdMs),
         linkPreviews: config.defaults.linkPreviews,
       }),
     )
@@ -51,7 +51,7 @@ function createAdapters(config: Config, logger: AppLogger): PlatformAdapter[] {
         logger: logger.child({ platform: 'telegram' }),
         clock: systemClock,
         ids: randomIdGenerator,
-        doneMentionThresholdMs: config.limits.doneMentionThresholdMs,
+        doneMentionThresholdMs: comparableLimit(config.limits.doneMentionThresholdMs),
         linkPreviews: config.defaults.linkPreviews,
       }),
     )
@@ -64,7 +64,7 @@ function createAdapters(config: Config, logger: AppLogger): PlatformAdapter[] {
         logger: logger.child({ platform: 'slack' }),
         clock: systemClock,
         ids: randomIdGenerator,
-        doneMentionThresholdMs: config.limits.doneMentionThresholdMs,
+        doneMentionThresholdMs: comparableLimit(config.limits.doneMentionThresholdMs),
         linkPreviews: config.defaults.linkPreviews,
       }),
     )

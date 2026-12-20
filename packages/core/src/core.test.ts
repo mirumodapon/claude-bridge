@@ -1002,6 +1002,36 @@ describe('createCore scheduler', () => {
     expect(db.tasks.get('abc123')).toBeUndefined()
   })
 
+  it.each([
+    { limit: 1, reply: '已經有 1 個', count: 1 },
+    { limit: -1, reply: 'abc123', count: 2 },
+  ])('caps tasks per chat at maxTasksPerChannel: $limit', async ({ limit, reply, count }) => {
+    const { adapter, db } = await setup(
+      [],
+      openDatabase(':memory:'),
+      new FakeClock(1_000),
+      `${SCHEDULER_ON}  maxTasksPerChannel: ${limit}\n`,
+    )
+    db.scopes.upsert(enabledScope())
+    db.tasks.upsert({
+      id: 'old111',
+      scopeKey: 'discord:g1:c1',
+      ref: channel,
+      kind: 'reminder',
+      cron: null,
+      prompt: '交報告',
+      createdBy: 'discord:u1',
+      createdAt: 0,
+      nextRunAt: 1_000_000,
+      lastRunAt: null,
+    })
+
+    const [added] = await run(adapter, 'remind add', { when: '30m', task: '開會' })
+
+    expect(added?.text).toContain(reply)
+    expect(db.tasks.listByScope('discord:g1:c1')).toHaveLength(count)
+  })
+
   it('skips a reminder that falls due while the bot is paused', async () => {
     const clock = new FakeClock(1_000)
     const { adapter, db, agent, logger } = await setup(

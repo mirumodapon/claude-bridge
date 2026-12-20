@@ -44,7 +44,7 @@ The bot prints its labels in Traditional Chinese: 剛剛 (just now), 2 小時前
 
 ### Automatic cleanup
 
-Conversations idle for more than 3 days (`limits.sessionRetentionDays`; `0` disables cleanup) are removed from the list, and the channel using one starts a new conversation with its next message. This only affects the list: Claude Code's transcript files in `~/.claude/projects/` are not deleted, and you can still open them on your computer with the full ID.
+Conversations idle for more than 3 days (`limits.sessionRetentionDays`; `0` or `-1` disables cleanup) are removed from the list, and the channel using one starts a new conversation with its next message. This only affects the list: Claude Code's transcript files in `~/.claude/projects/` are not deleted, and you can still open them on your computer with the full ID.
 
 ## Continuing a chat conversation on your computer
 

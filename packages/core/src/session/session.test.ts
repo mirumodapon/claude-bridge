@@ -10,7 +10,13 @@ import { sdkInit, sdkResult, sdkTextDelta } from '../testing/sdk-messages.js'
 import { SequentialIds, TestLogger } from '../testing/test-logger.js'
 import { err, ok } from '../shared/result.js'
 import { TurnGate } from './turn-gate.js'
-import { type FinishedTurn, Session, type SessionData, type SessionSnapshot } from './session.js'
+import {
+  type FinishedTurn,
+  Session,
+  type SessionData,
+  type SessionDeps,
+  type SessionSnapshot,
+} from './session.js'
 
 const INTERRUPT_GRACE_MS = 10_000
 const PERMISSION_TIMEOUT_MS = 300_000
@@ -60,11 +66,23 @@ function crashingAgent(messages: readonly SDKMessage[]): AgentFactory {
   }
 }
 
-function setup(scripts: readonly FakeAgentScript[], data: Partial<SessionData> = {}) {
-  return setupWith(new FakeAgent(scripts), data)
+type Timeouts = Partial<
+  Pick<SessionDeps, 'permissionTimeoutMs' | 'stallWarningMs' | 'turnTimeoutMs'>
+>
+
+function setup(
+  scripts: readonly FakeAgentScript[],
+  data: Partial<SessionData> = {},
+  timeouts: Timeouts = {},
+) {
+  return setupWith(new FakeAgent(scripts), data, timeouts)
 }
 
-function setupWith<A extends AgentFactory>(agent: A, data: Partial<SessionData> = {}) {
+function setupWith<A extends AgentFactory>(
+  agent: A,
+  data: Partial<SessionData> = {},
+  timeouts: Timeouts = {},
+) {
   const adapter = new FakeAdapter()
   const clock = new FakeClock()
   const logger = new TestLogger()
@@ -84,6 +102,7 @@ function setupWith<A extends AgentFactory>(agent: A, data: Partial<SessionData> 
       permissionTimeoutMs: PERMISSION_TIMEOUT_MS,
       stallWarningMs: STALL_WARNING_MS,
       turnTimeoutMs: TURN_TIMEOUT_MS,
+      ...timeouts,
       gate: new TurnGate(Number.POSITIVE_INFINITY),
       approversFor: (initiatorId) => [initiatorId, 'discord:admin'],
       showFooter: () => true,
@@ -103,8 +122,8 @@ function setupWith<A extends AgentFactory>(agent: A, data: Partial<SessionData> 
   return { session, agent, adapter, clock, logger, changes, turns, options, transcript }
 }
 
-async function running() {
-  const ctx = setup([[[sdkInit('agent-1')]]])
+async function running(timeouts: Timeouts = {}) {
+  const ctx = setup([[[sdkInit('agent-1')]]], {}, timeouts)
   ctx.session.enqueue(message('hi'), 'hi')
   await flush()
   return ctx
@@ -457,6 +476,22 @@ describe('Session', () => {
       expect(session.state).toBe('running')
     })
 
+    it('waits for an answer however long it takes when the timeout is -1', async () => {
+      const { session, adapter, clock } = await running({
+        permissionTimeoutMs: -1,
+        turnTimeoutMs: -1,
+      })
+
+      const result = session.requestPermission('Edit', { file_path: 'a.ts' }, signal())
+      await flush()
+      clock.advance(PERMISSION_TIMEOUT_MS * 100)
+      await flush()
+      expect(session.state).toBe('waiting_permission')
+      adapter.asks[0]?.answer('allow', 'discord:admin')
+
+      expect(await result).toMatchObject({ behavior: 'allow' })
+    })
+
     it('denies when the SDK aborts the request', async () => {
       const { session } = await running()
       const controller = new AbortController()
@@ -583,6 +618,24 @@ describe('Session', () => {
       clock.advance(STALL_WARNING_MS * 2)
 
       expect(eventTypes(adapter, 0)).not.toContain('stalled')
+    })
+
+    it('never warns when stallWarningMs is -1', async () => {
+      const { adapter, clock } = await running({ stallWarningMs: -1 })
+
+      clock.advance(STALL_WARNING_MS * 100)
+
+      expect(eventTypes(adapter, 0)).not.toContain('stalled')
+    })
+
+    it('never times a turn out when turnTimeoutMs is -1', async () => {
+      const { session, clock, agent } = await running({ turnTimeoutMs: -1 })
+
+      clock.advance(TURN_TIMEOUT_MS * 100)
+      await flush()
+
+      expect(agent.queries[0]?.interruptCount).toBe(0)
+      expect(session.state).toBe('running')
     })
 
     it('interrupts turns that exceed turnTimeoutMs and reports a timeout', async () => {

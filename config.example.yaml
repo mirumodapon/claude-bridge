@@ -47,6 +47,7 @@ defaults:
   # Let Claude decide a message needs no reply and post nothing; per channel: /coffee channel skip
   skipReply: false
 
+# Every limit below except chatHistoryMaxMessages accepts -1 for no limit
 limits:
   maxWarmSessions: 8
   maxConcurrentTurns: 4
@@ -56,9 +57,10 @@ limits:
   permissionTimeoutMs: 300000
   doneMentionThresholdMs: 30000
   maxTurns: 100
+  # Estimated USD spent by one Claude Code process since it started (resets when it sleeps)
   maxBudgetUsdPerTurn: 5
   attachmentMaxBytes: 26214400
-  # Sessions idle this many days are removed from /coffee session list (0 = keep)
+  # Sessions idle this many days are removed from /coffee session list (0 or -1 = keep)
   sessionRetentionDays: 3
   # Most chat messages Claude reads in one go
   chatHistoryMaxMessages: 50
@@ -77,7 +79,7 @@ scheduler:
   enabled: false
   # IANA time zone for task times; null uses TZ or the system's
   timezone: null
-  maxTasksPerChannel: 20
+  maxTasksPerChannel: 20 # 1-200, or -1 for no limit
 
 # Initial values; after the first start, access is managed with /coffee channel, member and dm
 access:

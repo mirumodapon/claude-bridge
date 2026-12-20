@@ -67,7 +67,7 @@ bot 用的就是你機器上的 Claude Code，所以：
 
 ## 費用
 
-每個回答的費用都會記錄。Owner 用 `/coffee usage` 查看今天、本週、本月的總額；單一回答的上限是 `limits.maxBudgetUsdPerTurn`（預設 5 美元）。
+每個回答的費用都會記錄。Owner 用 `/coffee usage` 查看今天、本週、本月的總額；費用上限是 `limits.maxBudgetUsdPerTurn`（預設 5 美元，`-1` 表示不限制），它算的是同一個 Claude Code 程序啟動以來的累計，詳見[設定](./configuration#limits-上限與逾時)。
 
 怎麼計費取決於 Claude Code 的登入方式：用 API key 依用量計費；用 Claude 訂閱帳號登入時，計入訂閱的使用額度。
 

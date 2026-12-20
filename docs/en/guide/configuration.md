@@ -108,22 +108,24 @@ Every channel setting has a default here. `memory`, `footer`, `replyStyle`, `sys
 
 ### `limits`: limits and timeouts
 
-All times are in milliseconds.
+All times are in milliseconds. Every key except `chatHistoryMaxMessages` can be set to `-1` for no limit; the last column says what `-1` does.
 
-| Key | Default | Description |
-|---|---|---|
-| `maxWarmSessions` | `8` | Sessions kept running at once. Beyond this, the least recently used one goes to sleep |
-| `maxConcurrentTurns` | `4` | Turns running at once. Extra turns wait in a queue |
-| `idleTimeoutMs` | `900000` (15 min) | How long a session can sit idle before it sleeps (it resumes automatically on the next message) |
-| `stallWarningMs` | `90000` (90 s) | How long without progress before showing `似乎卡住了` ("seems stuck") and a **中斷** (Stop) button |
-| `turnTimeoutMs` | `1800000` (30 min) | Maximum duration of a single turn |
-| `permissionTimeoutMs` | `300000` (5 min) | How long a permission prompt waits for an answer before it counts as denied |
-| `doneMentionThresholdMs` | `30000` (30 s) | Only turns longer than this @mention the person who asked when they finish |
-| `maxTurns` | `100` | Maximum rounds of tool calls Claude can make within one turn |
-| `maxBudgetUsdPerTurn` | `5` | Cost limit for a single turn (USD) |
-| `attachmentMaxBytes` | `26214400` (25 MB) | Maximum attachment size |
-| `chatHistoryMaxMessages` | `50` | The most chat messages Claude reads at a time (1–100); it pages further back when it needs older ones |
-| `sessionRetentionDays` | `3` | Sessions idle for more than this many days are removed from the list automatically; the channel that used it starts a new conversation on its next message. `0` means never remove. Claude Code's conversation transcript files are not deleted |
+| Key | Default | Description | Set to `-1` |
+|---|---|---|---|
+| `maxWarmSessions` | `8` | Sessions kept running at once. Beyond this, the least recently used one goes to sleep | No session sleeps because of the count |
+| `maxConcurrentTurns` | `4` | Turns running at once. Extra turns wait in a queue | No queue; every turn runs at once |
+| `idleTimeoutMs` | `900000` (15 min) | How long a session can sit idle before it sleeps (it resumes automatically on the next message) | Idle sessions never sleep |
+| `stallWarningMs` | `90000` (90 s) | How long without progress before showing `似乎卡住了` ("seems stuck") and a **中斷** (Stop) button | No stall warning |
+| `turnTimeoutMs` | `1800000` (30 min) | Maximum duration of a single turn | Turns never time out |
+| `permissionTimeoutMs` | `300000` (5 min) | How long a permission prompt waits for an answer before it counts as denied | Waits until someone answers |
+| `doneMentionThresholdMs` | `30000` (30 s) | Only turns longer than this @mention the person who asked when they finish | Never @mentions on finish |
+| `maxTurns` | `100` | Maximum rounds of tool calls Claude can make within one turn | No round limit |
+| `maxBudgetUsdPerTurn` | `5` | Cost limit in USD, as estimated by Claude Code. It counts everything one Claude Code process has spent since it started, so messages in a busy channel that never idles long enough to sleep add up together; see below | No cost limit |
+| `attachmentMaxBytes` | `26214400` (25 MB) | Maximum size of attachments people upload and of files Claude sends | No size limit, though each platform's own upload limit still applies |
+| `chatHistoryMaxMessages` | `50` | The most chat messages Claude reads at a time (1–100); it pages further back when it needs older ones | Not supported: the platforms return at most 100 at a time |
+| `sessionRetentionDays` | `3` | Sessions idle for more than this many days are removed from the list automatically; the channel that used it starts a new conversation on its next message. Claude Code's conversation transcript files are not deleted | Never removed (`0` does the same) |
+
+The `maxBudgetUsdPerTurn` total goes back to zero whenever the Claude Code process restarts: when the session sleeps after `idleTimeoutMs`, on `/coffee new`, when the working directory changes, when the bot restarts, or when someone sends `!clear` in the channel. With `idleTimeoutMs` at `-1` the process never restarts for being idle and the total keeps growing, so set `maxBudgetUsdPerTurn` to `-1` or raise it as well.
 
 ### `passthrough`: Claude Code commands
 
@@ -145,7 +147,7 @@ All times are in milliseconds.
 |---|---|---|
 | `enabled` | `false` | Whether schedules and reminders (`/coffee schedule`, `/coffee remind`) are on. When off, the commands don't appear and existing tasks don't run |
 | `timezone` | `null` | Time zone for task times, for example `Asia/Taipei`. If empty, the `TZ` environment variable is used, then the system time zone |
-| `maxTasksPerChannel` | `20` | Maximum schedules plus reminders per chat (1–200) |
+| `maxTasksPerChannel` | `20` | Maximum schedules plus reminders per chat (1–200; `-1` for no limit) |
 
 See [Schedules and reminders](./scheduler) for how to use them.
 

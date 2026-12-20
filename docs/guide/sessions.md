@@ -42,7 +42,7 @@ bot 背後跑的就是 Claude Code。聊天室裡的每段對話（session）都
 
 ### 自動清理
 
-閒置超過 3 天（`limits.sessionRetentionDays`，`0` 表示不清理）的對話會從清單刪除，佔用它的頻道下一則訊息會開始新的對話。刪除只影響清單；Claude Code 存在 `~/.claude/projects/` 的紀錄檔不會被刪除，用完整 ID 仍然可以在電腦上打開。
+閒置超過 3 天（`limits.sessionRetentionDays`，`0` 或 `-1` 表示不清理）的對話會從清單刪除，佔用它的頻道下一則訊息會開始新的對話。刪除只影響清單；Claude Code 存在 `~/.claude/projects/` 的紀錄檔不會被刪除，用完整 ID 仍然可以在電腦上打開。
 
 ## 在電腦上繼續聊天室的對話
 

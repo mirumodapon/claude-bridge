@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { realpath, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { BOT_MESSAGES_UNLIMITED, type Config, type LoadConfigResult } from '@repo/config'
+import { comparableLimit, type Config, type LoadConfigResult, UNLIMITED } from '@repo/config'
 import type { Database } from '@repo/db'
 
 import { issuePairingCode, randomPairingCode } from './access/pairing.js'
@@ -145,7 +145,7 @@ export function createCore(deps: CoreDeps): Core {
           dataDir: config.dataDir,
           inboxDir,
           configPath: config.configPath,
-          maxBytes: config.limits.attachmentMaxBytes,
+          maxBytes: comparableLimit(config.limits.attachmentMaxBytes),
         },
         deps.fs ?? nodeSendableFs,
       ),
@@ -164,7 +164,7 @@ export function createCore(deps: CoreDeps): Core {
         : await prepareContent(msg, {
             sessionKey: session.key,
             store: attachments,
-            maxBytes: config.limits.attachmentMaxBytes,
+            maxBytes: comparableLimit(config.limits.attachmentMaxBytes),
             logger,
           })
     return { kind: 'queued', position: session.enqueue(msg, content) }
@@ -367,7 +367,7 @@ export function createCore(deps: CoreDeps): Core {
       const streak = (botStreaks.get(key) ?? 0) + 1
       const limit =
         db.scopes.get(scopeKey(msg.ref))?.botMessageLimit ?? config.defaults.botMessagesInARow
-      if (limit !== BOT_MESSAGES_UNLIMITED && streak > limit) {
+      if (limit !== UNLIMITED && streak > limit) {
         logger.info(
           { ref: msg.ref, userId: msg.author.id },
           'bot message ignored: too many in a row',

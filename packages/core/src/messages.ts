@@ -1,4 +1,4 @@
-import { BOT_MESSAGES_UNLIMITED, type ReplyStyle } from '@repo/config'
+import { UNLIMITED, type ReplyStyle } from '@repo/config'
 
 import type { AvailableModel } from './agent/factory.js'
 
@@ -49,7 +49,7 @@ export const MESSAGES = {
   mentionOn: '之後要 @bot 才會回應。',
   mentionOff: '之後這個頻道的每則訊息都會交給 Claude，不用 @bot。',
   botsOn: (limit: number): string =>
-    limit === BOT_MESSAGES_UNLIMITED
+    limit === UNLIMITED
       ? '之後其他 bot 與 app @bot 或回覆 bot 時也會回應，不限制連續則數（兩個 bot 可能會一直互相回應，需要時用 `channel bots on <數量>` 加上限）。'
       : `之後其他 bot 與 app @bot 或回覆 bot 時也會回應（連續 ${limit} 則 bot 訊息後，要等有人發言才會再回應 bot）。`,
   botsOff: '之後不回應其他 bot 與 app 的訊息。',
