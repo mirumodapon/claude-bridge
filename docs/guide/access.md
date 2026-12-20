@@ -106,7 +106,7 @@ bot 預設只聽 Owner 的，所有頻道都是關閉的。這頁說明怎麼開
 開啟後的規則：
 
 - 其他 bot **一定要 @bot 或回覆 bot** 才會被回應，即使頻道設了 `mention off`，避免兩個 bot 互相回覆停不下來
-- 連續 5 則 bot 訊息之後，要等有人發言才會再回應 bot。數量用 `/coffee channel bots on 10` 設定（1–100），預設值是 `config.yaml` 的 `defaults.botMessagesInARow`
+- 連續 5 則 bot 訊息之後，要等有人發言才會再回應 bot。數量用 `/coffee channel bots on 10` 設定（1–9999；`-1` 表示不限制，兩個 bot 可能會一直互相回應，請小心使用），預設值是 `config.yaml` 的 `defaults.botMessagesInARow`
 - bot 一律以 User 身分處理，不能用管理指令，就算被加進 Admin 名單也一樣
 - 頻道有使用者名單時，bot 也要在名單上：`/coffee member add @某個bot`
 - 私訊一律不接受其他 bot

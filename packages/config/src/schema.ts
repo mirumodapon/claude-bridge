@@ -19,6 +19,17 @@ export type DmPolicy = (typeof DM_POLICIES)[number]
 export const REPLY_STYLES = ['live', 'final', 'quiet'] as const
 export type ReplyStyle = (typeof REPLY_STYLES)[number]
 
+/** `botMessagesInARow` / `/coffee channel bots on <limit>`: answer other bots without a limit. */
+export const BOT_MESSAGES_UNLIMITED = -1
+export const MAX_BOT_MESSAGES_IN_A_ROW = 9999
+
+/** 1-9999 bot messages in a row, or -1 for no limit. */
+export const BotMessageLimitSchema: z.ZodInt = z
+  .int()
+  .min(BOT_MESSAGES_UNLIMITED)
+  .max(MAX_BOT_MESSAGES_IN_A_ROW)
+  .refine((value) => value !== 0, `expected 1-${MAX_BOT_MESSAGES_IN_A_ROW}, or -1 for no limit`)
+
 export const DEFAULT_CONFIG_PATH = './config.yaml'
 export const DEFAULT_DATA_DIR = './data'
 export const DEFAULT_MODEL = 'claude-sonnet-5-5'
@@ -79,6 +90,7 @@ export interface FileConfig {
     readonly allowBots: boolean
     readonly systemPrompt: string | null
     readonly showInClaudeResume: boolean
+    /** Bot messages answered in a row before waiting for a person (1-9999, -1 = no limit) */
     readonly botMessagesInARow: number
     /** Let Claude read the chat's earlier messages; per channel: /coffee channel history */
     readonly chatHistory: boolean
@@ -181,7 +193,7 @@ export const FileConfigSchema: z.ZodType<FileConfig> = z.strictObject({
       allowBots: z.boolean().default(false),
       systemPrompt: z.string().min(1).max(4000).nullable().default(null),
       showInClaudeResume: z.boolean().default(true),
-      botMessagesInARow: z.int().min(1).max(100).default(5),
+      botMessagesInARow: BotMessageLimitSchema.default(5),
       chatHistory: z.boolean().default(true),
       skipReply: z.boolean().default(false),
     })

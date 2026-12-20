@@ -106,7 +106,7 @@ By default the bot ignores messages from other bots, apps, and webhooks. To let 
 Once it's on:
 
 - Other bots **must @ the bot or reply to it** to get a response, even if the channel has `mention off`. This keeps two bots from replying to each other forever.
-- After 5 bot messages in a row, the bot waits for a human to say something before it responds to bots again. Set the number with `/coffee channel bots on 10` (1–100); the default comes from `defaults.botMessagesInARow` in `config.yaml`.
+- After 5 bot messages in a row, the bot waits for a human to say something before it responds to bots again. Set the number with `/coffee channel bots on 10` (1–9999, or `-1` for no limit; with no limit two bots may keep answering each other, so use it with care); the default comes from `defaults.botMessagesInARow` in `config.yaml`.
 - Bots are always treated as the User role and can't use management commands, even if they've been made Admin.
 - If the channel has a user list, bots must be on it too: `/coffee member add @some-bot`.
 - Other bots are never accepted in DMs.

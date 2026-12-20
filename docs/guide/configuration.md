@@ -99,7 +99,7 @@ chatSandboxDir: /home/you/.cache/claude-bridge/sandbox
 | `requireMention` | `true` | **之後開放**的頻道是否要 @bot 才回應。已經設定過的頻道不受影響，用 `/coffee channel mention` 改 |
 | `allowBots` | `false` | **之後開放**的頻道是否回應其他 bot，已設定的頻道用 `/coffee channel bots` 改 |
 | `systemPrompt` | `null` | 沒有用 `/coffee system set` 設定自己指示的頻道，使用這段固定指示 |
-| `botMessagesInARow` | `5` | 開放其他 bot 的頻道，連續回應幾則 bot 訊息後要等有人發言（1–100），每個頻道可以用 `/coffee channel bots on <數量>` 改 |
+| `botMessagesInARow` | `5` | 開放其他 bot 的頻道，連續回應幾則 bot 訊息後要等有人發言（1–9999；`-1` 表示不限制，但兩個 bot 可能會一直互相回應），每個頻道可以用 `/coffee channel bots on <數量>` 改 |
 | `chatHistory` | `true` | 讓 Claude 需要時自己讀取聊天室之前的訊息（Discord、Slack；Telegram 不支援），每個頻道可以用 `/coffee channel history` 改。回覆某則訊息時，那則訊息一律會交給 Claude |
 | `skipReply` | `false` | 讓 Claude 判斷不需要回覆的訊息可以不回（見[讓 Claude 自己決定要不要回](./usage#讓-claude-自己決定要不要回)），每個頻道可以用 `/coffee channel skip` 改 |
 | `showInClaudeResume` | `true` | 讓電腦上的 `claude --resume` 清單也列出 bot 的對話。見[在電腦上繼續聊天室的對話](./sessions#在電腦上繼續聊天室的對話) |

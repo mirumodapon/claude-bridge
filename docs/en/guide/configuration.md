@@ -99,7 +99,7 @@ After editing it, an Owner can run `/coffee reload` to have the bot read it agai
 | `requireMention` | `true` | Whether channels opened **from now on** require an @mention of the bot. Channels already set up are not affected; change those with `/coffee channel mention` |
 | `allowBots` | `false` | Whether channels opened **from now on** respond to other bots. For channels already set up, use `/coffee channel bots` |
 | `systemPrompt` | `null` | Standing instructions for channels that haven't set their own with `/coffee system set` |
-| `botMessagesInARow` | `5` | In channels that allow other bots, how many bot messages in a row the bot answers before waiting for a human to speak (1–100). Change it per channel with `/coffee channel bots on <count>` |
+| `botMessagesInARow` | `5` | In channels that allow other bots, how many bot messages in a row the bot answers before waiting for a human to speak (1–9999; `-1` means no limit, but two bots may then keep answering each other). Change it per channel with `/coffee channel bots on <count>` |
 | `chatHistory` | `true` | Let Claude read the chat's earlier messages when it needs to (Discord and Slack; Telegram can't). Change it per channel with `/coffee channel history`. A replied-to message is always passed to Claude |
 | `skipReply` | `false` | Let Claude leave a message unanswered when a reply would add nothing (see [Letting Claude skip a reply](./usage#letting-claude-skip-a-reply)). Change it per channel with `/coffee channel skip` |
 | `showInClaudeResume` | `true` | Also list the bot's conversations in `claude --resume` on your computer. See [Continuing a chat conversation on your computer](./sessions#continuing-a-chat-conversation-on-your-computer) |

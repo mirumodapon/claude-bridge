@@ -1,4 +1,4 @@
-import { REPLY_STYLES } from '@repo/config'
+import { BotMessageLimitSchema, REPLY_STYLES } from '@repo/config'
 import { z } from 'zod'
 
 import { MESSAGES } from '../../messages.js'
@@ -68,12 +68,9 @@ export function channelCommands(deps: BuiltinCommandDeps): readonly CommandSpec[
     description: '是否回應其他 bot 與 app 的訊息（它們也要 @bot 或回覆 bot）',
     args: z.object({
       state: z.enum(ON_OFF).describe('on：回應；off：忽略（預設）'),
-      limit: z
-        .int()
-        .min(1)
-        .max(100)
-        .optional()
-        .describe('連續回應幾則 bot 訊息後，要等有人發言（不填照 config.yaml，預設 5）'),
+      limit: BotMessageLimitSchema.optional().describe(
+        '連續回應幾則 bot 訊息後要等有人發言，1–9999，-1 不限制（不填照 config.yaml，預設 5）',
+      ),
     }),
     async handler(ctx, args) {
       const allowBots = args.state === 'on'

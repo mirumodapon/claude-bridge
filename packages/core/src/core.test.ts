@@ -275,6 +275,36 @@ describe('createCore message routing', () => {
     ).toHaveLength(1)
   })
 
+  it('answers any number of bot messages in a row when the limit is -1', async () => {
+    const { adapter, db, logger } = await setup([[[sdkInit(), sdkResult('success')]]])
+    db.scopes.upsert(enabledScope())
+    const fromBot = message({ author: { id: 'discord:otherbot', name: 'bot' }, fromBot: true })
+
+    const [reply] = await run(adapter, 'channel bots', { state: 'on', limit: -1 }, 'discord:owner')
+    for (let i = 0; i < 20; i += 1) adapter.emitMessage({ ...fromBot, messageId: `b${i}` })
+    await flush()
+
+    expect(reply?.text).toContain('不限制連續則數')
+    expect(db.scopes.get('discord:g1:c1')?.botMessageLimit).toBe(-1)
+    expect(
+      logger.entries.filter((e) => e.msg === 'bot message ignored: too many in a row'),
+    ).toHaveLength(0)
+    expect(await run(adapter, 'channel show', {}, 'discord:owner')).toEqual([
+      expect.objectContaining({ text: expect.stringContaining('不限連續則數') }),
+    ])
+  })
+
+  it('refuses a bot message limit of 0 and accepts up to 9999', async () => {
+    const { adapter, db } = await setup()
+
+    const [zero] = await run(adapter, 'channel bots', { state: 'on', limit: 0 }, 'discord:owner')
+    expect(zero?.text).toContain('參數不正確')
+    const [max] = await run(adapter, 'channel bots', { state: 'on', limit: 9999 }, 'discord:owner')
+
+    expect(max?.text).toContain('連續 9999 則')
+    expect(db.scopes.get('discord:g1:c1')?.botMessageLimit).toBe(9999)
+  })
+
   it('ignores banned people everywhere until they are unbanned', async () => {
     const { adapter, db, agent } = await setup([[[sdkInit(), sdkResult('success')]]])
     db.scopes.upsert(enabledScope())

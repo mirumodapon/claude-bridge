@@ -116,7 +116,7 @@ Run these in the channel you want to configure. **The bot doesn't respond at all
 | `/coffee channel reply <live\|final\|quiet\|default>` | Owner | How replies appear: `live` edits the reply as Claude writes, `final` writes the text out at the end, `quiet` shows only the typing indicator and sends the reply when done; `default` follows `defaults.replyStyle` (see [Changing how replies appear](./usage#changing-how-replies-appear)) |
 | `/coffee channel skip <on\|off\|default>` | Owner | Whether Claude may decide some messages need no reply ([details](./usage#letting-claude-skip-a-reply)); `default` follows `defaults.skipReply` (off) |
 | `/coffee channel history <on\|off\|default>` | Owner | Whether Claude may read the chat's earlier messages itself ([details](./usage#letting-claude-see-other-messages-in-the-chat)); `default` follows `defaults.chatHistory` |
-| `/coffee channel bots <on\|off> [limit]` | Owner | Whether to respond to messages from other bots and apps (default `off`). `limit`: how many bot messages in a row to respond to before waiting for a human (1–100; if omitted, follows `config.yaml`, default 5). See [Access control](./access#other-bots-and-apps) |
+| `/coffee channel bots <on\|off> [limit]` | Owner | Whether to respond to messages from other bots and apps (default `off`). `limit`: how many bot messages in a row to respond to before waiting for a human (1–9999, or `-1` for no limit; if omitted, follows `config.yaml`, default 5). See [Access control](./access#other-bots-and-apps) |
 
 ## member: who can use this channel
 
