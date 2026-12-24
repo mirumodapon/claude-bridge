@@ -25,12 +25,6 @@
       "groupName": "pnpm"
     },
     {
-      "description": "Move the Node.js runtime and its types to a new major together",
-      "matchPackageNames": ["node", "@types/node"],
-      "matchUpdateTypes": ["major"],
-      "groupName": "Node.js"
-    },
-    {
       "description": "oxlint, oxfmt and the type-aware linter are released together",
       "matchPackageNames": ["oxlint", "oxfmt", "oxlint-tsgolint"],
       "groupName": "oxc"
@@ -39,6 +33,12 @@
       "description": "Every GitHub Action in one PR",
       "matchManagers": ["github-actions"],
       "groupName": "GitHub Actions"
+    },
+    {
+      "description": "Move the Node.js runtime and its types to a new major together (last, so it wins over the GitHub Actions group for setup-node's node-version)",
+      "matchPackageNames": ["node", "@types/node"],
+      "matchUpdateTypes": ["major"],
+      "groupName": "Node.js"
     }
   ]
 }
