@@ -2,7 +2,7 @@
 # See docs/guide/running.md for volumes and configuration.
 
 FROM node:26-slim AS build
-RUN npm install --global pnpm@12.29.0
+RUN npm install --global pnpm@12.30.1
 WORKDIR /src
 COPY . .
 RUN pnpm install --frozen-lockfile \
